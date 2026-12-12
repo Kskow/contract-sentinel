@@ -28,7 +28,7 @@ class MyFrameworkParser(SchemaParser):
         self._repository = repository
 
     def parse(self, cls: type) -> ContractSchema:
-        meta = cls.__contract_meta__  # set by the @contract decorator
+        meta = cls.__contract__  # set by the @contract decorator
         fields: list[ContractField] = []
 
         for field_name, field_obj in cls.<framework_fields_accessor>.items():
@@ -38,12 +38,13 @@ class MyFrameworkParser(SchemaParser):
                     type=<resolve_type(field_obj)>,
                     is_required=<bool>,
                     is_nullable=<bool>,
+                    has_default=<bool>,
                 )
             )
 
         return ContractSchema(
             topic=meta.topic,
-            role=meta.role,
+            role=meta.role.value,
             repository=self._repository,
             class_name=cls.__name__,
             unknown=UnknownFieldBehaviour.FORBID,

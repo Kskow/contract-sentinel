@@ -28,12 +28,7 @@ RULE_REGISTRY: dict[RuleName, Rule | UndeclaredFieldRule] = {
     RuleName.STRUCTURE_MISMATCH: StructureMismatchRule(),
     RuleName.UNDECLARED_FIELD: UndeclaredFieldRule(),
     RuleName.METADATA_ALLOWED_VALUES_MISMATCH: MetadataMismatchRule(),
-    RuleName.METADATA_RANGE_MISMATCH: MetadataMismatchRule(),
-    RuleName.METADATA_LENGTH_MISMATCH: MetadataMismatchRule(),
     RuleName.METADATA_KEY_MISMATCH: MetadataMismatchRule(),
-    RuleName.METADATA_FORBIDDEN_VALUES_MISMATCH: MetadataMismatchRule(),
-    RuleName.METADATA_CONTAINS_ONLY_MISMATCH: MetadataMismatchRule(),
-    RuleName.METADATA_CONTAINS_NONE_OF_MISMATCH: MetadataMismatchRule(),
 }
 
 

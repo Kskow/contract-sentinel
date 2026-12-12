@@ -474,3 +474,64 @@ class TestValidateContract:
                 }
             ],
         }
+
+    def test_fires_structure_mismatch_when_producer_open_map_and_consumer_fixed_schema(
+        self,
+    ) -> None:
+        producer = _producer([create_field(name="payload", type="object", fields=None)])
+        consumer = _consumer(
+            [
+                create_field(
+                    name="payload",
+                    type="object",
+                    fields=[create_field(name="id", type="string")],
+                    unknown=UnknownFieldBehaviour.FORBID,
+                )
+            ]
+        )
+
+        result = validate_contract([producer, consumer])
+
+        assert result.to_dict() == {
+            "topic": "orders",
+            "status": "FAILED",
+            "pairs": [
+                {
+                    "producer_id": "producer-repo/OrderSchema",
+                    "consumer_id": "consumer-repo/OrderSchema",
+                    "violations": [
+                        {
+                            "rule": "STRUCTURE_MISMATCH",
+                            "severity": "CRITICAL",
+                            "field_path": "payload",
+                            "producer": {"structure": "open_map"},
+                            "consumer": {"structure": "fixed_schema"},
+                            "message": (
+                                "Field 'payload' is an open map in Producer"
+                                " but Consumer expects a fixed-schema object."
+                            ),
+                        }
+                    ],
+                }
+            ],
+        }
+
+    def test_consumer_has_default_passes_both_requirement_and_metadata_rules(self) -> None:
+        producer = _producer([create_field(name="status", type="string", is_required=False)])
+        consumer = _consumer(
+            [create_field(name="status", type="string", is_required=True, has_default=True)]
+        )
+
+        result = validate_contract([producer, consumer])
+
+        assert result.to_dict() == {
+            "topic": "orders",
+            "status": "PASSED",
+            "pairs": [
+                {
+                    "producer_id": "producer-repo/OrderSchema",
+                    "consumer_id": "consumer-repo/OrderSchema",
+                    "violations": [],
+                }
+            ],
+        }

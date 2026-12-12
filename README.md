@@ -126,6 +126,29 @@ validate-contracts:
 | | `--how-to-fix` | off | Print copy-paste fix suggestions for each failing pair |
 | | `--markdown` | off | Format output as Markdown for use as a PR comment |
 
+## Parser Limitations
+
+The parser introspects schema classes **statically at import time** and normalises schemas to core JSON wire types (`string`, `integer`, `number`, `boolean`, `array`, `object`) plus `Enum` / `OneOf` allowed values. Unsupported fields are skipped with a warning and produce no contract entry, so the diff engine will not catch mismatches that involve them.
+
+### Marshmallow
+
+**Normalised to `string`:**
+- Semantic string subclasses (`UUID`, `Email`, `URL`, `IP`, `IPv4`, `IPv6`, `IPInterface`, etc.) and temporal fields (`DateTime`, `NaiveDateTime`, `AwareDateTime`, `Date`, `Time`) are checked as plain `string` values without enforcing format subtypes.
+
+**Unsupported fields (skipped with a warning):**
+- `fields.Tuple` — positional heterogeneous types have no JSON Schema equivalent
+- `fields.Method`, `fields.Function` — return type is determined at runtime by a user-defined callable
+- `fields.Raw`, `fields.Constant`, `fields.TimeDelta` — untyped or framework-specific wire representations
+- Custom field subclasses — any type not in the built-in type map
+- `fields.Pluck` — treated as a full `Nested` object, but emits a bare scalar on the wire
+
+**Ignored validators and defaults:**
+- Only `validate.OneOf` and `fields.Enum` are extracted (as `allowed_values`). Other validators (`Length`, `Range`, `Regexp`, `Equal`, `NoneOf`, `ContainsOnly`, `ContainsNoneOf`, and custom validators) are ignored.
+- Schema-level hooks (`@validates`, `@validates_schema`, `@pre_load`, `@post_load`) are not captured — constraints defined there are invisible to the diff engine.
+- `load_default` (scalar or callable, e.g. `load_default=list`) is captured solely as a boolean `has_default` flag so consumer fields with defaults pass requirement checks; default values and `dump_default` are not compared.
+
+---
+
 ## Contributing
 
 See `contributors/contributing.md` for local setup instructions, the full `just` command reference, and the PR workflow. To extend the library — adding a new validation rule, schema parser, or contract store — see the how-to guides in the same directory.

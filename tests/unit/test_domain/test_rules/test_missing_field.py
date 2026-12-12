@@ -21,7 +21,7 @@ class TestMissingFieldRule:
         }
 
     def test_returns_empty_when_consumer_has_default(self) -> None:
-        consumer = create_field(metadata={"load_default": "fallback"})
+        consumer = create_field(has_default=True)
 
         assert MissingFieldRule().check(None, consumer) == []
 

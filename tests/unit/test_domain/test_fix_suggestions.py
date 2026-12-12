@@ -310,55 +310,6 @@ class TestSuggestFixes:
             ),
         )
 
-    def test_metadata_range_mismatch_instructions(self) -> None:
-        pair = _pair(
-            [
-                create_violation(
-                    RuleName.METADATA_RANGE_MISMATCH,
-                    field_path="score",
-                    producer={"range": (0, 1000)},
-                    consumer={"range": (0, 100)},
-                )
-            ]
-        )
-
-        assert suggest_fixes(pair) == PairFixSuggestion(
-            producer_id="repo-a/ProducerSchema",
-            consumer_id="repo-b/ConsumerSchema",
-            producer_suggestions=(
-                "1. Tighten the range constraint on field 'score' to match the consumer: (0, 100)."
-            ),
-            consumer_suggestions=(
-                "1. Widen the range constraint on field 'score'"
-                " to accept the producer's range: (0, 1000)."
-            ),
-        )
-
-    def test_metadata_length_mismatch_instructions(self) -> None:
-        pair = _pair(
-            [
-                create_violation(
-                    RuleName.METADATA_LENGTH_MISMATCH,
-                    field_path="username",
-                    producer={"length": (0, 500)},
-                    consumer={"length": (0, 50)},
-                )
-            ]
-        )
-
-        assert suggest_fixes(pair) == PairFixSuggestion(
-            producer_id="repo-a/ProducerSchema",
-            consumer_id="repo-b/ConsumerSchema",
-            producer_suggestions=(
-                "1. Tighten the length constraint on field 'username'"
-                " to match the consumer: (0, 50)."
-            ),
-            consumer_suggestions=(
-                "1. Widen the length constraint on field 'username'"
-                " to accept the producer's length: (0, 500)."
-            ),
-        )
-
     def test_metadata_key_mismatch_instructions(self) -> None:
         pair = _pair(
             [

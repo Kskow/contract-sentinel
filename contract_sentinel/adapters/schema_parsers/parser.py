@@ -16,8 +16,6 @@ if TYPE_CHECKING:
 class ResolvedFieldType(NamedTuple):
     # Core — always set
     type: str
-    format: str | None
-    is_supported: bool = True
     # Object / array-of-objects — set by _resolve_nested, _resolve_list, _resolve_dict
     fields: list[ContractField] | None = None
     unknown: UnknownFieldBehaviour | None = None
@@ -31,9 +29,7 @@ class ResolvedFieldType(NamedTuple):
 class TypeMapEntry(NamedTuple):
     field_class: type
     json_type: str
-    format: str | None = None
-    is_supported: bool = True
-    resolver: Callable[..., ResolvedFieldType] | None = None
+    resolver: Callable[..., ResolvedFieldType | None] | None = None
 
 
 class SchemaParser(ABC):

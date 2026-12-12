@@ -18,11 +18,10 @@ class RequirementMismatchRule(Rule):
     ) -> list[Violation]:
         if producer is None or consumer is None:
             return []
-        consumer_has_default = "load_default" in (consumer.metadata or {})
         if not (
             producer.is_required is False
             and consumer.is_required is True
-            and not consumer_has_default
+            and not consumer.has_default
         ):
             return []
 

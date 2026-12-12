@@ -13,12 +13,11 @@ class TestContractField:
             type="string",
             is_required=True,
             is_nullable=False,
+            has_default=True,
             is_load_only=True,
             fields=None,
             metadata={
-                "format": "enum",
                 "allowed_values": ["active", "inactive"],
-                "load_default": "active",
                 "deprecated": True,
             },
             unknown=UnknownFieldBehaviour.IGNORE,
@@ -29,12 +28,10 @@ class TestContractField:
             "type": "string",
             "is_required": True,
             "is_nullable": False,
+            "has_default": True,
             "is_load_only": True,
-            "is_supported": True,
             "metadata": {
-                "format": "enum",
                 "allowed_values": ["active", "inactive"],
-                "load_default": "active",
                 "deprecated": True,
             },
             "unknown": "ignore",
@@ -50,7 +47,6 @@ class TestContractField:
             "type": "integer",
             "is_required": False,
             "is_nullable": False,
-            "is_supported": True,
         }
 
     def test_from_dict_defaults_optional_flags_when_absent(self) -> None:
@@ -58,9 +54,22 @@ class TestContractField:
 
         field = ContractField.from_dict(data)
 
+        assert field.has_default is False
         assert field.is_load_only is False
         assert field.is_dump_only is False
-        assert field.is_supported is True
+
+    def test_from_dict_infers_has_default_from_legacy_load_default_metadata(self) -> None:
+        data = {
+            "name": "status",
+            "type": "string",
+            "is_required": True,
+            "is_nullable": False,
+            "metadata": {"load_default": "active"},
+        }
+
+        field = ContractField.from_dict(data)
+
+        assert field.has_default is True
 
     def test_to_dict_serialises_nested_fields_recursively(self) -> None:
         child = create_field("street")
@@ -103,7 +112,7 @@ class TestContractSchema:
             type="str",
             is_required=True,
             is_nullable=False,
-            metadata={"load_default": "anonymous"},
+            has_default=True,
         )
         schema = ContractSchema(
             topic="users.registered",

@@ -28,7 +28,7 @@ class TestRequirementMismatchRule:
 
     def test_returns_empty_when_consumer_has_load_default(self) -> None:
         producer = create_field(is_required=False)
-        consumer = create_field(is_required=True, metadata={"load_default": "fallback"})
+        consumer = create_field(is_required=True, has_default=True)
 
         assert RequirementMismatchRule().check(producer, consumer) == []
 
