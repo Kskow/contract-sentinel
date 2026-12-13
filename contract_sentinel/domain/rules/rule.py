@@ -5,7 +5,6 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from contract_sentinel.domain.report import FixSuggestion
     from contract_sentinel.domain.rules.violation import Violation
     from contract_sentinel.domain.schema import ContractField
 
@@ -32,6 +31,3 @@ class Rule(ABC):
     def check(
         self, field_path: str, producer: ContractField, consumer: ContractField
     ) -> Violation | None: ...
-
-    def suggest_fix(self, violation: Violation) -> FixSuggestion | None:
-        return None

@@ -1,7 +1,5 @@
-from contract_sentinel.domain.report import FixSuggestion
 from contract_sentinel.domain.rules.requirement_mismatch import RequirementMismatchRule
-from contract_sentinel.domain.rules.rule import RuleName
-from tests.unit.helpers import create_field, create_violation
+from tests.unit.helpers import create_field
 
 
 class TestRequirementMismatchRule:
@@ -26,12 +24,13 @@ class TestRequirementMismatchRule:
 
         assert RequirementMismatchRule().check("field", f, f) is None
 
-    def test_suggest_fix_returns_mark_required_instructions(self) -> None:
-        violation = create_violation(RuleName.REQUIREMENT_MISMATCH, field_path="status")
+    def test_violation_carries_fix_for_each_side(self) -> None:
+        violation = RequirementMismatchRule().check(
+            "status", create_field(is_required=False), create_field(is_required=True)
+        )
 
-        assert RequirementMismatchRule().suggest_fix(violation) == FixSuggestion(
-            producer_suggestion="Mark field 'status' as required.",
-            consumer_suggestion=(
-                "Add a 'load_default' to field 'status', or mark it as not required."
-            ),
+        assert violation is not None
+        assert violation.producer_fix == "Mark field 'status' as required."
+        assert violation.consumer_fix == (
+            "Add a 'load_default' to field 'status', or mark it as not required."
         )

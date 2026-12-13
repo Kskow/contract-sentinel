@@ -1,7 +1,5 @@
-from contract_sentinel.domain.report import FixSuggestion
 from contract_sentinel.domain.rules.nullability_mismatch import NullabilityMismatchRule
-from contract_sentinel.domain.rules.rule import RuleName
-from tests.unit.helpers import create_field, create_violation
+from tests.unit.helpers import create_field
 
 
 class TestNullabilityMismatchRule:
@@ -38,10 +36,11 @@ class TestNullabilityMismatchRule:
 
         assert NullabilityMismatchRule().check("field", producer, consumer) is None
 
-    def test_suggest_fix_returns_nullable_instructions(self) -> None:
-        violation = create_violation(RuleName.NULLABILITY_MISMATCH, field_path="age")
-
-        assert NullabilityMismatchRule().suggest_fix(violation) == FixSuggestion(
-            producer_suggestion="Remove the nullable constraint from field 'age'.",
-            consumer_suggestion="Mark field 'age' as nullable.",
+    def test_violation_carries_fix_for_each_side(self) -> None:
+        violation = NullabilityMismatchRule().check(
+            "age", create_field(is_nullable=True), create_field(is_nullable=False)
         )
+
+        assert violation is not None
+        assert violation.producer_fix == "Remove the nullable constraint from field 'age'."
+        assert violation.consumer_fix == "Mark field 'age' as nullable."

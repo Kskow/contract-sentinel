@@ -1,10 +1,8 @@
 import pytest
 
-from contract_sentinel.domain.report import FixSuggestion
-from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.structure_mismatch import StructureMismatchRule
 from contract_sentinel.domain.schema import ContractField
-from tests.unit.helpers import create_element, create_field, create_violation
+from tests.unit.helpers import create_element, create_field
 
 
 def _open_map() -> ContractField:
@@ -80,15 +78,9 @@ class TestStructureMismatchRule:
 
         assert StructureMismatchRule().check("payload", producer, consumer) is None
 
-    def test_suggest_fix_returns_structure_instructions(self) -> None:
-        violation = create_violation(
-            RuleName.STRUCTURE_MISMATCH,
-            field_path="payload",
-            producer={"structure": "open_map"},
-            consumer={"structure": "fixed_schema"},
-        )
+    def test_violation_carries_fix_for_each_side(self) -> None:
+        violation = StructureMismatchRule().check("payload", _open_map(), _fixed_schema())
 
-        assert StructureMismatchRule().suggest_fix(violation) == FixSuggestion(
-            producer_suggestion="Change field 'payload' to a fixed-schema object.",
-            consumer_suggestion="Change field 'payload' to an open map.",
-        )
+        assert violation is not None
+        assert violation.producer_fix == "Change field 'payload' to a fixed-schema object."
+        assert violation.consumer_fix == "Change field 'payload' to an open map."

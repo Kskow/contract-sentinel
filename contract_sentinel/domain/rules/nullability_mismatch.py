@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from contract_sentinel.domain.report import FixSuggestion
 from contract_sentinel.domain.rules.rule import Rule, RuleName
 from contract_sentinel.domain.rules.violation import Violation
 
@@ -25,12 +24,7 @@ class NullabilityMismatchRule(Rule):
             field_path=field_path,
             producer={"is_nullable": producer.is_nullable},
             consumer={"is_nullable": consumer.is_nullable},
-            message=(f"Field '{field_path}' allows null in Producer but Consumer expects a value."),
-        )
-
-    def suggest_fix(self, violation: Violation) -> FixSuggestion | None:
-        path = violation.field_path
-        return FixSuggestion(
-            producer_suggestion=f"Remove the nullable constraint from field '{path}'.",
-            consumer_suggestion=f"Mark field '{path}' as nullable.",
+            message=f"Field '{field_path}' allows null in Producer but Consumer expects a value.",
+            producer_fix=f"Remove the nullable constraint from field '{field_path}'.",
+            consumer_fix=f"Mark field '{field_path}' as nullable.",
         )

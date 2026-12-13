@@ -1,7 +1,6 @@
-from contract_sentinel.domain.report import FixSuggestion
 from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.type_mismatch import TypeMismatchRule
-from tests.unit.helpers import create_field, create_violation
+from tests.unit.helpers import create_field
 
 
 class TestTypeMismatchRule:
@@ -48,15 +47,11 @@ class TestTypeMismatchRule:
 
         assert TypeMismatchRule().check("field", f, f) is None
 
-    def test_suggest_fix_returns_type_change_instructions(self) -> None:
-        violation = create_violation(
-            RuleName.TYPE_MISMATCH,
-            field_path="id",
-            producer={"type": "string"},
-            consumer={"type": "integer"},
+    def test_violation_carries_fix_for_each_side(self) -> None:
+        violation = TypeMismatchRule().check(
+            "id", create_field(type="string"), create_field(type="integer")
         )
 
-        assert TypeMismatchRule().suggest_fix(violation) == FixSuggestion(
-            producer_suggestion=("Change the type of field 'id' from 'string' to 'integer'."),
-            consumer_suggestion=("Change the type of field 'id' from 'integer' to 'string'."),
-        )
+        assert violation is not None
+        assert violation.producer_fix == "Change the type of field 'id' from 'string' to 'integer'."
+        assert violation.consumer_fix == "Change the type of field 'id' from 'integer' to 'string'."

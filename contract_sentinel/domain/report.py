@@ -76,14 +76,6 @@ class ValidationReport:
 
 
 @dataclasses.dataclass
-class FixSuggestion:
-    """Atomic fix unit — one per CRITICAL violation."""
-
-    producer_suggestion: str
-    consumer_suggestion: str
-
-
-@dataclasses.dataclass
 class TopicFixSuggestions:
     """Fix suggestions for a single topic — only pairs with at least one CRITICAL violation."""
 

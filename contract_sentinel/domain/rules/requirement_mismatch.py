@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from contract_sentinel.domain.report import FixSuggestion
 from contract_sentinel.domain.rules.rule import Rule, RuleName
 from contract_sentinel.domain.rules.violation import Violation
 
@@ -26,13 +25,8 @@ class RequirementMismatchRule(Rule):
             producer={"is_required": producer.is_required},
             consumer={"is_required": consumer.is_required},
             message=f"Field '{field_path}' is optional in Producer but required in Consumer.",
-        )
-
-    def suggest_fix(self, violation: Violation) -> FixSuggestion | None:
-        path = violation.field_path
-        return FixSuggestion(
-            producer_suggestion=f"Mark field '{path}' as required.",
-            consumer_suggestion=(
-                f"Add a 'load_default' to field '{path}', or mark it as not required."
+            producer_fix=f"Mark field '{field_path}' as required.",
+            consumer_fix=(
+                f"Add a 'load_default' to field '{field_path}', or mark it as not required."
             ),
         )

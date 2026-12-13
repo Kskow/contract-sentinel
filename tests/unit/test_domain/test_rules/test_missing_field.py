@@ -1,7 +1,5 @@
-from contract_sentinel.domain.report import FixSuggestion
 from contract_sentinel.domain.rules.missing_field import MissingFieldRule
-from contract_sentinel.domain.rules.rule import RuleName
-from tests.unit.helpers import create_field, create_violation
+from tests.unit.helpers import create_field
 
 
 class TestMissingFieldRule:
@@ -25,12 +23,11 @@ class TestMissingFieldRule:
 
         assert MissingFieldRule().check("field", consumer) is None
 
-    def test_suggest_fix_returns_add_field_instructions(self) -> None:
-        violation = create_violation(RuleName.MISSING_FIELD, field_path="email")
+    def test_violation_carries_fix_for_each_side(self) -> None:
+        violation = MissingFieldRule().check("email", create_field(is_required=True))
 
-        assert MissingFieldRule().suggest_fix(violation) == FixSuggestion(
-            producer_suggestion="Add 'email' as a required field.",
-            consumer_suggestion=(
-                "Add a 'load_default' to field 'email', or mark it as not required."
-            ),
+        assert violation is not None
+        assert violation.producer_fix == "Add 'email' as a required field."
+        assert violation.consumer_fix == (
+            "Add a 'load_default' to field 'email', or mark it as not required."
         )

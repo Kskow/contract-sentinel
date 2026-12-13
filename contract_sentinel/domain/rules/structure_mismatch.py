@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from contract_sentinel.domain.report import FixSuggestion
 from contract_sentinel.domain.rules.rule import Rule, RuleName
 from contract_sentinel.domain.rules.violation import Violation
 
@@ -47,15 +46,8 @@ class StructureMismatchRule(Rule):
                 f"Field '{field_path}' is {_SHAPE_LABELS[producer_shape]} in Producer"
                 f" but Consumer expects {_SHAPE_LABELS[consumer_shape]}."
             ),
-        )
-
-    def suggest_fix(self, violation: Violation) -> FixSuggestion | None:
-        path = violation.field_path
-        producer_label = _SHAPE_LABELS[violation.producer["structure"]]
-        consumer_label = _SHAPE_LABELS[violation.consumer["structure"]]
-        return FixSuggestion(
-            producer_suggestion=f"Change field '{path}' to {consumer_label}.",
-            consumer_suggestion=f"Change field '{path}' to {producer_label}.",
+            producer_fix=f"Change field '{field_path}' to {_SHAPE_LABELS[consumer_shape]}.",
+            consumer_fix=f"Change field '{field_path}' to {_SHAPE_LABELS[producer_shape]}.",
         )
 
 

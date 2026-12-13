@@ -1,8 +1,5 @@
-from contract_sentinel.domain.report import FixSuggestion
-from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.undeclared_field import UndeclaredFieldRule
 from contract_sentinel.domain.schema import UnknownFieldBehaviour
-from tests.unit.helpers import create_violation
 
 
 class TestUndeclaredFieldRule:
@@ -31,16 +28,15 @@ class TestUndeclaredFieldRule:
     def test_returns_empty_when_unknown_is_none(self) -> None:
         assert UndeclaredFieldRule().check("extra", None) is None
 
-    def test_suggest_fix_returns_undeclared_field_instructions(self) -> None:
-        violation = create_violation(RuleName.UNDECLARED_FIELD, field_path="extra_field")
+    def test_violation_carries_fix_for_each_side(self) -> None:
+        violation = UndeclaredFieldRule().check("extra_field", UnknownFieldBehaviour.FORBID)
 
-        assert UndeclaredFieldRule().suggest_fix(violation) == FixSuggestion(
-            producer_suggestion=(
-                "Remove field 'extra_field' from your schema,"
-                " or rename it to match a field declared in the consumer."
-            ),
-            consumer_suggestion=(
-                "Declare field 'extra_field' in your schema,"
-                " or change the unknown field policy from 'forbid' to 'ignore' or 'allow'."
-            ),
+        assert violation is not None
+        assert violation.producer_fix == (
+            "Remove field 'extra_field' from your schema,"
+            " or rename it to match a field declared in the consumer."
+        )
+        assert violation.consumer_fix == (
+            "Declare field 'extra_field' in your schema,"
+            " or change the unknown field policy from 'forbid' to 'ignore' or 'allow'."
         )

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from contract_sentinel.domain.report import FixSuggestion
 from contract_sentinel.domain.rules.rule import Rule, RuleName
 from contract_sentinel.domain.rules.violation import Violation
 
@@ -34,6 +33,11 @@ class AllowedValuesMismatchRule(Rule):
                     " but Consumer restricts accepted values"
                     " — Producer may emit values Consumer will reject."
                 ),
+                producer_fix=(
+                    f"Add an allowed-values constraint to field '{field_path}'"
+                    f" whose values are a subset of {consumer.allowed_values}."
+                ),
+                consumer_fix=f"Remove the allowed-values constraint from field '{field_path}'.",
             )
 
         # A membership check rather than set difference: OneOf choices may be unhashable.
@@ -53,24 +57,12 @@ class AllowedValuesMismatchRule(Rule):
                 f"Field '{field_path}' Producer can emit {sorted(unexpected, key=str)!r}"
                 " but Consumer does not accept those values."
             ),
-        )
-
-    def suggest_fix(self, violation: Violation) -> FixSuggestion | None:
-        path = violation.field_path
-        producer_values = violation.producer["allowed_values"]
-        consumer_values = violation.consumer["allowed_values"]
-        if producer_values is None:
-            producer_instruction = (
-                f"Add an allowed-values constraint to field '{path}'"
-                f" whose values are a subset of {consumer_values}."
-            )
-        else:
-            producer_instruction = (
-                f"Restrict the allowed values for field '{path}' to {consumer_values}."
-            )
-        return FixSuggestion(
-            producer_suggestion=producer_instruction,
-            consumer_suggestion=(
-                f"Expand the allowed values for field '{path}' to include {producer_values}."
+            producer_fix=(
+                f"Restrict the allowed values for field '{field_path}'"
+                f" to {consumer.allowed_values}."
+            ),
+            consumer_fix=(
+                f"Expand the allowed values for field '{field_path}'"
+                f" to include {producer.allowed_values}."
             ),
         )

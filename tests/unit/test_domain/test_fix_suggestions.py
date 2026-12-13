@@ -21,12 +21,24 @@ if TYPE_CHECKING:
     from contract_sentinel.domain.rules.violation import Violation
 
 
-def _pair(violations: list[Violation]) -> PairViolations:
-    return PairViolations(
-        producer_id="repo-a/ProducerSchema",
-        consumer_id="repo-b/ConsumerSchema",
-        violations=violations,
+def _pair(
+    violations: list[Violation],
+    producer_id: str = "repo-a/ProducerSchema",
+    consumer_id: str = "repo-b/ConsumerSchema",
+) -> PairViolations:
+    return PairViolations(producer_id=producer_id, consumer_id=consumer_id, violations=violations)
+
+
+def _critical(number: int) -> Violation:
+    return create_violation(
+        RuleName.TYPE_MISMATCH,
+        producer_fix=f"Producer fix {number}.",
+        consumer_fix=f"Consumer fix {number}.",
     )
+
+
+def _warning() -> Violation:
+    return create_violation(RuleName.COUNTERPART_MISMATCH, severity="WARNING")
 
 
 class TestGenerateFixSuggestions:
@@ -35,21 +47,17 @@ class TestGenerateFixSuggestions:
 
         assert generate_fix_suggestions(report) == FixSuggestionsReport(suggestions=[])
 
-    def test_excludes_topics_where_all_pairs_pass(self) -> None:
-        passing_pair = PairViolations(
-            producer_id="svc-a/OrderSchema",
-            consumer_id="svc-b/OrderConsumer",
-            violations=[create_violation(RuleName.TYPE_MISMATCH, severity="WARNING")],
-        )
-        failing_pair = PairViolations(
-            producer_id="svc-a/PaymentSchema",
-            consumer_id="svc-b/PaymentConsumer",
-            violations=[create_violation(RuleName.MISSING_FIELD, field_path="amount")],
-        )
+    def test_keeps_only_topics_and_pairs_with_critical_violations(self) -> None:
         report = ValidationReport(
             contracts=[
-                ContractReport(topic="orders", pairs=[passing_pair]),
-                ContractReport(topic="payments", pairs=[failing_pair]),
+                ContractReport(topic="orders", pairs=[_pair([_warning()])]),
+                ContractReport(
+                    topic="payments",
+                    pairs=[
+                        _pair([], consumer_id="svc-b/Passing"),
+                        _pair([_critical(1)], consumer_id="svc-c/Failing"),
+                    ],
+                ),
             ]
         )
 
@@ -59,47 +67,10 @@ class TestGenerateFixSuggestions:
                     topic="payments",
                     pairs=[
                         PairFixSuggestion(
-                            producer_id="svc-a/PaymentSchema",
-                            consumer_id="svc-b/PaymentConsumer",
-                            producer_suggestions="1. Add 'amount' as a required field.",
-                            consumer_suggestions=(
-                                "1. Add a 'load_default' to field 'amount',"
-                                " or mark it as not required."
-                            ),
-                        )
-                    ],
-                )
-            ]
-        )
-
-    def test_excludes_passing_pairs_within_a_failing_topic(self) -> None:
-        passing_pair = PairViolations(
-            producer_id="svc-a/OrderSchema",
-            consumer_id="svc-b/OrderConsumer",
-            violations=[],
-        )
-        failing_pair = PairViolations(
-            producer_id="svc-a/OrderSchema",
-            consumer_id="svc-c/OrderConsumer",
-            violations=[create_violation(RuleName.MISSING_FIELD, field_path="amount")],
-        )
-        report = ValidationReport(
-            contracts=[ContractReport(topic="orders", pairs=[passing_pair, failing_pair])]
-        )
-
-        assert generate_fix_suggestions(report) == FixSuggestionsReport(
-            suggestions=[
-                TopicFixSuggestions(
-                    topic="orders",
-                    pairs=[
-                        PairFixSuggestion(
-                            producer_id="svc-a/OrderSchema",
-                            consumer_id="svc-c/OrderConsumer",
-                            producer_suggestions="1. Add 'amount' as a required field.",
-                            consumer_suggestions=(
-                                "1. Add a 'load_default' to field 'amount',"
-                                " or mark it as not required."
-                            ),
+                            producer_id="repo-a/ProducerSchema",
+                            consumer_id="svc-c/Failing",
+                            producer_suggestions="1. Producer fix 1.",
+                            consumer_suggestions="1. Consumer fix 1.",
                         )
                     ],
                 )
@@ -112,189 +83,14 @@ class TestSuggestFixes:
         assert suggest_fixes(_pair([])) is None
 
     def test_returns_none_when_all_violations_are_non_critical(self) -> None:
-        violation = create_violation(RuleName.TYPE_MISMATCH, severity="WARNING")
-        assert suggest_fixes(_pair([violation])) is None
+        assert suggest_fixes(_pair([_warning()])) is None
 
-    def test_filters_out_non_critical_violations_and_only_processes_critical(self) -> None:
-        pair = _pair(
-            [
-                create_violation(RuleName.TYPE_MISMATCH, severity="WARNING", field_path="ignored"),
-                create_violation(RuleName.MISSING_FIELD, field_path="required_field"),
-            ]
-        )
+    def test_numbers_the_fixes_of_critical_violations_and_skips_warnings(self) -> None:
+        pair = _pair([_critical(1), _warning(), _critical(2)])
 
         assert suggest_fixes(pair) == PairFixSuggestion(
             producer_id="repo-a/ProducerSchema",
             consumer_id="repo-b/ConsumerSchema",
-            producer_suggestions="1. Add 'required_field' as a required field.",
-            consumer_suggestions=(
-                "1. Add a 'load_default' to field 'required_field', or mark it as not required."
-            ),
-        )
-
-    def test_multiple_critical_violations_produce_a_numbered_block(self) -> None:
-        pair = _pair(
-            [
-                create_violation(
-                    RuleName.TYPE_MISMATCH,
-                    producer={"type": "String"},
-                    consumer={"type": "Integer"},
-                ),
-                create_violation(RuleName.MISSING_FIELD, field_path="other_field"),
-            ]
-        )
-
-        assert suggest_fixes(pair) == PairFixSuggestion(
-            producer_id="repo-a/ProducerSchema",
-            consumer_id="repo-b/ConsumerSchema",
-            producer_suggestions=(
-                "1. Change the type of field 'field_name' from 'String' to 'Integer'.\n"
-                "2. Add 'other_field' as a required field."
-            ),
-            consumer_suggestions=(
-                "1. Change the type of field 'field_name' from 'Integer' to 'String'.\n"
-                "2. Add a 'load_default' to field 'other_field', or mark it as not required."
-            ),
-        )
-
-    def test_type_mismatch_instructions(self) -> None:
-        pair = _pair(
-            [
-                create_violation(
-                    RuleName.TYPE_MISMATCH,
-                    producer={"type": "String"},
-                    consumer={"type": "Integer"},
-                )
-            ]
-        )
-
-        assert suggest_fixes(pair) == PairFixSuggestion(
-            producer_id="repo-a/ProducerSchema",
-            consumer_id="repo-b/ConsumerSchema",
-            producer_suggestions=(
-                "1. Change the type of field 'field_name' from 'String' to 'Integer'."
-            ),
-            consumer_suggestions=(
-                "1. Change the type of field 'field_name' from 'Integer' to 'String'."
-            ),
-        )
-
-    def test_missing_field_instructions(self) -> None:
-        pair = _pair([create_violation(RuleName.MISSING_FIELD, field_path="email")])
-
-        assert suggest_fixes(pair) == PairFixSuggestion(
-            producer_id="repo-a/ProducerSchema",
-            consumer_id="repo-b/ConsumerSchema",
-            producer_suggestions="1. Add 'email' as a required field.",
-            consumer_suggestions=(
-                "1. Add a 'load_default' to field 'email', or mark it as not required."
-            ),
-        )
-
-    def test_requirement_mismatch_instructions(self) -> None:
-        pair = _pair([create_violation(RuleName.REQUIREMENT_MISMATCH, field_path="status")])
-
-        assert suggest_fixes(pair) == PairFixSuggestion(
-            producer_id="repo-a/ProducerSchema",
-            consumer_id="repo-b/ConsumerSchema",
-            producer_suggestions="1. Mark field 'status' as required.",
-            consumer_suggestions=(
-                "1. Add a 'load_default' to field 'status', or mark it as not required."
-            ),
-        )
-
-    def test_nullability_mismatch_instructions(self) -> None:
-        pair = _pair([create_violation(RuleName.NULLABILITY_MISMATCH, field_path="age")])
-
-        assert suggest_fixes(pair) == PairFixSuggestion(
-            producer_id="repo-a/ProducerSchema",
-            consumer_id="repo-b/ConsumerSchema",
-            producer_suggestions="1. Remove the nullable constraint from field 'age'.",
-            consumer_suggestions="1. Mark field 'age' as nullable.",
-        )
-
-    def test_structure_mismatch_instructions(self) -> None:
-        pair = _pair(
-            [
-                create_violation(
-                    RuleName.STRUCTURE_MISMATCH,
-                    field_path="payload",
-                    producer={"structure": "typed_map"},
-                    consumer={"structure": "fixed_schema"},
-                )
-            ]
-        )
-
-        assert suggest_fixes(pair) == PairFixSuggestion(
-            producer_id="repo-a/ProducerSchema",
-            consumer_id="repo-b/ConsumerSchema",
-            producer_suggestions="1. Change field 'payload' to a fixed-schema object.",
-            consumer_suggestions="1. Change field 'payload' to a typed map.",
-        )
-
-    def test_undeclared_field_instructions(self) -> None:
-        pair = _pair([create_violation(RuleName.UNDECLARED_FIELD, field_path="extra_field")])
-
-        assert suggest_fixes(pair) == PairFixSuggestion(
-            producer_id="repo-a/ProducerSchema",
-            consumer_id="repo-b/ConsumerSchema",
-            producer_suggestions=(
-                "1. Remove field 'extra_field' from your schema,"
-                " or rename it to match a field declared in the consumer."
-            ),
-            consumer_suggestions=(
-                "1. Declare field 'extra_field' in your schema,"
-                " or change the unknown field policy from 'forbid' to 'ignore' or 'allow'."
-            ),
-        )
-
-    def test_allowed_values_mismatch_when_producer_has_no_constraint_tells_to_add(
-        self,
-    ) -> None:
-        pair = _pair(
-            [
-                create_violation(
-                    RuleName.ALLOWED_VALUES_MISMATCH,
-                    field_path="category",
-                    producer={"allowed_values": None},
-                    consumer={"allowed_values": ["A", "B"]},
-                )
-            ]
-        )
-
-        assert suggest_fixes(pair) == PairFixSuggestion(
-            producer_id="repo-a/ProducerSchema",
-            consumer_id="repo-b/ConsumerSchema",
-            producer_suggestions=(
-                "1. Add an allowed-values constraint to field 'category'"
-                " whose values are a subset of ['A', 'B']."
-            ),
-            consumer_suggestions=(
-                "1. Expand the allowed values for field 'category' to include None."
-            ),
-        )
-
-    def test_allowed_values_mismatch_when_producer_has_constraint_tells_to_restrict(
-        self,
-    ) -> None:
-        pair = _pair(
-            [
-                create_violation(
-                    RuleName.ALLOWED_VALUES_MISMATCH,
-                    field_path="category",
-                    producer={"allowed_values": ["A", "B", "C"]},
-                    consumer={"allowed_values": ["A", "B"]},
-                )
-            ]
-        )
-
-        assert suggest_fixes(pair) == PairFixSuggestion(
-            producer_id="repo-a/ProducerSchema",
-            consumer_id="repo-b/ConsumerSchema",
-            producer_suggestions=(
-                "1. Restrict the allowed values for field 'category' to ['A', 'B']."
-            ),
-            consumer_suggestions=(
-                "1. Expand the allowed values for field 'category' to include ['A', 'B', 'C']."
-            ),
+            producer_suggestions="1. Producer fix 1.\n2. Producer fix 2.",
+            consumer_suggestions="1. Consumer fix 1.\n2. Consumer fix 2.",
         )

@@ -20,6 +20,8 @@ def create_violation(
     producer: dict | None = None,
     consumer: dict | None = None,
     message: str = "",
+    producer_fix: str = "",
+    consumer_fix: str = "",
 ) -> Violation:
     return Violation(
         rule=rule,
@@ -28,6 +30,8 @@ def create_violation(
         producer=producer or {},
         consumer=consumer or {},
         message=message,
+        producer_fix=producer_fix,
+        consumer_fix=consumer_fix,
     )
 
 
