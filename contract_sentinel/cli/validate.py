@@ -104,16 +104,16 @@ def _validate_and_report(
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc
 
-    print_validation_report(report, verbose, markdown)
+    print_validation_report(report, verbose=verbose, markdown=markdown)
     if how_to_fix:
-        print_fix_suggestions(report, local_name, markdown)
+        print_fix_suggestions(report, local_name, markdown=markdown)
 
     if not dry_run and report.status == ValidationStatus.FAILED:
         raise typer.Exit(code=1)
 
 
 def print_validation_report(
-    report: ValidationReport, verbose: bool = False, markdown: bool = False
+    report: ValidationReport, *, verbose: bool = False, markdown: bool = False
 ) -> None:
     """Print a ValidationReport to stdout in a human-readable format."""
     header = _red_if_failed(f"Contract Validation — {report.status}", report.status, markdown)
@@ -141,7 +141,7 @@ def print_validation_report(
 
 
 def print_fix_suggestions(
-    report: ValidationReport, local_name: str | None, markdown: bool = False
+    report: ValidationReport, local_name: str | None, *, markdown: bool = False
 ) -> None:
     """Print numbered fixes for every pair with CRITICAL violations. No-op when there are none."""
     lines: list[str] = []
