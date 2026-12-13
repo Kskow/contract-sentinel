@@ -78,18 +78,25 @@ class Config:
 
 
 def _read_sentinel_pyproject() -> _SentinelTomlConfig:
-    """Return the ``[tool.sentinel]`` table from pyproject.toml, or ``{}``."""
-    pyproject = Path.cwd() / "pyproject.toml"
-    if not pyproject.exists():
-        return _SentinelTomlConfig()
-    try:
-        with pyproject.open("rb") as fh:
-            data = tomllib.load(fh)
-    except tomllib.TOMLDecodeError as exc:
-        raise ConfigurationError(f"{pyproject} is not valid TOML: {exc}.") from None
-    table = data.get("tool", {}).get("sentinel", {})
-    _validate_sentinel_table(table)
-    return cast("_SentinelTomlConfig", table)
+    """Return ``[tool.sentinel]`` from the nearest pyproject.toml that has one, or ``{}``.
+
+    The search starts at cwd and walks up, so a command run from a subdirectory still finds
+    the project's settings.
+    """
+    cwd = Path.cwd()
+    for directory in (cwd, *cwd.parents):
+        pyproject = directory / "pyproject.toml"
+        if not pyproject.is_file():
+            continue
+        try:
+            with pyproject.open("rb") as fh:
+                data = tomllib.load(fh)
+        except tomllib.TOMLDecodeError as exc:
+            raise ConfigurationError(f"{pyproject} is not valid TOML: {exc}.") from None
+        if (table := data.get("tool", {}).get("sentinel")) is not None:
+            _validate_sentinel_table(table)
+            return cast("_SentinelTomlConfig", table)
+    return _SentinelTomlConfig()
 
 
 def _validate_sentinel_table(table: dict[str, Any]) -> None:

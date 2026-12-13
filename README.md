@@ -43,7 +43,7 @@ pip install contract-sentinel[all]         # everything
 
 ### 1. Configure your project
 
-Add a `[tool.sentinel]` table to your `pyproject.toml`. Non-secret config lives here — it's version-controlled alongside your code and automatically picked up by every `sentinel` command, so you never repeat it in CI:
+Add a `[tool.sentinel]` table to your `pyproject.toml`. Non-secret config lives here — it's version-controlled alongside your code and automatically picked up by every `sentinel` command (the nearest `pyproject.toml` with a `[tool.sentinel]` table, searching up from the current directory), so you never repeat it in CI:
 
 ```toml
 [tool.sentinel]

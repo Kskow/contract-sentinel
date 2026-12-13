@@ -69,6 +69,27 @@ class TestConfigLoad:
 
         assert Config.load().name == "toml"
 
+    def test_finds_pyproject_toml_in_a_parent_directory(
+        self, project: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _write_pyproject(project, 'name = "root"')
+        subdirectory = project / "src" / "app"
+        subdirectory.mkdir(parents=True)
+        monkeypatch.chdir(subdirectory)
+
+        assert Config.load().name == "root"
+
+    def test_skips_a_nearer_pyproject_toml_without_a_sentinel_table(
+        self, project: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _write_pyproject(project, 'name = "root"')
+        package = project / "packages" / "lib"
+        package.mkdir(parents=True)
+        (package / "pyproject.toml").write_text('[project]\nname = "lib"\n')
+        monkeypatch.chdir(package)
+
+        assert Config.load().name == "root"
+
     def test_exclude_drops_a_user_pattern_that_repeats_a_default(self, project: Path) -> None:
         _write_pyproject(project, 'exclude = ["(^|/)__pycache__/"]')
 
