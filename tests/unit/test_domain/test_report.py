@@ -10,7 +10,8 @@ from contract_sentinel.domain.report import (
     ValidationStatus,
 )
 from contract_sentinel.domain.rules.rule import RuleName
-from tests.unit.helpers import create_violation
+from contract_sentinel.domain.rules.violation import Severity
+from tests.helpers import create_violation
 
 _CRITICAL_VIOLATION = create_violation(
     RuleName.TYPE_MISMATCH,
@@ -21,7 +22,7 @@ _CRITICAL_VIOLATION = create_violation(
 )
 _WARNING_VIOLATION = create_violation(
     RuleName.COUNTERPART_MISMATCH,
-    severity="WARNING",
+    severity=Severity.WARNING,
     field_path="",
     message="Topic 'orders' has 1 producer(s) but no matching consumer.",
 )

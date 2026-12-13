@@ -3,30 +3,11 @@ from __future__ import annotations
 import dataclasses
 from typing import TYPE_CHECKING
 
-from contract_sentinel.domain.report import FixSuggestion, FixSuggestionsReport, TopicFixSuggestions
-from contract_sentinel.domain.rules.allowed_values_mismatch import AllowedValuesMismatchRule
-from contract_sentinel.domain.rules.missing_field import MissingFieldRule
-from contract_sentinel.domain.rules.nullability_mismatch import NullabilityMismatchRule
-from contract_sentinel.domain.rules.requirement_mismatch import RequirementMismatchRule
-from contract_sentinel.domain.rules.rule import Rule, RuleName
-from contract_sentinel.domain.rules.structure_mismatch import StructureMismatchRule
-from contract_sentinel.domain.rules.type_mismatch import TypeMismatchRule
-from contract_sentinel.domain.rules.undeclared_field import UndeclaredFieldRule
+from contract_sentinel.domain.report import FixSuggestionsReport, TopicFixSuggestions
+from contract_sentinel.domain.rules.violation import Severity
 
 if TYPE_CHECKING:
     from contract_sentinel.domain.report import ContractReport, PairViolations, ValidationReport
-    from contract_sentinel.domain.rules.violation import Violation
-
-
-RULE_REGISTRY: dict[RuleName, Rule | MissingFieldRule | UndeclaredFieldRule] = {
-    RuleName.TYPE_MISMATCH: TypeMismatchRule(),
-    RuleName.MISSING_FIELD: MissingFieldRule(),
-    RuleName.REQUIREMENT_MISMATCH: RequirementMismatchRule(),
-    RuleName.NULLABILITY_MISMATCH: NullabilityMismatchRule(),
-    RuleName.STRUCTURE_MISMATCH: StructureMismatchRule(),
-    RuleName.UNDECLARED_FIELD: UndeclaredFieldRule(),
-    RuleName.ALLOWED_VALUES_MISMATCH: AllowedValuesMismatchRule(),
-}
 
 
 @dataclasses.dataclass
@@ -65,17 +46,10 @@ def _suggest_contract_fixes(contract_report: ContractReport) -> TopicFixSuggesti
 
 def suggest_fixes(pair: PairViolations) -> PairFixSuggestion | None:
     """Return fix suggestions for every CRITICAL violation in *pair*."""
-    critical = [v for v in pair.violations if v.severity == "CRITICAL"]
+    critical = [
+        violation for violation in pair.violations if violation.severity == Severity.CRITICAL
+    ]
     if not critical:
-        return None
-
-    instructions: list[FixSuggestion] = []
-    for violation in critical:
-        fix = _instruction_for(violation)
-        if fix is not None:
-            instructions.append(fix)
-
-    if not instructions:
         return None
 
     # COUNTERPART_MISMATCH — the only rule that sets ids to None — is WARNING
@@ -86,17 +60,13 @@ def suggest_fixes(pair: PairViolations) -> PairFixSuggestion | None:
     return PairFixSuggestion(
         producer_id=pair.producer_id,
         consumer_id=pair.consumer_id,
-        producer_suggestions=_build_block([i.producer_suggestion for i in instructions]),
-        consumer_suggestions=_build_block([i.consumer_suggestion for i in instructions]),
+        producer_suggestions=_build_block([violation.producer_fix for violation in critical]),
+        consumer_suggestions=_build_block([violation.consumer_fix for violation in critical]),
     )
 
 
 def _build_block(instructions: list[str]) -> str:
     """Assemble a numbered fix prompt block for one side of a pair."""
-    return "\n".join(f"{i}. {instr}" for i, instr in enumerate(instructions, 1))
-
-
-def _instruction_for(violation: Violation) -> FixSuggestion | None:
-    """Delegate to the rule instance responsible for this violation."""
-    rule = RULE_REGISTRY.get(violation.rule)
-    return rule.suggest_fix(violation) if rule else None
+    return "\n".join(
+        f"{number}. {instruction}" for number, instruction in enumerate(instructions, 1)
+    )

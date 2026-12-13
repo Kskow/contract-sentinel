@@ -138,13 +138,15 @@ Contracts describe what goes over the wire. A producer contract leaves out `load
 - Allowed values from `validate.OneOf` or `fields.Enum` (member names by default, member values with `by_value=True`)
 - The schema's unknown-field policy (`RAISE` / `EXCLUDE` / `INCLUDE`)
 
-The type follows the wire format: `UUID`, `Email`, `URL`, `IP*` and temporal fields are plain `string`; numbers with `as_string=True` are `string`; `DateTime(format="timestamp")` is `number`.
+The type follows the wire format: `UUID`, `Email`, `URL`, `IP*` and temporal fields are plain `string`; numbers with `as_string=True` are `string`; `DateTime(format="timestamp")` is `number`. A producer `integer` is accepted where the consumer expects a `number` (every integer is a valid number); the reverse is a mismatch.
 
 **Not compared:** other validators (`Length`, `Range`, `Regexp`, …), string formats (UUID, email, naive vs aware datetimes), `load_default` / `dump_default`, and schema hooks (`@validates_schema`, `@pre_load`, …).
 
 **Skipped with a warning** (no contract entry, so mismatches in them are not caught): `Tuple`, `Method`, `Function`, `Raw`, `Constant`, `TimeDelta`, `Pluck`, custom field classes, and `Enum(by_value=True)` with mixed value types.
 
-**Upgrading:** republish contracts after upgrading. Contracts published by an older version still list fields that are no longer part of the contract (e.g. a producer's `load_only` fields), so results can be wrong in either direction until each service publishes again.
+**Producer contracts are declarations.** Contract Sentinel compares schemas, not the messages your code sends. Marshmallow's `dump()` does not enforce `required`, `allow_none` or `OneOf`, so a producer schema that declares them is trusted as written.
+
+**Upgrading:** stored contracts carry a `format_version`. Validation stops with an error naming any contract written in a different format — republish it with `sentinel publish-contracts` (publishing overwrites the old file).
 
 ---
 

@@ -1,54 +1,39 @@
-from contract_sentinel.domain.report import FixSuggestion
+import pytest
+
 from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.rules.undeclared_field import UndeclaredFieldRule
+from contract_sentinel.domain.rules.undeclared_field import check_undeclared_field
+from contract_sentinel.domain.rules.violation import Severity, Violation
 from contract_sentinel.domain.schema import UnknownFieldBehaviour
-from tests.unit.helpers import create_field, create_violation
 
 
-class TestUndeclaredFieldRule:
+class TestUndeclaredField:
     def test_returns_violation_when_consumer_forbids_unknowns(self) -> None:
-        producer_field = create_field(name="extra", type="string")
+        violation = check_undeclared_field("extra", UnknownFieldBehaviour.FORBID)
 
-        violations = UndeclaredFieldRule().check(producer_field, UnknownFieldBehaviour.FORBID)
-
-        assert len(violations) == 1
-        assert violations[0].to_dict() == {
-            "rule": "UNDECLARED_FIELD",
-            "severity": "CRITICAL",
-            "field_path": "extra",
-            "producer": {"exists": True},
-            "consumer": {"exists": False, "unknown": "forbid"},
-            "message": (
+        assert violation == Violation(
+            rule=RuleName.UNDECLARED_FIELD,
+            severity=Severity.CRITICAL,
+            field_path="extra",
+            producer={"exists": True},
+            consumer={"exists": False, "unknown": "forbid"},
+            message=(
                 "Field 'extra' is sent by Producer but is not declared"
                 " in Consumer (unknown=forbid)."
             ),
-        }
-
-    def test_returns_empty_when_consumer_ignores_unknowns(self) -> None:
-        producer_field = create_field(name="extra", type="string")
-
-        assert UndeclaredFieldRule().check(producer_field, UnknownFieldBehaviour.IGNORE) == []
-
-    def test_returns_empty_when_consumer_allows_unknowns(self) -> None:
-        producer_field = create_field(name="extra", type="string")
-
-        assert UndeclaredFieldRule().check(producer_field, UnknownFieldBehaviour.ALLOW) == []
-
-    def test_returns_empty_when_unknown_is_none(self) -> None:
-        producer_field = create_field(name="extra", type="string")
-
-        assert UndeclaredFieldRule().check(producer_field, None) == []
-
-    def test_suggest_fix_returns_undeclared_field_instructions(self) -> None:
-        violation = create_violation(RuleName.UNDECLARED_FIELD, field_path="extra_field")
-
-        assert UndeclaredFieldRule().suggest_fix(violation) == FixSuggestion(
-            producer_suggestion=(
-                "Remove field 'extra_field' from your schema,"
+            producer_fix=(
+                "Remove field 'extra' from your schema,"
                 " or rename it to match a field declared in the consumer."
             ),
-            consumer_suggestion=(
-                "Declare field 'extra_field' in your schema,"
+            consumer_fix=(
+                "Declare field 'extra' in your schema,"
                 " or change the unknown field policy from 'forbid' to 'ignore' or 'allow'."
             ),
         )
+
+    @pytest.mark.parametrize(
+        "unknown", [UnknownFieldBehaviour.IGNORE, UnknownFieldBehaviour.ALLOW, None]
+    )
+    def test_returns_none_when_consumer_tolerates_unknown_fields(
+        self, unknown: UnknownFieldBehaviour | None
+    ) -> None:
+        assert check_undeclared_field("extra", unknown) is None

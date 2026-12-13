@@ -1,36 +1,23 @@
-from contract_sentinel.domain.report import FixSuggestion
-from contract_sentinel.domain.rules.missing_field import MissingFieldRule
+from contract_sentinel.domain.rules.missing_field import check_missing_field
 from contract_sentinel.domain.rules.rule import RuleName
-from tests.unit.helpers import create_field, create_violation
+from contract_sentinel.domain.rules.violation import Severity, Violation
+from tests.helpers import create_field
 
 
-class TestMissingFieldRule:
+class TestMissingField:
     def test_returns_violation_when_consumer_requires_field_absent_from_producer(self) -> None:
-        consumer = create_field()
+        violation = check_missing_field("email", create_field(is_required=True))
 
-        violations = MissingFieldRule().check(consumer)
-
-        assert len(violations) == 1
-        assert violations[0].to_dict() == {
-            "rule": "MISSING_FIELD",
-            "severity": "CRITICAL",
-            "field_path": "field",
-            "producer": {"exists": False},
-            "consumer": {"is_required": True},
-            "message": "Field 'field' is missing in Producer but required in Consumer.",
-        }
-
-    def test_returns_empty_when_consumer_is_not_required(self) -> None:
-        consumer = create_field(is_required=False)
-
-        assert MissingFieldRule().check(consumer) == []
-
-    def test_suggest_fix_returns_add_field_instructions(self) -> None:
-        violation = create_violation(RuleName.MISSING_FIELD, field_path="email")
-
-        assert MissingFieldRule().suggest_fix(violation) == FixSuggestion(
-            producer_suggestion="Add 'email' as a required field.",
-            consumer_suggestion=(
-                "Add a 'load_default' to field 'email', or mark it as not required."
-            ),
+        assert violation == Violation(
+            rule=RuleName.MISSING_FIELD,
+            severity=Severity.CRITICAL,
+            field_path="email",
+            producer={"exists": False},
+            consumer={"is_required": True},
+            message="Field 'email' is missing in Producer but required in Consumer.",
+            producer_fix="Add 'email' as a required field.",
+            consumer_fix="Give field 'email' a default value, or mark it as not required.",
         )
+
+    def test_returns_none_when_consumer_does_not_require_the_field(self) -> None:
+        assert check_missing_field("email", create_field(is_required=False)) is None

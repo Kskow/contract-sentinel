@@ -4,6 +4,12 @@ import dataclasses
 from enum import StrEnum
 from typing import Any
 
+from contract_sentinel.domain.errors import UnsupportedContractFormatError
+from contract_sentinel.domain.participant import Role
+
+# Bump whenever the stored JSON shape changes; contracts with another version are rejected.
+CONTRACT_FORMAT_VERSION = 2
+
 
 class UnknownFieldBehaviour(StrEnum):
     """How a schema handles fields not declared in its definition.
@@ -18,53 +24,45 @@ class UnknownFieldBehaviour(StrEnum):
     ALLOW = "allow"
 
 
-# Names given to the element of an array and the value of a map. Violation paths join them
-# to the parent without a dot, e.g. "tags[]" or "scores{}.count".
-ARRAY_ITEM_NAME = "[]"
-MAP_VALUE_NAME = "{}"
-
-
 @dataclasses.dataclass
 class ContractField:
-    """Canonical representation of a single field in a contract schema.
+    """Canonical representation of a value in a contract: a property, array item or map value.
 
     Only fields that cross the wire for the schema's role are listed — the parser drops
     fields a producer never sends or a consumer never reads.
 
-        name            — wire name (data_key if set), or ARRAY_ITEM_NAME / MAP_VALUE_NAME
-                          for an element.
         type            — JSON type: string, integer, number, boolean, array or object.
-        is_required     — field must be present in the payload (always False for elements).
-        is_nullable     — field may be null.
+        is_required     — property must be present in the payload (always False for elements).
+        is_nullable     — value may be null.
         allowed_values  — closed set of accepted values (OneOf / Enum).
-        fields, unknown — properties of a fixed-schema object and its unknown-field policy.
+        fields, unknown — properties of a fixed-schema object, keyed by wire name, and its
+                          unknown-field policy.
         items           — element of an array.
         values          — value of a map (JSON keys are always strings).
 
     An object with neither ``fields`` nor ``values`` is an open map that accepts anything.
+    Flags are omitted from the serialised JSON when False, everything else when None.
     """
 
-    name: str
     type: str
-    is_required: bool
-    is_nullable: bool
+    is_required: bool = False
+    is_nullable: bool = False
     allowed_values: list[Any] | None = None
-    fields: list[ContractField] | None = None
+    fields: dict[str, ContractField] | None = None
     unknown: UnknownFieldBehaviour | None = None
     items: ContractField | None = None
     values: ContractField | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        result: dict[str, Any] = {
-            "name": self.name,
-            "type": self.type,
-            "is_required": self.is_required,
-            "is_nullable": self.is_nullable,
-        }
+        result: dict[str, Any] = {"type": self.type}
+        if self.is_required:
+            result["is_required"] = True
+        if self.is_nullable:
+            result["is_nullable"] = True
         if self.allowed_values is not None:
             result["allowed_values"] = self.allowed_values
         if self.fields is not None:
-            result["fields"] = [field.to_dict() for field in self.fields]
+            result["fields"] = {name: field.to_dict() for name, field in self.fields.items()}
         if self.unknown is not None:
             result["unknown"] = self.unknown.value
         if self.items is not None:
@@ -75,17 +73,18 @@ class ContractField:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ContractField:
-        fields = data.get("fields")
+        fields: dict[str, ContractField] | None = None
+        if (raw_fields := data.get("fields")) is not None:
+            fields = {name: cls.from_dict(raw_field) for name, raw_field in raw_fields.items()}
         unknown = data.get("unknown")
         items = data.get("items")
         values = data.get("values")
         return cls(
-            name=data["name"],
             type=data["type"],
-            is_required=data["is_required"],
-            is_nullable=data["is_nullable"],
+            is_required=data.get("is_required", False),
+            is_nullable=data.get("is_nullable", False),
             allowed_values=data.get("allowed_values"),
-            fields=[cls.from_dict(field) for field in fields] if fields is not None else None,
+            fields=fields,
             unknown=UnknownFieldBehaviour(unknown) if unknown is not None else None,
             items=cls.from_dict(items) if items is not None else None,
             values=cls.from_dict(values) if values is not None else None,
@@ -98,36 +97,42 @@ class ContractSchema:
 
     Produced by the parser adapter from a decorated schema class and stored in
     Storage as JSON. Consumed by the validator to compare producer/consumer pairs.
+    ``payload`` is the message itself: an object node like any nested object.
     """
 
     topic: str
-    role: str
+    role: Role
     repository: str
     class_name: str
-    unknown: UnknownFieldBehaviour
-    fields: list[ContractField]
+    payload: ContractField
 
     def to_dict(self) -> dict[str, Any]:
         return {
+            "format_version": CONTRACT_FORMAT_VERSION,
             "topic": self.topic,
-            "role": self.role,
+            "role": self.role.value,
             "repository": self.repository,
             "class_name": self.class_name,
-            "unknown": self.unknown.value,
-            "fields": [f.to_dict() for f in self.fields],
+            "payload": self.payload.to_dict(),
         }
 
     def to_store_key(self) -> str:
         """Return the canonical relative S3 key for this contract."""
-        return f"{self.topic}/{self.role}/{self.repository}/{self.class_name}.json"
+        return f"{self.topic}/{self.role.value}/{self.repository}/{self.class_name}.json"
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ContractSchema:
+        if (format_version := data.get("format_version")) != CONTRACT_FORMAT_VERSION:
+            raise UnsupportedContractFormatError(
+                f"Contract {data['topic']}/{data['role']}/{data['repository']}/"
+                f"{data['class_name']} uses format version {format_version}, but this version"
+                f" of contract-sentinel reads version {CONTRACT_FORMAT_VERSION}."
+                " Republish it with `sentinel publish-contracts`."
+            )
         return cls(
             topic=data["topic"],
-            role=data["role"],
+            role=Role(data["role"]),
             repository=data["repository"],
             class_name=data["class_name"],
-            unknown=UnknownFieldBehaviour(data["unknown"]),
-            fields=[ContractField.from_dict(f) for f in data["fields"]],
+            payload=ContractField.from_dict(data["payload"]),
         )

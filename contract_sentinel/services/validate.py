@@ -50,8 +50,7 @@ def validate_local_contracts(
 
 def _validate_local_contract(store: ContractStore, local_schema: ContractSchema) -> ContractReport:
     """Validate one local schema against its counterparts from the store."""
-    role = Role(local_schema.role)
-    opposite_role = Role.CONSUMER if role == Role.PRODUCER else Role.PRODUCER
+    opposite_role = Role.CONSUMER if local_schema.role is Role.PRODUCER else Role.PRODUCER
 
     counterparts: list[ContractSchema] = []
     for key in store.list_files(f"{local_schema.topic}/"):

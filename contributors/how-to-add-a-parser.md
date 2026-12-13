@@ -29,18 +29,15 @@ class MyFrameworkParser(SchemaParser):
 
     def parse(self, cls: type) -> ContractSchema:
         meta = cls.__contract__  # set by the @contract decorator
-        fields: list[ContractField] = []
+        fields: dict[str, ContractField] = {}
 
         # Only list fields that cross the wire for meta.role: skip fields a producer
-        # never serialises, and fields a consumer never deserialises.
+        # never serialises, and fields a consumer never deserialises. Keys are wire names.
         for field_name, field_obj in cls.<framework_fields_accessor>.items():
-            fields.append(
-                ContractField(
-                    name=field_name,
-                    type=<resolve_type(field_obj)>,
-                    is_required=<bool>,
-                    is_nullable=<bool>,
-                )
+            fields[field_name] = ContractField(
+                type=<resolve_type(field_obj)>,
+                is_required=<bool>,
+                is_nullable=<bool>,
             )
 
         return ContractSchema(
@@ -48,8 +45,7 @@ class MyFrameworkParser(SchemaParser):
             role=meta.role.value,
             repository=self._repository,
             class_name=cls.__name__,
-            unknown=UnknownFieldBehaviour.FORBID,
-            fields=fields,
+            payload=ContractField("object", fields=fields, unknown=UnknownFieldBehaviour.FORBID),
         )
 ```
 
@@ -118,9 +114,9 @@ all = [
 
 ## 5. Write Integration Tests
 
-**File:** `tests/integration/test_adapters/test_<framework>_parser.py`
+**File:** `tests/unit/test_adapters/test_schema_parsers/test_<framework>.py`
 
-Test against a real schema class — no mocking. Follow the pattern in `tests/integration/test_adapters/test_schema_parser.py`.
+Test against a real schema class — no mocking. Follow the pattern in `tests/unit/test_adapters/test_schema_parsers/test_marshmallow.py`.
 
 ```python
 from contract_sentinel.adapters.schema_parsers.my_framework import MyFrameworkParser
@@ -145,5 +141,5 @@ class TestMyFrameworkParser:
 - [ ] `contract_sentinel/domain/framework.py` — new `Framework` member added; `detect_framework` updated
 - [ ] `contract_sentinel/factory.py` — `case Framework.MY_FRAMEWORK:` branch added with lazy import and `MissingDependencyError`
 - [ ] `pyproject.toml` — new optional dependency group added; package included in `all`
-- [ ] `tests/integration/test_adapters/test_<framework>_parser.py` — integration tests against a real schema class
+- [ ] `tests/unit/test_adapters/test_schema_parsers/test_<framework>.py` — tests against a real schema class
 - [ ] `just check` passes

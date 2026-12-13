@@ -6,11 +6,12 @@ from unittest.mock import MagicMock, create_autospec
 
 import marshmallow
 
+from contract_sentinel.domain.participant import Role
 from contract_sentinel.services.validate import (
     validate_local_contracts,
     validate_published_contracts,
 )
-from tests.unit.helpers import create_field, create_schema
+from tests.helpers import create_field, create_schema
 
 if TYPE_CHECKING:
     import pytest
@@ -73,8 +74,8 @@ class TestValidateLocalContracts:
         assert result.to_dict() == {"status": "PASSED", "contracts": []}
 
     def test_returns_passed_for_compatible_pair(self) -> None:
-        producer_schema = create_schema(role="producer", fields=[create_field("id", "string")])
-        consumer_schema = create_schema(role="consumer", fields=[create_field("id", "string")])
+        producer_schema = create_schema(role=Role.PRODUCER, fields={"id": create_field("string")})
+        consumer_schema = create_schema(role=Role.CONSUMER, fields={"id": create_field("string")})
 
         result = validate_local_contracts(
             store=_store(consumer_schema),
@@ -101,8 +102,8 @@ class TestValidateLocalContracts:
         }
 
     def test_returns_failed_when_critical_severity_rule_found(self) -> None:
-        producer_schema = create_schema(role="producer", fields=[create_field("id", "string")])
-        consumer_schema = create_schema(role="consumer", fields=[create_field("id", "integer")])
+        producer_schema = create_schema(role=Role.PRODUCER, fields={"id": create_field("string")})
+        consumer_schema = create_schema(role=Role.CONSUMER, fields={"id": create_field("integer")})
 
         result = validate_local_contracts(
             store=_store(consumer_schema),
@@ -141,7 +142,7 @@ class TestValidateLocalContracts:
         }
 
     def test_returns_passed_when_warning_severity_rule_found(self) -> None:
-        producer_schema = create_schema(role="producer", topic="orders")
+        producer_schema = create_schema(role=Role.PRODUCER, topic="orders")
 
         result = validate_local_contracts(
             store=_store(),
@@ -213,8 +214,8 @@ class TestValidateLocalContracts:
         ]
 
     def test_produces_separate_report_per_topic(self) -> None:
-        s1 = create_schema(topic="orders", role="producer")
-        s2 = create_schema(topic="payments", role="producer")
+        s1 = create_schema(topic="orders", role=Role.PRODUCER)
+        s2 = create_schema(topic="payments", role=Role.PRODUCER)
 
         result = validate_local_contracts(
             store=_store(),
@@ -276,10 +277,10 @@ class TestValidateLocalContracts:
 
     def test_validates_against_counterpart_when_topic_contains_slashes(self) -> None:
         producer_schema = create_schema(
-            topic="orders/created", role="producer", fields=[create_field("id", "string")]
+            topic="orders/created", role=Role.PRODUCER, fields={"id": create_field("string")}
         )
         consumer_schema = create_schema(
-            topic="orders/created", role="consumer", fields=[create_field("id", "string")]
+            topic="orders/created", role=Role.CONSUMER, fields={"id": create_field("string")}
         )
 
         result = validate_local_contracts(
@@ -307,15 +308,15 @@ class TestValidateLocalContracts:
         }
 
     def test_global_status_is_failed_when_any_group_fails(self) -> None:
-        ok_producer = create_schema(topic="orders", fields=[create_field("id", "string")])
+        ok_producer = create_schema(topic="orders", fields={"id": create_field("string")})
         ok_consumer = create_schema(
-            topic="orders", role="consumer", fields=[create_field("id", "string")]
+            topic="orders", role=Role.CONSUMER, fields={"id": create_field("string")}
         )
         ok_consumer.repository = "ok-repo"
 
-        bad_producer = create_schema(topic="payments", fields=[create_field("id", "string")])
+        bad_producer = create_schema(topic="payments", fields={"id": create_field("string")})
         bad_consumer = create_schema(
-            topic="payments", role="consumer", fields=[create_field("id", "integer")]
+            topic="payments", role=Role.CONSUMER, fields={"id": create_field("integer")}
         )
         bad_consumer.repository = "bad-repo"
 
@@ -374,8 +375,8 @@ class TestValidatePublishedContracts:
         assert result.to_dict() == {"status": "PASSED", "contracts": []}
 
     def test_returns_passed_for_compatible_pair(self) -> None:
-        producer_schema = create_schema(role="producer", fields=[create_field("id", "string")])
-        consumer_schema = create_schema(role="consumer", fields=[create_field("id", "string")])
+        producer_schema = create_schema(role=Role.PRODUCER, fields={"id": create_field("string")})
+        consumer_schema = create_schema(role=Role.CONSUMER, fields={"id": create_field("string")})
 
         result = validate_published_contracts(store=_store(producer_schema, consumer_schema))
 
@@ -397,8 +398,8 @@ class TestValidatePublishedContracts:
         }
 
     def test_returns_failed_when_critical_severity_found(self) -> None:
-        producer_schema = create_schema(role="producer", fields=[create_field("id", "string")])
-        consumer_schema = create_schema(role="consumer", fields=[create_field("id", "integer")])
+        producer_schema = create_schema(role=Role.PRODUCER, fields={"id": create_field("string")})
+        consumer_schema = create_schema(role=Role.CONSUMER, fields={"id": create_field("integer")})
 
         result = validate_published_contracts(store=_store(producer_schema, consumer_schema))
 
@@ -432,7 +433,7 @@ class TestValidatePublishedContracts:
         }
 
     def test_returns_passed_warning_severity_found(self) -> None:
-        producer_schema = create_schema(role="producer", topic="orders")
+        producer_schema = create_schema(role=Role.PRODUCER, topic="orders")
 
         result = validate_published_contracts(store=_store(producer_schema))
 
@@ -466,8 +467,8 @@ class TestValidatePublishedContracts:
 
     def test_topic_filter_skips_unmatched_topics(self) -> None:
         store = _store(
-            create_schema(topic="payments", role="producer"),
-            create_schema(topic="payments", role="consumer"),
+            create_schema(topic="payments", role=Role.PRODUCER),
+            create_schema(topic="payments", role=Role.CONSUMER),
         )
 
         result = validate_published_contracts(store=store, topics=["orders"])
@@ -493,10 +494,10 @@ class TestValidatePublishedContracts:
 
     def test_produces_separate_report_per_topic(self) -> None:
         store = _store(
-            create_schema(topic="orders", role="producer"),
-            create_schema(topic="orders", role="consumer"),
-            create_schema(topic="payments", role="producer"),
-            create_schema(topic="payments", role="consumer"),
+            create_schema(topic="orders", role=Role.PRODUCER),
+            create_schema(topic="orders", role=Role.CONSUMER),
+            create_schema(topic="payments", role=Role.PRODUCER),
+            create_schema(topic="payments", role=Role.CONSUMER),
         )
 
         result = validate_published_contracts(store=store)
@@ -530,13 +531,13 @@ class TestValidatePublishedContracts:
         }
 
     def test_global_status_is_failed_when_any_group_fails(self) -> None:
-        ok_fields = [create_field("id", "string")]
-        bad_fields = [create_field("id", "integer")]
+        ok_fields = {"id": create_field("string")}
+        bad_fields = {"id": create_field("integer")}
         store = _store(
-            create_schema(topic="orders", role="producer", fields=ok_fields),
-            create_schema(topic="orders", role="consumer", fields=ok_fields),
-            create_schema(topic="payments", role="producer", fields=ok_fields),
-            create_schema(topic="payments", role="consumer", fields=bad_fields),
+            create_schema(topic="orders", role=Role.PRODUCER, fields=ok_fields),
+            create_schema(topic="orders", role=Role.CONSUMER, fields=ok_fields),
+            create_schema(topic="payments", role=Role.PRODUCER, fields=ok_fields),
+            create_schema(topic="payments", role=Role.CONSUMER, fields=bad_fields),
         )
 
         result = validate_published_contracts(store=store)
@@ -582,8 +583,8 @@ class TestValidatePublishedContracts:
         }
 
     def test_topic_filter_works_when_topic_contains_slashes(self) -> None:
-        matching = create_schema(topic="orders/created", role="producer")
-        excluded = create_schema(topic="payments", role="producer")
+        matching = create_schema(topic="orders/created", role=Role.PRODUCER)
+        excluded = create_schema(topic="payments", role=Role.PRODUCER)
 
         result = validate_published_contracts(
             store=_store(matching, excluded),
@@ -621,10 +622,10 @@ class TestValidatePublishedContracts:
 
     def test_validates_pair_when_topic_contains_slashes(self) -> None:
         producer_schema = create_schema(
-            topic="orders/created", role="producer", fields=[create_field("id", "string")]
+            topic="orders/created", role=Role.PRODUCER, fields={"id": create_field("string")}
         )
         consumer_schema = create_schema(
-            topic="orders/created", role="consumer", fields=[create_field("id", "string")]
+            topic="orders/created", role=Role.CONSUMER, fields={"id": create_field("string")}
         )
 
         result = validate_published_contracts(store=_store(producer_schema, consumer_schema))

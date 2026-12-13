@@ -1,0 +1,424 @@
+from __future__ import annotations
+
+import enum
+import logging
+from typing import Any
+
+import marshmallow as ma
+import marshmallow.validate as mv
+import pytest
+
+from contract_sentinel.adapters.schema_parsers.marshmallow import MarshmallowParser
+from contract_sentinel.domain.participant import Role, contract
+
+
+class _Color(enum.Enum):
+    RED = "red"
+    GREEN = "green"
+    BLUE = "blue"
+
+
+class _Priority(enum.Enum):
+    LOW = 1
+    HIGH = 2
+
+
+class _TagSchema(ma.Schema):
+    label = ma.fields.String()
+
+
+def _payload(schema_class: type) -> dict[str, Any]:
+    return MarshmallowParser(repository="svc").parse(schema_class).to_dict()["payload"]
+
+
+def _fields(schema_class: type) -> dict[str, Any]:
+    return _payload(schema_class)["fields"]
+
+
+class TestMarshmallowParser:
+    def test_parse_wraps_the_payload_in_the_contract_envelope(self) -> None:
+        @contract(topic="orders", role=Role.PRODUCER)
+        class OrderSchema(ma.Schema):
+            id = ma.fields.Integer(required=True)
+
+        assert MarshmallowParser(repository="svc").parse(OrderSchema).to_dict() == {
+            "format_version": 2,
+            "topic": "orders",
+            "role": "producer",
+            "repository": "svc",
+            "class_name": "OrderSchema",
+            "payload": {
+                "type": "object",
+                "fields": {"id": {"type": "integer", "is_required": True}},
+                "unknown": "forbid",
+            },
+        }
+
+    @pytest.mark.parametrize(
+        ("ma_unknown", "expected"),
+        [
+            (ma.RAISE, "forbid"),
+            (ma.EXCLUDE, "ignore"),
+            (ma.INCLUDE, "allow"),
+        ],
+    )
+    def test_unknown_policy_maps_to_expected_value(self, ma_unknown: str, expected: str) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class MySchema(ma.Schema):
+            class Meta:
+                unknown = ma_unknown
+
+            name = ma.fields.String()
+
+        assert _payload(MySchema)["unknown"] == expected
+
+    def test_unknown_policy_inherited_from_parent_schema(self) -> None:
+        class BaseSchema(ma.Schema):
+            class Meta:
+                unknown = ma.EXCLUDE
+
+        @contract(topic="t", role=Role.PRODUCER)
+        class ChildSchema(BaseSchema):
+            name = ma.fields.String()
+
+        assert _payload(ChildSchema)["unknown"] == "ignore"
+
+    def test_required_and_nullable_flags_are_written_only_when_true(self) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class MySchema(ma.Schema):
+            plain = ma.fields.String()
+            required = ma.fields.String(required=True)
+            nullable = ma.fields.String(allow_none=True)
+
+        assert _fields(MySchema) == {
+            "plain": {"type": "string"},
+            "required": {"type": "string", "is_required": True},
+            "nullable": {"type": "string", "is_nullable": True},
+        }
+
+    def test_producer_contract_omits_load_only_fields_because_they_are_never_sent(self) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class MySchema(ma.Schema):
+            password = ma.fields.String(load_only=True)
+            created_at = ma.fields.String(dump_only=True)
+
+        assert list(_fields(MySchema)) == ["created_at"]
+
+    def test_consumer_contract_omits_dump_only_fields_because_they_are_never_read(self) -> None:
+        @contract(topic="t", role=Role.CONSUMER)
+        class MySchema(ma.Schema):
+            password = ma.fields.String(load_only=True)
+            created_at = ma.fields.String(dump_only=True)
+
+        assert list(_fields(MySchema)) == ["password"]
+
+    def test_nested_schema_omits_fields_that_do_not_cross_the_wire_for_the_role(self) -> None:
+        class AddressSchema(ma.Schema):
+            street = ma.fields.String()
+            geo_hash = ma.fields.String(load_only=True)
+
+        @contract(topic="t", role=Role.PRODUCER)
+        class PersonSchema(ma.Schema):
+            address = ma.fields.Nested(AddressSchema)
+
+        assert list(_fields(PersonSchema)["address"]["fields"]) == ["street"]
+
+    def test_data_key_is_used_as_wire_name(self) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class MySchema(ma.Schema):
+            order_id = ma.fields.String(data_key="orderId")
+
+        assert list(_fields(MySchema)) == ["orderId"]
+
+    def test_defaults_are_not_part_of_the_contract(self) -> None:
+        @contract(topic="t", role=Role.CONSUMER)
+        class MySchema(ma.Schema):
+            status = ma.fields.String(load_default="active")
+            tags = ma.fields.List(ma.fields.String(), load_default=list)
+            label = ma.fields.String(dump_default="unknown")
+
+        assert _fields(MySchema) == {
+            "status": {"type": "string"},
+            "tags": {"type": "array", "items": {"type": "string"}},
+            "label": {"type": "string"},
+        }
+
+    def test_basic_fields_map_to_core_json_types(self) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class SimpleSchema(ma.Schema):
+            f_integer = ma.fields.Integer()
+            f_float = ma.fields.Float()
+            f_decimal = ma.fields.Decimal()
+            f_boolean = ma.fields.Boolean()
+            f_string = ma.fields.String()
+
+        assert _fields(SimpleSchema) == {
+            "f_integer": {"type": "integer"},
+            "f_float": {"type": "number"},
+            "f_decimal": {"type": "number"},
+            "f_boolean": {"type": "boolean"},
+            "f_string": {"type": "string"},
+        }
+
+    @pytest.mark.parametrize(
+        "number_field",
+        [ma.fields.Integer, ma.fields.Float, ma.fields.Decimal],
+    )
+    def test_number_field_with_as_string_maps_to_string(self, number_field: type) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class MySchema(ma.Schema):
+            amount = number_field(as_string=True)
+
+        assert _fields(MySchema)["amount"] == {"type": "string"}
+
+    @pytest.mark.parametrize("timestamp_format", ["timestamp", "timestamp_ms"])
+    def test_datetime_with_timestamp_format_maps_to_number(self, timestamp_format: str) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class MySchema(ma.Schema):
+            created_at = ma.fields.DateTime(format=timestamp_format)
+
+        assert _fields(MySchema)["created_at"] == {"type": "number"}
+
+    def test_temporal_and_semantic_string_fields_normalize_to_plain_string(self) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class StringLikeSchema(ma.Schema):
+            f_naive_datetime = ma.fields.NaiveDateTime()
+            f_aware_datetime = ma.fields.AwareDateTime()
+            f_time = ma.fields.Time()
+            f_date = ma.fields.Date()
+            f_datetime = ma.fields.DateTime(format="iso")
+            f_email = ma.fields.Email()
+            f_url = ma.fields.URL()
+            f_uuid = ma.fields.UUID()
+            f_ipv4 = ma.fields.IPv4()
+            f_ipv6 = ma.fields.IPv6()
+            f_ip = ma.fields.IP()
+            f_ipv4interface = ma.fields.IPv4Interface()
+            f_ipv6interface = ma.fields.IPv6Interface()
+            f_ipinterface = ma.fields.IPInterface()
+
+        fields = _fields(StringLikeSchema)
+
+        assert len(fields) == 14
+        assert all(field == {"type": "string"} for field in fields.values())
+
+    def test_unsupported_fields_are_skipped_with_warning(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        class _CustomField(ma.fields.Field):
+            pass
+
+        @contract(topic="t", role=Role.PRODUCER)
+        class MixedSchema(ma.Schema):
+            id = ma.fields.Integer(required=True)
+            coords = ma.fields.Tuple(tuple_fields=(ma.fields.Float(), ma.fields.Float()))
+            full_name = ma.fields.Method("get_full_name")
+            label = ma.fields.Function(lambda obj: str(obj))
+            payload = ma.fields.Raw()
+            version = ma.fields.Constant("v1")
+            ttl = ma.fields.TimeDelta()
+            custom = _CustomField()
+            bad_list = ma.fields.List(ma.fields.Raw())
+            bad_dict = ma.fields.Dict(keys=ma.fields.String(), values=ma.fields.Raw())
+            plucked = ma.fields.Pluck(_TagSchema, "label")
+
+            def get_full_name(self, obj: object) -> str:
+                return str(obj)
+
+        with caplog.at_level(
+            logging.WARNING, logger="contract_sentinel.adapters.schema_parsers.marshmallow"
+        ):
+            fields = _fields(MixedSchema)
+
+        assert fields == {"id": {"type": "integer", "is_required": True}}
+        assert len(caplog.records) == 10
+
+    def test_nested_schema_produces_object_with_fields(self) -> None:
+        class AddressSchema(ma.Schema):
+            street = ma.fields.String(required=True)
+            city = ma.fields.String(required=True)
+
+        @contract(topic="t", role=Role.PRODUCER)
+        class PersonSchema(ma.Schema):
+            address = ma.fields.Nested(AddressSchema, required=True)
+
+        assert _fields(PersonSchema)["address"] == {
+            "type": "object",
+            "is_required": True,
+            "fields": {
+                "street": {"type": "string", "is_required": True},
+                "city": {"type": "string", "is_required": True},
+            },
+            "unknown": "forbid",
+        }
+
+    def test_list_of_nested_and_nested_many_produce_the_same_array_of_objects(self) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class EventSchema(ma.Schema):
+            as_list = ma.fields.List(ma.fields.Nested(_TagSchema))
+            as_many = ma.fields.Nested(_TagSchema, many=True)
+            as_many_schema = ma.fields.Nested(_TagSchema(many=True))
+
+        array_of_tags = {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "fields": {"label": {"type": "string"}},
+                "unknown": "forbid",
+            },
+        }
+        assert _fields(EventSchema) == {
+            "as_list": array_of_tags,
+            "as_many": array_of_tags,
+            "as_many_schema": array_of_tags,
+        }
+
+    def test_recursive_schema_leaves_the_repeated_level_as_an_open_object(
+        self, caplog: pytest.LogCaptureFixture
+    ) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class TreeSchema(ma.Schema):
+            name = ma.fields.String()
+            children = ma.fields.List(ma.fields.Nested(lambda: TreeSchema()))
+
+        with caplog.at_level(
+            logging.WARNING, logger="contract_sentinel.adapters.schema_parsers.marshmallow"
+        ):
+            fields = _fields(TreeSchema)
+
+        assert fields == {
+            "name": {"type": "string"},
+            "children": {"type": "array", "items": {"type": "object"}},
+        }
+        assert caplog.messages == [
+            "Schema 'TreeSchema' is recursive; its nested occurrence is not compared."
+        ]
+
+    def test_nested_schema_unknown_policy_is_carried_through(self) -> None:
+        class TagsSchema(ma.Schema):
+            class Meta:
+                unknown = ma.INCLUDE
+
+            label = ma.fields.String()
+
+        @contract(topic="t", role=Role.PRODUCER)
+        class EventSchema(ma.Schema):
+            tags = ma.fields.Nested(TagsSchema)
+
+        assert _fields(EventSchema)["tags"]["unknown"] == "allow"
+
+    def test_nested_only_restricts_fields_to_specified_subset(self) -> None:
+        class AddressSchema(ma.Schema):
+            street = ma.fields.String()
+            city = ma.fields.String()
+            postcode = ma.fields.String()
+
+        @contract(topic="t", role=Role.PRODUCER)
+        class PersonSchema(ma.Schema):
+            address = ma.fields.Nested(AddressSchema, only=["city"])
+
+        assert list(_fields(PersonSchema)["address"]["fields"]) == ["city"]
+
+    def test_list_and_dict_describe_their_items_and_values(self) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class MySchema(ma.Schema):
+            tags = ma.fields.List(ma.fields.String())
+            scores = ma.fields.Dict(keys=ma.fields.String(), values=ma.fields.Integer())
+            payload = ma.fields.Dict()
+
+        assert _fields(MySchema) == {
+            "tags": {"type": "array", "items": {"type": "string"}},
+            "scores": {"type": "object", "values": {"type": "integer"}},
+            "payload": {"type": "object"},
+        }
+
+    def test_list_keeps_nested_list_item_type(self) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class MySchema(ma.Schema):
+            matrix = ma.fields.List(ma.fields.List(ma.fields.Integer()))
+
+        assert _fields(MySchema)["matrix"]["items"] == {
+            "type": "array",
+            "items": {"type": "integer"},
+        }
+
+    def test_list_keeps_item_allowed_values_and_nullability(self) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class MySchema(ma.Schema):
+            colors = ma.fields.List(ma.fields.Enum(_Color))
+            states = ma.fields.List(ma.fields.String(validate=mv.OneOf(["on", "off"])))
+            notes = ma.fields.List(ma.fields.String(allow_none=True))
+
+        items = [field["items"] for field in _fields(MySchema).values()]
+
+        assert items == [
+            {"type": "string", "allowed_values": ["RED", "GREEN", "BLUE"]},
+            {"type": "string", "allowed_values": ["on", "off"]},
+            {"type": "string", "is_nullable": True},
+        ]
+
+    def test_dict_with_nested_values_keeps_value_schema_under_values(self) -> None:
+        class ItemSchema(ma.Schema):
+            count = ma.fields.Integer()
+
+        @contract(topic="t", role=Role.PRODUCER)
+        class MySchema(ma.Schema):
+            inventory = ma.fields.Dict(keys=ma.fields.String(), values=ma.fields.Nested(ItemSchema))
+
+        assert _fields(MySchema)["inventory"] == {
+            "type": "object",
+            "values": {
+                "type": "object",
+                "fields": {"count": {"type": "integer"}},
+                "unknown": "forbid",
+            },
+        }
+
+    def test_enum_field_allows_member_names_because_marshmallow_sends_names_by_default(
+        self,
+    ) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class MySchema(ma.Schema):
+            color = ma.fields.Enum(_Color)
+
+        assert _fields(MySchema)["color"] == {
+            "type": "string",
+            "allowed_values": ["RED", "GREEN", "BLUE"],
+        }
+
+    def test_enum_field_by_value_allows_member_values_typed_from_the_values(self) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class MySchema(ma.Schema):
+            color = ma.fields.Enum(_Color, by_value=True)
+            priority = ma.fields.Enum(_Priority, by_value=True)
+
+        assert _fields(MySchema) == {
+            "color": {"type": "string", "allowed_values": ["red", "green", "blue"]},
+            "priority": {"type": "integer", "allowed_values": [1, 2]},
+        }
+
+    @pytest.mark.parametrize(
+        "validator",
+        [
+            mv.OneOf(["active", "inactive"]),
+            mv.And(mv.Length(min=1), mv.OneOf(["active", "inactive"])),
+        ],
+    )
+    def test_one_of_validator_appears_as_allowed_values(self, validator: mv.Validator) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class MySchema(ma.Schema):
+            status = ma.fields.String(validate=validator)
+
+        assert _fields(MySchema)["status"]["allowed_values"] == ["active", "inactive"]
+
+    def test_non_enum_validators_are_ignored(self) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class MySchema(ma.Schema):
+            username = ma.fields.String(validate=mv.Length(min=1, max=10))
+            score = ma.fields.Integer(validate=mv.Range(min=0, max=100))
+            code = ma.fields.String(validate=mv.Regexp(r"^\d+$"))
+            kind = ma.fields.String(validate=mv.Equal("active"))
+            state = ma.fields.String(validate=mv.NoneOf(["deleted"]))
+            colors = ma.fields.String(validate=mv.ContainsOnly(["red", "blue"]))
+
+        assert all("allowed_values" not in field for field in _fields(MySchema).values())

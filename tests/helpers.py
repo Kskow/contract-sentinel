@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from contract_sentinel.domain.rules.violation import Violation
+from contract_sentinel.domain.participant import Role
+from contract_sentinel.domain.rules.violation import Severity, Violation
 
 if TYPE_CHECKING:
     from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.schema import (
-    ARRAY_ITEM_NAME,
     ContractField,
     ContractSchema,
     UnknownFieldBehaviour,
@@ -16,11 +16,13 @@ from contract_sentinel.domain.schema import (
 
 def create_violation(
     rule: RuleName,
-    severity: str = "CRITICAL",
+    severity: Severity = Severity.CRITICAL,
     field_path: str = "field_name",
     producer: dict | None = None,
     consumer: dict | None = None,
     message: str = "",
+    producer_fix: str = "",
+    consumer_fix: str = "",
 ) -> Violation:
     return Violation(
         rule=rule,
@@ -29,23 +31,23 @@ def create_violation(
         producer=producer or {},
         consumer=consumer or {},
         message=message,
+        producer_fix=producer_fix,
+        consumer_fix=consumer_fix,
     )
 
 
 def create_field(
-    name: str = "field",
     type: str = "string",
     *,
     is_required: bool = True,
     is_nullable: bool = False,
     allowed_values: list | None = None,
-    fields: list[ContractField] | None = None,
+    fields: dict[str, ContractField] | None = None,
     unknown: UnknownFieldBehaviour | None = None,
     items: ContractField | None = None,
     values: ContractField | None = None,
 ) -> ContractField:
     return ContractField(
-        name=name,
         type=type,
         is_required=is_required,
         is_nullable=is_nullable,
@@ -60,16 +62,15 @@ def create_field(
 def create_element(
     type: str = "string",
     *,
-    name: str = ARRAY_ITEM_NAME,
     is_nullable: bool = False,
     allowed_values: list | None = None,
-    fields: list[ContractField] | None = None,
+    fields: dict[str, ContractField] | None = None,
     unknown: UnknownFieldBehaviour | None = None,
     items: ContractField | None = None,
     values: ContractField | None = None,
 ) -> ContractField:
+    """An array item or map value: like a property, but never required."""
     return create_field(
-        name,
         type,
         is_required=False,
         is_nullable=is_nullable,
@@ -82,10 +83,10 @@ def create_element(
 
 
 def create_schema(
-    fields: list[ContractField] | None = None,
+    fields: dict[str, ContractField] | None = None,
     *,
     topic: str = "orders",
-    role: str = "producer",
+    role: Role = Role.PRODUCER,
     repository: str = "test-repo",
     class_name: str = "OrderSchema",
     unknown: UnknownFieldBehaviour = UnknownFieldBehaviour.FORBID,
@@ -95,6 +96,5 @@ def create_schema(
         role=role,
         repository=repository,
         class_name=class_name,
-        unknown=unknown,
-        fields=fields or [],
+        payload=ContractField("object", fields=fields or {}, unknown=unknown),
     )
