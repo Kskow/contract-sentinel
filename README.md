@@ -126,26 +126,24 @@ validate-contracts:
 | | `--how-to-fix` | off | Print copy-paste fix suggestions for each failing pair |
 | | `--markdown` | off | Format output as Markdown for use as a PR comment |
 
-## Parser Limitations
+## What Gets Compared
 
-The parser introspects schema classes **statically at import time** and normalises schemas to core JSON wire types (`string`, `integer`, `number`, `boolean`, `array`, `object`) plus `Enum` / `OneOf` allowed values. Unsupported fields are skipped with a warning and produce no contract entry, so the diff engine will not catch mismatches that involve them.
+Contracts describe what goes over the wire. A producer contract leaves out `load_only` fields (never sent); a consumer contract leaves out `dump_only` fields (rejected as unknown on load).
 
-### Marshmallow
+**Compared for every field:**
+- Wire name (`data_key` if set)
+- JSON type: `string`, `integer`, `number`, `boolean`, `array`, `object` — including item types, map key/value types and nested schemas
+- Required and nullable
+- Allowed values from `validate.OneOf` or `fields.Enum` (member names by default, member values with `by_value=True`)
+- The schema's unknown-field policy (`RAISE` / `EXCLUDE` / `INCLUDE`)
 
-**Normalised to `string`:**
-- Semantic string subclasses (`UUID`, `Email`, `URL`, `IP`, `IPv4`, `IPv6`, `IPInterface`, etc.) and temporal fields (`DateTime`, `NaiveDateTime`, `AwareDateTime`, `Date`, `Time`) are checked as plain `string` values without enforcing format subtypes.
+The type follows the wire format: `UUID`, `Email`, `URL`, `IP*` and temporal fields are plain `string`; numbers with `as_string=True` are `string`; `DateTime(format="timestamp")` is `number`.
 
-**Unsupported fields (skipped with a warning):**
-- `fields.Tuple` — positional heterogeneous types have no JSON Schema equivalent
-- `fields.Method`, `fields.Function` — return type is determined at runtime by a user-defined callable
-- `fields.Raw`, `fields.Constant`, `fields.TimeDelta` — untyped or framework-specific wire representations
-- Custom field subclasses — any type not in the built-in type map
-- `fields.Pluck` — treated as a full `Nested` object, but emits a bare scalar on the wire
+**Not compared:** other validators (`Length`, `Range`, `Regexp`, …), string formats (UUID, email, naive vs aware datetimes), `load_default` / `dump_default`, and schema hooks (`@validates_schema`, `@pre_load`, …).
 
-**Ignored validators and defaults:**
-- Only `validate.OneOf` and `fields.Enum` are extracted (as `allowed_values`). Other validators (`Length`, `Range`, `Regexp`, `Equal`, `NoneOf`, `ContainsOnly`, `ContainsNoneOf`, and custom validators) are ignored.
-- Schema-level hooks (`@validates`, `@validates_schema`, `@pre_load`, `@post_load`) are not captured — constraints defined there are invisible to the diff engine.
-- `load_default` (scalar or callable, e.g. `load_default=list`) is captured solely as a boolean `has_default` flag so consumer fields with defaults pass requirement checks; default values and `dump_default` are not compared.
+**Skipped with a warning** (no contract entry, so mismatches in them are not caught): `Tuple`, `Method`, `Function`, `Raw`, `Constant`, `TimeDelta`, `Pluck`, custom field classes, and `Enum(by_value=True)` with mixed value types.
+
+**Upgrading:** republish contracts after upgrading. Contracts published by an older version still list fields that are no longer part of the contract (e.g. a producer's `load_only` fields), so results can be wrong in either direction until each service publishes again.
 
 ---
 

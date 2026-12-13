@@ -77,16 +77,6 @@ class TestStructureMismatchRule:
 
         assert StructureMismatchRule().check(producer, consumer) == []
 
-    def test_returns_empty_when_producer_is_none(self) -> None:
-        consumer = create_field(name="payload", type="object", fields=[create_field()])
-
-        assert StructureMismatchRule().check(None, consumer) == []
-
-    def test_returns_empty_when_consumer_is_none(self) -> None:
-        producer = create_field(name="payload", type="object", fields=None)
-
-        assert StructureMismatchRule().check(producer, None) == []
-
     def test_suggest_fix_returns_structure_instructions(self) -> None:
         violation = create_violation(RuleName.STRUCTURE_MISMATCH, field_path="metadata")
 

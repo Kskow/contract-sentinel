@@ -20,9 +20,9 @@ def _enum_field(name: str = "status", allowed: list | None = None) -> ContractFi
 
 
 class TestMetadataMismatchRule:
-    def test_returns_violation_per_mismatched_key(self) -> None:
-        producer = create_field(metadata={"timezone": "utc"})
-        consumer = create_field(metadata={"timezone": "est"})
+    def test_returns_violation_when_item_type_differs(self) -> None:
+        producer = create_field(type="array", metadata={"item_type": "integer"})
+        consumer = create_field(type="array", metadata={"item_type": "string"})
 
         violations = MetadataMismatchRule().check(producer, consumer)
 
@@ -31,52 +31,37 @@ class TestMetadataMismatchRule:
             "rule": "METADATA_KEY_MISMATCH",
             "severity": "CRITICAL",
             "field_path": "field",
-            "producer": {"timezone": "utc"},
-            "consumer": {"timezone": "est"},
+            "producer": {"item_type": "integer"},
+            "consumer": {"item_type": "string"},
             "message": (
-                "Field 'field' has mismatched metadata 'timezone':"
-                " Producer has 'utc', Consumer expects 'est'."
+                "Field 'field' has mismatched metadata 'item_type':"
+                " Producer has 'integer', Consumer expects 'string'."
             ),
         }
 
-    def test_returns_multiple_violations_for_multiple_mismatches(self) -> None:
-        producer = create_field(metadata={"timezone": "utc", "encoding": "utf-8"})
-        consumer = create_field(metadata={"timezone": "est", "encoding": "ascii"})
+    def test_returns_violation_per_mismatched_key(self) -> None:
+        producer = create_field(
+            type="object", metadata={"key_type": "string", "value_type": "integer"}
+        )
+        consumer = create_field(
+            type="object", metadata={"key_type": "integer", "value_type": "string"}
+        )
 
         violations = MetadataMismatchRule().check(producer, consumer)
 
-        assert len(violations) == 2
-        assert violations[0].to_dict() == {
-            "rule": "METADATA_KEY_MISMATCH",
-            "severity": "CRITICAL",
-            "field_path": "field",
-            "producer": {"timezone": "utc"},
-            "consumer": {"timezone": "est"},
-            "message": (
-                "Field 'field' has mismatched metadata 'timezone':"
-                " Producer has 'utc', Consumer expects 'est'."
-            ),
-        }
-        assert violations[1].to_dict() == {
-            "rule": "METADATA_KEY_MISMATCH",
-            "severity": "CRITICAL",
-            "field_path": "field",
-            "producer": {"encoding": "utf-8"},
-            "consumer": {"encoding": "ascii"},
-            "message": (
-                "Field 'field' has mismatched metadata 'encoding':"
-                " Producer has 'utf-8', Consumer expects 'ascii'."
-            ),
-        }
+        assert [violation.consumer for violation in violations] == [
+            {"key_type": "integer"},
+            {"value_type": "string"},
+        ]
 
     def test_returns_empty_when_metadata_matches(self) -> None:
-        f = create_field(metadata={"timezone": "utc"})
+        field = create_field(type="array", metadata={"item_type": "string"})
 
-        assert MetadataMismatchRule().check(f, f) == []
+        assert MetadataMismatchRule().check(field, field) == []
 
     def test_returns_violation_when_producer_metadata_absent_consumer_requires_it(self) -> None:
-        producer = create_field()
-        consumer = create_field(metadata={"timezone": "utc"})
+        producer = create_field(type="array")
+        consumer = create_field(type="array", metadata={"item_type": "string"})
 
         violations = MetadataMismatchRule().check(producer, consumer)
 
@@ -85,31 +70,33 @@ class TestMetadataMismatchRule:
             "rule": "METADATA_KEY_MISMATCH",
             "severity": "CRITICAL",
             "field_path": "field",
-            "producer": {"timezone": None},
-            "consumer": {"timezone": "utc"},
+            "producer": {"item_type": None},
+            "consumer": {"item_type": "string"},
             "message": (
-                "Field 'field' has mismatched metadata 'timezone':"
-                " Producer has 'None', Consumer expects 'utc'."
+                "Field 'field' has mismatched metadata 'item_type':"
+                " Producer has 'None', Consumer expects 'string'."
             ),
         }
 
     def test_returns_empty_when_consumer_metadata_is_none(self) -> None:
-        producer = create_field(metadata={"timezone": "utc"})
-        consumer = create_field()
+        producer = create_field(type="array", metadata={"item_type": "string"})
+        consumer = create_field(type="array")
 
         assert MetadataMismatchRule().check(producer, consumer) == []
 
     def test_ignores_producer_keys_not_declared_by_consumer(self) -> None:
-        producer = create_field(metadata={"timezone": "utc", "encoding": "utf-8"})
-        consumer = create_field(metadata={"timezone": "utc"})
+        producer = create_field(
+            type="object", metadata={"key_type": "string", "value_type": "integer"}
+        )
+        consumer = create_field(type="object", metadata={"key_type": "string"})
 
         assert MetadataMismatchRule().check(producer, consumer) == []
 
-    def test_returns_empty_when_producer_is_none(self) -> None:
-        assert MetadataMismatchRule().check(None, create_field()) == []
+    def test_ignores_unknown_keys_left_in_contracts_published_by_older_versions(self) -> None:
+        producer = create_field()
+        consumer = create_field(metadata={"format": "uuid", "min_length": 1})
 
-    def test_returns_empty_when_consumer_is_none(self) -> None:
-        assert MetadataMismatchRule().check(create_field(), None) == []
+        assert MetadataMismatchRule().check(producer, consumer) == []
 
     def test_allowed_values_returns_violation_when_producer_emits_unaccepted_values(
         self,

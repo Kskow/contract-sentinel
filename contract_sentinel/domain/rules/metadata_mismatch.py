@@ -9,6 +9,10 @@ from contract_sentinel.domain.rules.violation import Violation
 if TYPE_CHECKING:
     from contract_sentinel.domain.schema import ContractField
 
+# Metadata keys that must be equal on both sides. Any other key — e.g. one left over in a
+# contract published by an older version — is ignored.
+_EXACT_MATCH_KEYS = ("item_type", "key_type", "value_type")
+
 
 class MetadataMismatchRule(Rule):
     """Single entry-point for producer/consumer metadata validation.
@@ -17,33 +21,39 @@ class MetadataMismatchRule(Rule):
     consumer are ignored — the consumer defines the contract.
     """
 
-    def check(
-        self, producer: ContractField | None, consumer: ContractField | None
-    ) -> list[Violation]:
-        if producer is None or consumer is None:
-            return []
+    def check(self, producer: ContractField, consumer: ContractField) -> list[Violation]:
         if consumer.metadata is None:
             return []
 
+        producer_metadata = producer.metadata or {}
         violations: list[Violation] = []
 
-        for key in consumer.metadata:
-            match key:
-                case "allowed_values":
-                    violations.extend(self._compare_allowed_values(producer, consumer))
-                case _:
-                    violations.extend(self._check_key_mismatch(producer, consumer, key))
+        if "allowed_values" in consumer.metadata:
+            violations.extend(
+                self._compare_allowed_values(
+                    producer.name,
+                    producer_metadata.get("allowed_values"),
+                    consumer.metadata["allowed_values"],
+                )
+            )
+
+        for key in _EXACT_MATCH_KEYS:
+            if key in consumer.metadata and producer_metadata.get(key) != consumer.metadata[key]:
+                violations.append(
+                    self._key_mismatch(
+                        producer.name, key, producer_metadata.get(key), consumer.metadata[key]
+                    )
+                )
 
         return violations
 
     def _compare_allowed_values(
-        self, producer: ContractField, consumer: ContractField
+        self,
+        field_path: str,
+        producer_values: list[Any] | None,
+        consumer_values: list[Any],
     ) -> list[Violation]:
         """Fails when the producer can emit a value the consumer does not accept."""
-        consumer_values: list[Any] = consumer.metadata.get("allowed_values")  # type: ignore[union-attr]
-        producer_values: list[Any] | None = (producer.metadata or {}).get("allowed_values")
-        field_path = producer.name
-
         if producer_values is None:
             return [
                 Violation(
@@ -77,6 +87,22 @@ class MetadataMismatchRule(Rule):
                 ),
             )
         ]
+
+    def _key_mismatch(
+        self, field_path: str, key: str, producer_value: object, consumer_value: object
+    ) -> Violation:
+        return Violation(
+            rule=RuleName.METADATA_KEY_MISMATCH,
+            severity="CRITICAL",
+            field_path=field_path,
+            producer={key: producer_value},
+            consumer={key: consumer_value},
+            message=(
+                f"Field '{field_path}' has mismatched metadata '{key}':"
+                f" Producer has '{producer_value}',"
+                f" Consumer expects '{consumer_value}'."
+            ),
+        )
 
     def suggest_fix(self, violation: Violation) -> FixSuggestion | None:
         path = violation.field_path
@@ -114,32 +140,3 @@ class MetadataMismatchRule(Rule):
                 )
             case _:
                 return None
-
-    def _check_key_mismatch(
-        self,
-        producer: ContractField,
-        consumer: ContractField,
-        key: str,
-    ) -> list[Violation]:
-        consumer_value: Any = consumer.metadata.get(key)  # type: ignore[union-attr]
-        producer_value: Any = producer.metadata.get(key) if producer.metadata is not None else None
-
-        if producer_value == consumer_value:
-            return []
-
-        field_path = producer.name
-
-        return [
-            Violation(
-                rule=RuleName.METADATA_KEY_MISMATCH,
-                severity="CRITICAL",
-                field_path=field_path,
-                producer={key: producer_value},
-                consumer={key: consumer_value},
-                message=(
-                    f"Field '{field_path}' has mismatched metadata '{key}':"
-                    f" Producer has '{producer_value}',"
-                    f" Consumer expects '{consumer_value}'."
-                ),
-            )
-        ]

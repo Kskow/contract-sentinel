@@ -31,6 +31,8 @@ class MyFrameworkParser(SchemaParser):
         meta = cls.__contract__  # set by the @contract decorator
         fields: list[ContractField] = []
 
+        # Only list fields that cross the wire for meta.role: skip fields a producer
+        # never serialises, and fields a consumer never deserialises.
         for field_name, field_obj in cls.<framework_fields_accessor>.items():
             fields.append(
                 ContractField(
@@ -38,7 +40,6 @@ class MyFrameworkParser(SchemaParser):
                     type=<resolve_type(field_obj)>,
                     is_required=<bool>,
                     is_nullable=<bool>,
-                    has_default=<bool>,
                 )
             )
 

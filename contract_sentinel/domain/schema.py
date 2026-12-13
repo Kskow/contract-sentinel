@@ -27,9 +27,9 @@ class ContractField:
         type           — JSON Schema type string.
         is_required    — field must be present in the payload.
         is_nullable    — field may be null.
-        has_default    — field defines a deserialization default (covers missing/optional producer).
-        is_load_only   — field only appears during deserialization (consumer → producer).
-        is_dump_only   — field only appears during serialization (producer → consumer).
+
+    Only fields that cross the wire for the schema's role are listed — the parser drops
+    fields a producer never sends or a consumer never reads.
 
     Structural fields (typed, require their own rule semantics):
         fields   — populated for type "object" or "array" of objects (nested schema).
@@ -45,9 +45,6 @@ class ContractField:
     type: str
     is_required: bool
     is_nullable: bool
-    has_default: bool = False
-    is_load_only: bool = False
-    is_dump_only: bool = False
     fields: list[ContractField] | None = None
     unknown: UnknownFieldBehaviour | None = None
     metadata: dict[str, Any] | None = None
@@ -59,12 +56,6 @@ class ContractField:
             "is_required": self.is_required,
             "is_nullable": self.is_nullable,
         }
-        if self.has_default:
-            result["has_default"] = self.has_default
-        if self.is_load_only:
-            result["is_load_only"] = self.is_load_only
-        if self.is_dump_only:
-            result["is_dump_only"] = self.is_dump_only
         if self.fields is not None:
             result["fields"] = [f.to_dict() for f in self.fields]
         if self.unknown is not None:
@@ -80,9 +71,6 @@ class ContractField:
             "type": data["type"],
             "is_required": data["is_required"],
             "is_nullable": data["is_nullable"],
-            "has_default": data.get("has_default", "load_default" in (data.get("metadata") or {})),
-            "is_load_only": data.get("is_load_only", False),
-            "is_dump_only": data.get("is_dump_only", False),
         }
         if "fields" in data:
             kwargs["fields"] = [cls.from_dict(f) for f in data["fields"]]

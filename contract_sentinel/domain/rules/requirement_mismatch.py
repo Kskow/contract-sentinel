@@ -11,18 +11,10 @@ if TYPE_CHECKING:
 
 
 class RequirementMismatchRule(Rule):
-    """Fails when a field is optional in the producer but required (no default) in the consumer."""
+    """Fails when a field is optional in the producer but required in the consumer."""
 
-    def check(
-        self, producer: ContractField | None, consumer: ContractField | None
-    ) -> list[Violation]:
-        if producer is None or consumer is None:
-            return []
-        if not (
-            producer.is_required is False
-            and consumer.is_required is True
-            and not consumer.has_default
-        ):
+    def check(self, producer: ContractField, consumer: ContractField) -> list[Violation]:
+        if producer.is_required or not consumer.is_required:
             return []
 
         field_path = producer.name

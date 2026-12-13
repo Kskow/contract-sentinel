@@ -213,22 +213,6 @@ class TestSuggestFixes:
             consumer_suggestions="1. Mark field 'age' as nullable.",
         )
 
-    def test_direction_mismatch_instructions(self) -> None:
-        pair = _pair([create_violation(RuleName.DIRECTION_MISMATCH, field_path="token")])
-
-        assert suggest_fixes(pair) == PairFixSuggestion(
-            producer_id="repo-a/ProducerSchema",
-            consumer_id="repo-b/ConsumerSchema",
-            producer_suggestions=(
-                "1. Ensure field 'token' is included in serialised output"
-                " (remove any output-exclusion flag)."
-            ),
-            consumer_suggestions=(
-                "1. Mark field 'token' as input-only,"
-                " or remove the expectation of receiving it from the producer."
-            ),
-        )
-
     def test_structure_mismatch_instructions(self) -> None:
         pair = _pair([create_violation(RuleName.STRUCTURE_MISMATCH, field_path="metadata")])
 

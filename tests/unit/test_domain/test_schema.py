@@ -13,8 +13,6 @@ class TestContractField:
             type="string",
             is_required=True,
             is_nullable=False,
-            has_default=True,
-            is_load_only=True,
             fields=None,
             metadata={
                 "allowed_values": ["active", "inactive"],
@@ -28,8 +26,6 @@ class TestContractField:
             "type": "string",
             "is_required": True,
             "is_nullable": False,
-            "has_default": True,
-            "is_load_only": True,
             "metadata": {
                 "allowed_values": ["active", "inactive"],
                 "deprecated": True,
@@ -49,27 +45,19 @@ class TestContractField:
             "is_nullable": False,
         }
 
-    def test_from_dict_defaults_optional_flags_when_absent(self) -> None:
-        data = {"name": "age", "type": "integer", "is_required": False, "is_nullable": False}
-
-        field = ContractField.from_dict(data)
-
-        assert field.has_default is False
-        assert field.is_load_only is False
-        assert field.is_dump_only is False
-
-    def test_from_dict_infers_has_default_from_legacy_load_default_metadata(self) -> None:
+    def test_from_dict_ignores_flags_written_by_older_versions(self) -> None:
         data = {
             "name": "status",
             "type": "string",
-            "is_required": True,
+            "is_required": False,
             "is_nullable": False,
-            "metadata": {"load_default": "active"},
+            "has_default": True,
+            "is_dump_only": True,
         }
 
         field = ContractField.from_dict(data)
 
-        assert field.has_default is True
+        assert field == create_field("status", is_required=False)
 
     def test_to_dict_serialises_nested_fields_recursively(self) -> None:
         child = create_field("street")
@@ -112,7 +100,6 @@ class TestContractSchema:
             type="str",
             is_required=True,
             is_nullable=False,
-            has_default=True,
         )
         schema = ContractSchema(
             topic="users.registered",

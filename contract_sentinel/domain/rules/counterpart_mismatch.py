@@ -17,40 +17,26 @@ class CounterpartMismatchRule:
         producers: list[ContractSchema],
         consumers: list[ContractSchema],
     ) -> list[Violation]:
-        violations: list[Violation] = []
-
-        if not producers and consumers:
-            first = consumers[0]
-            violations.append(
-                Violation(
-                    rule=RuleName.COUNTERPART_MISMATCH,
-                    severity="WARNING",
-                    field_path="",
-                    producer={},
-                    consumer={},
-                    message=(
-                        f"Topic '{first.topic}' has "
-                        f"{len(consumers)} consumer(s) but no matching producer."
-                    ),
-                )
+        if consumers and not producers:
+            message = (
+                f"Topic '{consumers[0].topic}' has "
+                f"{len(consumers)} consumer(s) but no matching producer."
             )
-            return violations
-
-        if not consumers and producers:
-            first = producers[0]
-            violations.append(
-                Violation(
-                    rule=RuleName.COUNTERPART_MISMATCH,
-                    severity="WARNING",
-                    field_path="",
-                    producer={},
-                    consumer={},
-                    message=(
-                        f"Topic '{first.topic}' has "
-                        f"{len(producers)} producer(s) but no matching consumer."
-                    ),
-                )
+        elif producers and not consumers:
+            message = (
+                f"Topic '{producers[0].topic}' has "
+                f"{len(producers)} producer(s) but no matching consumer."
             )
-            return violations
+        else:
+            return []
 
-        return violations
+        return [
+            Violation(
+                rule=RuleName.COUNTERPART_MISMATCH,
+                severity="WARNING",
+                field_path="",
+                producer={},
+                consumer={},
+                message=message,
+            )
+        ]

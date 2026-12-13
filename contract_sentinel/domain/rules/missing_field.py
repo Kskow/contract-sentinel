@@ -3,27 +3,22 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from contract_sentinel.domain.report import FixSuggestion
-from contract_sentinel.domain.rules.rule import Rule, RuleName
+from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.violation import Violation
 
 if TYPE_CHECKING:
     from contract_sentinel.domain.schema import ContractField
 
 
-class MissingFieldRule(Rule):
-    """Fails when a field is absent from the producer but required (no default) in the consumer.
+class MissingFieldRule:
+    """Fails when the consumer requires a field the producer does not declare at all.
 
-    Fires only when ``producer is None`` — meaning the field exists in the consumer
-    schema but was not declared by the producer at all.  Fields with ``has_default=True``
-    are optional at runtime and are therefore safe.
+    Intentionally does **not** extend ``Rule`` — it only ever sees the consumer side, so the
+    engine calls it directly for consumer-only fields.
     """
 
-    def check(
-        self, producer: ContractField | None, consumer: ContractField | None
-    ) -> list[Violation]:
-        if producer is not None or consumer is None:
-            return []
-        if not (consumer.is_required is True and not consumer.has_default):
+    def check(self, consumer: ContractField) -> list[Violation]:
+        if not consumer.is_required:
             return []
 
         field_path = consumer.name

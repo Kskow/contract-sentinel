@@ -10,7 +10,7 @@ Rules live in `contract_sentinel/domain/rules/`. Each rule is a class that exten
 
 **File:** `contract_sentinel/domain/rules/<rule_name>.py`
 
-Extend `Rule`, implement `check(producer, consumer)`, and override `suggest_fix` if the rule is CRITICAL. Either side of `check` may be `None` — guard explicitly.
+Extend `Rule`, implement `check(producer, consumer)`, and override `suggest_fix` if the rule is CRITICAL. `check` only receives fields declared by both sides, so neither argument is ever `None`.
 
 ```python
 from __future__ import annotations
@@ -26,11 +26,7 @@ if TYPE_CHECKING:
 
 
 class MyNewRule(Rule):
-    def check(
-        self, producer: ContractField | None, consumer: ContractField | None
-    ) -> list[Violation]:
-        if producer is None or consumer is None:
-            return []
+    def check(self, producer: ContractField, consumer: ContractField) -> list[Violation]:
         # ... your logic
         return [
             Violation(
@@ -75,19 +71,19 @@ class RuleName(StrEnum):
 
 **File:** `contract_sentinel/domain/rules/engine.py`
 
-Import the class and append an instance to `PAIR_RULES`. The engine iterates this list for every matched field pair.
+Import the class and append an instance to `MATCHED_FIELD_RULES`. The engine iterates this list for every field declared by both the producer and the consumer.
 
 ```python
 from contract_sentinel.domain.rules.my_new import MyNewRule
 
-PAIR_RULES: list[Rule] = [
+MATCHED_FIELD_RULES: list[Rule] = [
     TypeMismatchRule(),
     ...
     MyNewRule(),   # add here
 ]
 ```
 
-Rules in `PAIR_RULES` receive `(producer_field, consumer_field)` where either side can be `None` (consumer-only field → `producer` is `None`). If your rule targets producer-only fields (like `UndeclaredFieldRule`), it bypasses `PAIR_RULES` and is called directly in `_validate_pair` — add it there instead, following the same pattern as the existing undeclared-field call.
+Fields declared by only one side never reach `MATCHED_FIELD_RULES`. Consumer-only fields go to `MissingFieldRule` and producer-only fields go to `UndeclaredFieldRule`; both are standalone classes (not `Rule` subclasses) called directly in `_validate_pair`. A rule for one-sided fields should follow the same pattern.
 
 ---
 
@@ -100,7 +96,7 @@ Import the class and add an entry to `RULE_REGISTRY`. This is what wires the rul
 ```python
 from contract_sentinel.domain.rules.my_new import MyNewRule
 
-RULE_REGISTRY: dict[RuleName, Rule | UndeclaredFieldRule] = {
+RULE_REGISTRY: dict[RuleName, Rule | MissingFieldRule | UndeclaredFieldRule] = {
     ...
     RuleName.MY_NEW_RULE: MyNewRule(),   # add here
 }
@@ -124,8 +120,6 @@ Required cases for every rule:
 |---|---|
 | Violation fires when condition is met | `len(violations) == 1`; assert the full `to_dict()` snapshot |
 | No violation when condition is not met | `violations == []` |
-| `producer is None` | `violations == []` (unless the rule is specifically designed for that) |
-| `consumer is None` | `violations == []` (same caveat) |
 
 ```python
 from contract_sentinel.domain.rules.my_new import MyNewRule
@@ -151,12 +145,6 @@ class TestMyNewRule:
 
     def test_returns_empty_when_no_violation(self) -> None:
         ...
-
-    def test_returns_empty_when_producer_is_none(self) -> None:
-        assert MyNewRule().check(None, create_field()) == []
-
-    def test_returns_empty_when_consumer_is_none(self) -> None:
-        assert MyNewRule().check(create_field(), None) == []
 ```
 
 ### Fix suggestion test
@@ -173,7 +161,7 @@ Use `create_violation()` from `tests/unit/helpers.py` — it accepts `producer=`
 
 - [ ] `contract_sentinel/domain/rules/rule.py` — `RuleName.MY_NEW_RULE` added to the enum
 - [ ] `contract_sentinel/domain/rules/<rule_name>.py` — rule class created with `check` and `suggest_fix`
-- [ ] `contract_sentinel/domain/rules/engine.py` — instance added to `PAIR_RULES` (or wired directly for producer-only rules)
+- [ ] `contract_sentinel/domain/rules/engine.py` — instance added to `MATCHED_FIELD_RULES` (or wired directly for one-sided rules)
 - [ ] `contract_sentinel/domain/fix_suggestions.py` — instance added to `RULE_REGISTRY` (CRITICAL rules only)
 - [ ] `tests/unit/test_domain/test_rules/test_<rule_name>.py` — rule unit tests
 - [ ] `tests/unit/test_domain/test_fix_suggestions.py` — fix suggestion tests (CRITICAL only)
