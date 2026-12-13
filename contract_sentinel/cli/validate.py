@@ -61,6 +61,8 @@ def validate_local_contracts(
     except SentinelError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc
+    if not report.contracts:
+        typer.echo(f"No @contract classes found under {path.resolve()}.", err=True)
     _print_and_exit(report, config.name, dry_run, verbose, how_to_fix, markdown)
 
 
@@ -76,6 +78,8 @@ def validate_published_contracts(
     except SentinelError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc
+    if not report.contracts:
+        typer.echo("No published contracts found in the store.", err=True)
     _print_and_exit(report, None, dry_run, verbose, how_to_fix, markdown)
 
 

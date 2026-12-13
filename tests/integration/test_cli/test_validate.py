@@ -170,6 +170,19 @@ class TestValidateLocal:
         assert result.output.endswith("\n```\n\n")
         assert "\x1b" not in result.output
 
+    def test_says_when_no_contract_classes_are_found(
+        self, tmp_path: Path, cli_env: dict[str, str]
+    ) -> None:
+        args = ["validate-local-contracts", "--path", str(tmp_path)]
+
+        result = CliRunner().invoke(app, args, env=cli_env)
+
+        assert result.exit_code == 0
+        assert result.output == (
+            f"No @contract classes found under {tmp_path.resolve()}.\n"
+            "\nContract Validation — PASSED\n\n\n"
+        )
+
     def test_exits_with_error_when_a_stored_contract_has_another_format_version(
         self, tmp_path: Path, s3_store: S3ContractStore, cli_env: dict[str, str]
     ) -> None:
@@ -221,6 +234,14 @@ class TestValidatePublished:
 
         assert "Fix on Producer side — copy & paste to your agent:" in result.output
         assert "Fix on Consumer side — copy & paste to your agent:" in result.output
+
+    def test_says_when_the_store_is_empty(self, cli_env: dict[str, str]) -> None:
+        result = _run_published(cli_env)
+
+        assert result.exit_code == 0
+        assert result.output == (
+            "No published contracts found in the store.\n\nContract Validation — PASSED\n\n\n"
+        )
 
     def test_exits_with_error_when_a_stored_contract_has_another_format_version(
         self, s3_store: S3ContractStore, cli_env: dict[str, str]
