@@ -8,7 +8,8 @@ on:
   workflow_call:
 
 jobs:
-  quality:
+  gate:
+    name: gate (${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -54,3 +55,12 @@ jobs:
       # Lint, format check, type check, tests with coverage, and tests on the minimum versions.
       - name: Quality gate
         run: just ci
+
+  # Branch protection requires a check named "quality"; this job reports one result for the matrix.
+  quality:
+    needs: gate
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every Python version passed
+        run: test "${{ needs.gate.result }}" = success
