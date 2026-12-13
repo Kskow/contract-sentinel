@@ -44,6 +44,20 @@ class TestLoadMarkedClasses:
         assert len(result) == 1
         assert result[0].__name__ == "MarkedSchema"
 
+    def test_returns_a_class_once_when_another_module_imports_it(self, tmp_path: Path) -> None:
+        (tmp_path / "a_orders.py").write_text(
+            "from contract_sentinel.domain.participant import Role, contract\n"
+            "\n"
+            "@contract(topic='orders', role=Role.PRODUCER)\n"
+            "class OrderSchema:\n"
+            "    pass\n"
+        )
+        (tmp_path / "b_api.py").write_text("from a_orders import OrderSchema\n")
+
+        result = load_marked_classes(tmp_path)
+
+        assert [cls.__name__ for cls in result] == ["OrderSchema"]
+
     def test_ignores_non_py_files(self, tmp_path: Path) -> None:
         (tmp_path / "notes.txt").write_text("not python")
         (tmp_path / "config.json").write_text("{}")

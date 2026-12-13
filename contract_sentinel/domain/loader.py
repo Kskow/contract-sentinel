@@ -52,7 +52,8 @@ def load_marked_classes(path: Path, exclude: list[str] | None = None) -> list[ty
     marked: list[type] = []
     for module in successful_modules:
         for _, obj in inspect.getmembers(module, inspect.isclass):
-            if hasattr(obj, "__contract__"):
+            # Skip classes a module only imports, so each class is found once.
+            if hasattr(obj, "__contract__") and obj.__module__ == module.__name__:
                 marked.append(obj)
 
     return marked
