@@ -1,6 +1,7 @@
 import pytest
 
 from contract_sentinel.domain.errors import UnsupportedContractFormatError
+from contract_sentinel.domain.participant import Role
 from contract_sentinel.domain.schema import (
     ContractField,
     ContractSchema,
@@ -90,7 +91,7 @@ class TestContractSchema:
                     unknown=UnknownFieldBehaviour.ALLOW,
                 ),
             },
-            role="consumer",
+            role=Role.CONSUMER,
             unknown=UnknownFieldBehaviour.IGNORE,
         )
 
@@ -113,21 +114,21 @@ class TestContractSchema:
         [
             (
                 "orders.created",
-                "producer",
+                Role.PRODUCER,
                 "order-service",
                 "OrderSchema",
                 "orders.created/producer/order-service/OrderSchema.json",
             ),
             (
                 "orders.created",
-                "consumer",
+                Role.CONSUMER,
                 "billing-service",
                 "InvoiceSchema",
                 "orders.created/consumer/billing-service/InvoiceSchema.json",
             ),
             (
                 "orders/created",
-                "producer",
+                Role.PRODUCER,
                 "order-service",
                 "OrderSchema",
                 "orders/created/producer/order-service/OrderSchema.json",
@@ -135,7 +136,7 @@ class TestContractSchema:
         ],
     )
     def test_to_store_key_builds_topic_role_repository_class_path(
-        self, topic: str, role: str, repository: str, class_name: str, expected_key: str
+        self, topic: str, role: Role, repository: str, class_name: str, expected_key: str
     ) -> None:
         schema = create_schema(topic=topic, role=role, repository=repository, class_name=class_name)
 

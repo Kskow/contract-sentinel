@@ -5,6 +5,7 @@ from enum import StrEnum
 from typing import Any
 
 from contract_sentinel.domain.errors import UnsupportedContractFormatError
+from contract_sentinel.domain.participant import Role
 
 # Bump whenever the stored JSON shape changes; contracts with another version are rejected.
 CONTRACT_FORMAT_VERSION = 2
@@ -100,7 +101,7 @@ class ContractSchema:
     """
 
     topic: str
-    role: str
+    role: Role
     repository: str
     class_name: str
     payload: ContractField
@@ -109,7 +110,7 @@ class ContractSchema:
         return {
             "format_version": CONTRACT_FORMAT_VERSION,
             "topic": self.topic,
-            "role": self.role,
+            "role": self.role.value,
             "repository": self.repository,
             "class_name": self.class_name,
             "payload": self.payload.to_dict(),
@@ -117,7 +118,7 @@ class ContractSchema:
 
     def to_store_key(self) -> str:
         """Return the canonical relative S3 key for this contract."""
-        return f"{self.topic}/{self.role}/{self.repository}/{self.class_name}.json"
+        return f"{self.topic}/{self.role.value}/{self.repository}/{self.class_name}.json"
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ContractSchema:
@@ -130,7 +131,7 @@ class ContractSchema:
             )
         return cls(
             topic=data["topic"],
-            role=data["role"],
+            role=Role(data["role"]),
             repository=data["repository"],
             class_name=data["class_name"],
             payload=ContractField.from_dict(data["payload"]),

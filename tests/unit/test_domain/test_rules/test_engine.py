@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
+from contract_sentinel.domain.participant import Role
 from contract_sentinel.domain.rules.engine import validate_contract
 from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.violation import Severity, Violation
@@ -25,7 +26,7 @@ def _producer(
     unknown: UnknownFieldBehaviour = UnknownFieldBehaviour.FORBID,
     repository: str = "producer-repo",
 ) -> ContractSchema:
-    return create_schema(fields, role="producer", unknown=unknown, repository=repository)
+    return create_schema(fields, role=Role.PRODUCER, unknown=unknown, repository=repository)
 
 
 def _consumer(
@@ -33,7 +34,7 @@ def _consumer(
     unknown: UnknownFieldBehaviour = UnknownFieldBehaviour.FORBID,
     repository: str = "consumer-repo",
 ) -> ContractSchema:
-    return create_schema(fields, role="consumer", unknown=unknown, repository=repository)
+    return create_schema(fields, role=Role.CONSUMER, unknown=unknown, repository=repository)
 
 
 def _mock_rule(return_value: Violation | None = None) -> MagicMock:

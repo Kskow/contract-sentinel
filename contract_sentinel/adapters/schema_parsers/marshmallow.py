@@ -73,7 +73,7 @@ class MarshmallowParser(SchemaParser):
 
         return ContractSchema(
             topic=meta.topic,
-            role=meta.role.value,
+            role=meta.role,
             repository=self._repository,
             class_name=cls.__name__,
             payload=self._parse_object(schema, meta.role),

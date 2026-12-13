@@ -39,8 +39,8 @@ def validate_contract(schemas: list[ContractSchema]) -> ContractReport:
     Role-splitting is handled here rather than at the call site.
     """
     topic = schemas[0].topic
-    producers = [schema for schema in schemas if schema.role == Role.PRODUCER.value]
-    consumers = [schema for schema in schemas if schema.role == Role.CONSUMER.value]
+    producers = [schema for schema in schemas if schema.role is Role.PRODUCER]
+    consumers = [schema for schema in schemas if schema.role is Role.CONSUMER]
     pairs = _validate_group(producers, consumers)
     return ContractReport(topic=topic, pairs=pairs)
 

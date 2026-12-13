@@ -10,6 +10,7 @@ from typer.testing import CliRunner
 from contract_sentinel.cli.main import app
 from contract_sentinel.cli.validate import print_fix_suggestions_report, print_validation_report
 from contract_sentinel.domain.fix_suggestions import PairFixSuggestion
+from contract_sentinel.domain.participant import Role
 from contract_sentinel.domain.report import (
     ContractReport,
     FixSuggestionsReport,
@@ -30,7 +31,7 @@ if TYPE_CHECKING:
 def _producer(field_type: str = "integer") -> ContractSchema:
     return ContractSchema(
         topic="orders",
-        role="producer",
+        role=Role.PRODUCER,
         repository="orders-service",
         class_name="OrderProducerSchema",
         payload=ContractField(
@@ -44,7 +45,7 @@ def _producer(field_type: str = "integer") -> ContractSchema:
 def _consumer() -> ContractSchema:
     return ContractSchema(
         topic="orders",
-        role="consumer",
+        role=Role.CONSUMER,
         repository="test-repo",
         class_name="OrderConsumerSchema",
         payload=ContractField(

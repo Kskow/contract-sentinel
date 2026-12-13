@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from contract_sentinel.domain.participant import Role
 from contract_sentinel.domain.rules.violation import Severity, Violation
 
 if TYPE_CHECKING:
@@ -85,7 +86,7 @@ def create_schema(
     fields: dict[str, ContractField] | None = None,
     *,
     topic: str = "orders",
-    role: str = "producer",
+    role: Role = Role.PRODUCER,
     repository: str = "test-repo",
     class_name: str = "OrderSchema",
     unknown: UnknownFieldBehaviour = UnknownFieldBehaviour.FORBID,
