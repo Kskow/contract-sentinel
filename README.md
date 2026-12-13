@@ -144,14 +144,7 @@ The type follows the wire format: `UUID`, `Email`, `URL`, `IP*` and temporal fie
 
 **Skipped with a warning** (no contract entry, so mismatches in them are not caught): `Tuple`, `Method`, `Function`, `Raw`, `Constant`, `TimeDelta`, `Pluck`, custom field classes, and `Enum(by_value=True)` with mixed value types.
 
-**Producer contracts are trusted declarations.** Contract Sentinel compares schemas, not the messages your code actually sends. Marshmallow's `dump()` does not validate, so a producer that declares a field `required`, non-nullable or restricted to `OneOf` values can still send it missing, as `null`, or with any value:
-
-```python
-OrderSchema().dump({})                    # {} — even with id = fields.String(required=True)
-OrderSchema().dump({"status": "unknown"}) # sent as-is, despite validate=OneOf([...])
-```
-
-To make the producer contract hold at runtime, validate each payload before sending it, e.g. with `OrderSchema().validate(OrderSchema().dump(order))`. `validate()` applies the *load* rules, so it only fits schemas without `dump_only` fields or required `load_only` fields; for those, validate against a schema that declares just the fields you send.
+**Producer contracts are declarations.** Contract Sentinel compares schemas, not the messages your code sends. Marshmallow's `dump()` does not enforce `required`, `allow_none` or `OneOf`, so a producer schema that declares them is trusted as written.
 
 **Upgrading:** stored contracts carry a `format_version`. Validation stops with an error naming any contract written in a different format — republish it with `sentinel publish-contracts` (publishing overwrites the old file).
 
