@@ -11,21 +11,13 @@ from contract_sentinel.domain.errors import (
     ConfigurationError,
     MissingDependencyError,
     UnsupportedFrameworkError,
-    UnsupportedStorageError,
 )
 from contract_sentinel.domain.framework import Framework
 from contract_sentinel.factory import get_parser, get_store
 
 
-def _config(
-    *, s3_bucket: str | None = "test-bucket", s3_path: str = "contract_tests", store: str = "s3"
-) -> Config:
-    return Config(
-        name="my-service",
-        s3_bucket=s3_bucket,
-        s3_path=s3_path,
-        store=store,
-    )
+def _config(*, s3_bucket: str | None = "test-bucket", s3_path: str = "contract_tests") -> Config:
+    return Config(name="my-service", s3_bucket=s3_bucket, s3_path=s3_path)
 
 
 class TestGetParser:
@@ -70,12 +62,6 @@ class TestGetStore:
         assert isinstance(store, S3ContractStore)
         assert store._bucket == "contracts-bucket"
         assert store._path == "sentinel/v1"
-
-    def test_raises_unsupported_storage_error_with_descriptive_message(self) -> None:
-        with pytest.raises(UnsupportedStorageError) as exc_info:
-            get_store(_config(store="gcs"))
-
-        assert str(exc_info.value) == "Unrecognised store 'gcs'. Valid options: 's3'."
 
     def test_s3_store_raises_when_no_bucket_is_configured(self) -> None:
         with pytest.raises(ConfigurationError, match="store 's3' requires a bucket"):

@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from contract_sentinel.config import DEFAULT_EXCLUDE_PATTERNS, Config
+from contract_sentinel.config import DEFAULT_EXCLUDE_PATTERNS, Config, StoreBackend
 from contract_sentinel.domain.errors import ConfigurationError
 
 if TYPE_CHECKING:
@@ -74,10 +74,27 @@ class TestConfigLoad:
 
         assert Config.load().exclude == DEFAULT_EXCLUDE_PATTERNS
 
-    def test_store_is_lowercased(self, project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_store_is_read_from_pyproject_toml(self, project: Path) -> None:
+        _write_pyproject(project, 'store = "s3"')
+
+        assert Config.load().store is StoreBackend.S3
+
+    def test_store_is_case_insensitive(
+        self, project: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         monkeypatch.setenv("SENTINEL_STORE", "S3")
 
-        assert Config.load().store == "s3"
+        assert Config.load().store is StoreBackend.S3
+
+    def test_raises_for_an_unrecognised_store(
+        self, project: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("SENTINEL_STORE", "gcs")
+
+        with pytest.raises(ConfigurationError) as exc_info:
+            Config.load()
+
+        assert str(exc_info.value) == "Unrecognised store 'gcs'. Valid options: 's3'."
 
 
 class TestRequireName:

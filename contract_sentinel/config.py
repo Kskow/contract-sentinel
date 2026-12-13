@@ -3,6 +3,7 @@ from __future__ import annotations
 import dataclasses
 import os
 import tomllib
+from enum import StrEnum
 from pathlib import Path
 from typing import TypedDict
 
@@ -20,10 +21,17 @@ DEFAULT_EXCLUDE_PATTERNS: list[str] = [
 ]
 
 
+class StoreBackend(StrEnum):
+    """Where contracts are stored."""
+
+    S3 = "s3"
+
+
 class _SentinelTomlConfig(TypedDict, total=False):
     name: str
     s3_bucket: str
     s3_path: str
+    store: str
     exclude: list[str]
 
 
@@ -38,7 +46,7 @@ class Config:
     name: str | None = None
     s3_bucket: str | None = None
     s3_path: str = "contract_tests"
-    store: str = "s3"
+    store: StoreBackend = StoreBackend.S3
     exclude: list[str] = dataclasses.field(default_factory=lambda: list(DEFAULT_EXCLUDE_PATTERNS))
 
     @classmethod
@@ -54,7 +62,7 @@ class Config:
             name=env.get("SENTINEL_NAME") or toml.get("name") or None,
             s3_bucket=env.get("SENTINEL_S3_BUCKET") or toml.get("s3_bucket") or None,
             s3_path=env.get("SENTINEL_S3_PATH") or toml.get("s3_path") or "contract_tests",
-            store=os.environ.get("SENTINEL_STORE", "s3").lower(),
+            store=_parse_store(env.get("SENTINEL_STORE") or toml.get("store") or "s3"),
             # dict.fromkeys drops duplicates and keeps the defaults first.
             exclude=list(dict.fromkeys([*DEFAULT_EXCLUDE_PATTERNS, *toml.get("exclude", [])])),
         )
@@ -76,3 +84,13 @@ def _read_sentinel_pyproject() -> _SentinelTomlConfig:
     with pyproject.open("rb") as fh:
         data = tomllib.load(fh)
     return data.get("tool", {}).get("sentinel", {})
+
+
+def _parse_store(value: str) -> StoreBackend:
+    try:
+        return StoreBackend(value.lower())
+    except ValueError:
+        options = ", ".join(f"'{backend}'" for backend in StoreBackend)
+        raise ConfigurationError(
+            f"Unrecognised store '{value}'. Valid options: {options}."
+        ) from None

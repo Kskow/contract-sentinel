@@ -54,14 +54,14 @@ class MyProviderContractStore(ContractStore):
 
 **File:** `contract_sentinel/factory.py`
 
-Add a `case "provider":` branch to `get_store()`. The store name string is what users set via the `SENTINEL_STORE` environment variable (defaults to `"s3"`).
+Add a member to `StoreBackend` in `contract_sentinel/config.py` — its value is what users set as `store` in `[tool.sentinel]` or via `SENTINEL_STORE` (defaults to `"s3"`). `Config.load()` rejects any other value, so `get_store()` needs no fallback branch. Then add a `case` for it to `get_store()`:
 
 ```python
 def get_store(config: Config) -> ContractStore:
     match config.store:
-        case "s3":
+        case StoreBackend.S3:
             ...
-        case "my-provider":
+        case StoreBackend.MY_PROVIDER:
             from contract_sentinel.adapters.my_provider_contract_store import (
                 MyProviderContractStore,
             )
@@ -77,13 +77,9 @@ def get_store(config: Config) -> ContractStore:
                     "store 'my-provider' requires the my-provider extra.\n"
                     "Install it with: pip install contract-sentinel[my-provider]"
                 ) from exc
-        case _:
-            raise UnsupportedStorageError(
-                f"Unrecognised store '{config.store}'. Valid options: 's3', 'my-provider'."
-            )
 ```
 
-Users select the store by setting `SENTINEL_STORE=my-provider` in their environment.
+Users select the store with `store = "my-provider"` in `[tool.sentinel]` or `SENTINEL_STORE=my-provider`.
 
 ---
 
@@ -135,7 +131,8 @@ class TestMyProviderContractStore:
 ## Checklist
 
 - [ ] `contract_sentinel/adapters/<provider>_contract_store.py` — store class created, all four methods implemented
-- [ ] `contract_sentinel/factory.py` — `case "my-provider":` branch added with lazy import and `MissingDependencyError`; `UnsupportedStorageError` message updated to list the new option
+- [ ] `contract_sentinel/config.py` — `StoreBackend` member added
+- [ ] `contract_sentinel/factory.py` — `case StoreBackend.MY_PROVIDER:` branch added with lazy import and `MissingDependencyError`
 - [ ] `pyproject.toml` — new optional dependency group added; SDK included in `all`
 - [ ] `tests/integration/test_adapters/test_<provider>_store.py` — all four methods tested against a real or emulated endpoint
 - [ ] `just check` passes

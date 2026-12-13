@@ -6,10 +6,6 @@ class UnsupportedFrameworkError(SentinelError):
     pass
 
 
-class UnsupportedStorageError(SentinelError):
-    pass
-
-
 class UnsupportedContractFormatError(SentinelError):
     """Raised when a stored contract was written in a different format version."""
 
