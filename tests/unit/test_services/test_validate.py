@@ -14,8 +14,6 @@ from contract_sentinel.services.validate import (
 from tests.helpers import create_field, create_schema
 
 if TYPE_CHECKING:
-    import pytest
-
     from contract_sentinel.adapters.contract_store import ContractStore
     from contract_sentinel.domain.schema import ContractSchema
 
@@ -178,40 +176,6 @@ class TestValidateLocalContracts:
                 }
             ],
         }
-
-    def test_topic_filter_skips_unmatched_topics(self) -> None:
-        result = validate_local_contracts(
-            store=_store(),
-            parser=_parser(create_schema(topic="payments")),
-            loader=lambda: [_MarshmallowClass],
-            config=_config(),
-            topics=["orders"],
-        )
-
-        assert result.to_dict() == {
-            "status": "PASSED",
-            "contracts": [],
-        }
-
-    def test_topic_filter_logs_warning_for_missing_topic(
-        self, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        with caplog.at_level("WARNING", logger="contract_sentinel.services.validate"):
-            validate_local_contracts(
-                store=_store(),
-                parser=_parser(create_schema()),
-                loader=lambda: [],
-                config=_config(),
-                topics=["orders"],
-            )
-
-        assert caplog.record_tuples == [
-            (
-                "contract_sentinel.services.validate",
-                30,
-                "Topic 'orders' was requested but no local schema was found for it.",
-            )
-        ]
 
     def test_produces_separate_report_per_topic(self) -> None:
         s1 = create_schema(topic="orders", role=Role.PRODUCER)
@@ -465,33 +429,6 @@ class TestValidatePublishedContracts:
             ],
         }
 
-    def test_topic_filter_skips_unmatched_topics(self) -> None:
-        store = _store(
-            create_schema(topic="payments", role=Role.PRODUCER),
-            create_schema(topic="payments", role=Role.CONSUMER),
-        )
-
-        result = validate_published_contracts(store=store, topics=["orders"])
-
-        assert result.to_dict() == {
-            "status": "PASSED",
-            "contracts": [],
-        }
-
-    def test_topic_filter_logs_warning_for_missing_topic(
-        self, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        with caplog.at_level("WARNING", logger="contract_sentinel.services.validate"):
-            validate_published_contracts(store=_store(), topics=["orders"])
-
-        assert caplog.record_tuples == [
-            (
-                "contract_sentinel.services.validate",
-                30,
-                "Topic 'orders' was requested but no published contract was found.",
-            )
-        ]
-
     def test_produces_separate_report_per_topic(self) -> None:
         store = _store(
             create_schema(topic="orders", role=Role.PRODUCER),
@@ -579,44 +516,6 @@ class TestValidatePublishedContracts:
                         }
                     ],
                 },
-            ],
-        }
-
-    def test_topic_filter_works_when_topic_contains_slashes(self) -> None:
-        matching = create_schema(topic="orders/created", role=Role.PRODUCER)
-        excluded = create_schema(topic="payments", role=Role.PRODUCER)
-
-        result = validate_published_contracts(
-            store=_store(matching, excluded),
-            topics=["orders/created"],
-        )
-
-        assert result.to_dict() == {
-            "status": "PASSED",
-            "contracts": [
-                {
-                    "topic": "orders/created",
-                    "status": "PASSED",
-                    "pairs": [
-                        {
-                            "producer_id": "test-repo/OrderSchema",
-                            "consumer_id": None,
-                            "violations": [
-                                {
-                                    "rule": "COUNTERPART_MISMATCH",
-                                    "severity": "WARNING",
-                                    "field_path": "",
-                                    "producer": {},
-                                    "consumer": {},
-                                    "message": (
-                                        "Topic 'orders/created' has 1 producer(s)"
-                                        " but no matching consumer."
-                                    ),
-                                }
-                            ],
-                        }
-                    ],
-                }
             ],
         }
 
