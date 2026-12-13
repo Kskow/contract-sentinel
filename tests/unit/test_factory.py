@@ -17,15 +17,13 @@ from contract_sentinel.factory import get_parser, get_store
 
 
 def _config(
-    *, s3_bucket: str = "test-bucket", s3_path: str = "contract_tests", store: str = "s3"
+    *, s3_bucket: str | None = "test-bucket", s3_path: str = "contract_tests", store: str = "s3"
 ) -> Config:
     return Config(
         name="my-service",
         s3_bucket=s3_bucket,
         s3_path=s3_path,
         store=store,
-        aws_access_key_id="test",
-        aws_secret_access_key="test",
     )
 
 
@@ -77,6 +75,10 @@ class TestGetStore:
             get_store(_config(store="gcs"))
 
         assert str(exc_info.value) == "Unrecognised store 'gcs'. Valid options: 's3'."
+
+    def test_s3_store_raises_when_no_bucket_is_configured(self) -> None:
+        with pytest.raises(ValueError, match="store 's3' requires a bucket"):
+            get_store(_config(s3_bucket=None))
 
     def test_raises_missing_dependency_error_when_boto3_not_installed(
         self, monkeypatch: pytest.MonkeyPatch

@@ -54,7 +54,7 @@ s3_path   = "contract_tests" # key prefix inside the bucket
 
 Alternatively, all three can be set as environment variables using the `SENTINEL_` prefix: `SENTINEL_NAME`, `SENTINEL_S3_BUCKET`, `SENTINEL_S3_PATH`. `pyproject.toml` takes precedence when both are present.
 
-AWS credentials are the only values that must be supplied separately (as CI secrets) since they must never appear in version-controlled files.
+AWS credentials never go in `pyproject.toml`. They are resolved by boto3's standard chain: `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` CI secrets as in the examples below, an assumed IAM role (e.g. GitHub OIDC via `aws-actions/configure-aws-credentials`), a profile or SSO. `AWS_DEFAULT_REGION` and `AWS_ENDPOINT_URL` are honoured the same way.
 
 Every `.py` file under `--path` is imported to find `@contract` classes. A file that cannot be imported stops the command, so a partial scan never passes validation or prunes published contracts. Skip directories that should not be scanned with `exclude`, a list of regexes matched against directory paths relative to `--path` (virtualenvs, `__pycache__`, `node_modules`, `.git` and similar are skipped by default):
 

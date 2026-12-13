@@ -38,18 +38,13 @@ class Config:
     s3_path: str = "contract_tests"
     store: str = "s3"
     exclude: list[str] = dataclasses.field(default_factory=lambda: list(DEFAULT_EXCLUDE_PATTERNS))
-    aws_access_key_id: str | None = None
-    aws_secret_access_key: str | None = None
-    aws_default_region: str = "us-east-1"
-    aws_endpoint_url: str | None = None
 
     @classmethod
     def load(cls) -> Config:
         """Read ``[tool.sentinel]`` in ``./pyproject.toml``, then environment variables.
 
         ``pyproject.toml`` wins over environment variables for ``name``, ``s3_bucket``,
-        ``s3_path`` and ``exclude``. AWS credentials are env-var only: they must not appear in
-        version-controlled files. Raises ``ValueError`` when ``name`` is absent from both.
+        ``s3_path`` and ``exclude``. Raises ``ValueError`` when ``name`` is absent from both.
         """
         toml = _read_sentinel_pyproject()
         name = toml.get("name") or os.environ.get("SENTINEL_NAME")
@@ -68,10 +63,6 @@ class Config:
             store=os.environ.get("SENTINEL_STORE", "s3").lower(),
             # dict.fromkeys drops duplicates and keeps the defaults first.
             exclude=list(dict.fromkeys([*DEFAULT_EXCLUDE_PATTERNS, *toml.get("exclude", [])])),
-            aws_access_key_id=os.environ.get("AWS_ACCESS_KEY_ID"),
-            aws_secret_access_key=os.environ.get("AWS_SECRET_ACCESS_KEY"),
-            aws_default_region=os.environ.get("AWS_DEFAULT_REGION", "us-east-1"),
-            aws_endpoint_url=os.environ.get("AWS_ENDPOINT_URL"),
         )
 
 

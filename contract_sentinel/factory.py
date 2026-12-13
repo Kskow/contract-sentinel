@@ -41,15 +41,13 @@ def get_store(config: Config) -> ContractStore:
         case "s3":
             from contract_sentinel.adapters.contract_store import S3ContractStore
 
-            try:
-                return S3ContractStore(
-                    bucket=config.s3_bucket,
-                    path=config.s3_path,
-                    region=config.aws_default_region,
-                    aws_access_key_id=config.aws_access_key_id,
-                    aws_secret_access_key=config.aws_secret_access_key,
-                    endpoint_url=config.aws_endpoint_url,
+            if not config.s3_bucket:
+                raise ValueError(
+                    "store 's3' requires a bucket — set s3_bucket in [tool.sentinel] or the"
+                    " SENTINEL_S3_BUCKET env var."
                 )
+            try:
+                return S3ContractStore(bucket=config.s3_bucket, path=config.s3_path)
             except ImportError as exc:
                 raise MissingDependencyError(
                     "store 's3' requires the s3 extra.\n"

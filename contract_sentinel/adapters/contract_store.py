@@ -48,42 +48,18 @@ class S3ContractStore(ContractStore):
     boto3 is imported lazily inside ``__init__`` so this module loads safely
     without the s3 extra installed. All keys exposed to callers are relative —
     the ``path`` prefix is prepended internally for every S3 operation.
+
+    Credentials, region and endpoint come from boto3's standard chain (environment
+    variables such as ``AWS_ENDPOINT_URL``, shared config/profiles, SSO, or an IAM role).
     """
 
-    def __init__(
-        self,
-        bucket: str | None,
-        path: str,
-        region: str,
-        aws_access_key_id: str | None,
-        aws_secret_access_key: str | None,
-        endpoint_url: str | None = None,
-    ) -> None:
+    def __init__(self, bucket: str, path: str) -> None:
         import boto3
         from botocore.exceptions import ClientError
 
-        if not bucket:
-            raise ValueError(
-                "S3ContractStore requires 'bucket' — set S3_BUCKET or [tool.sentinel].s3_bucket."
-            )
-        if not aws_access_key_id:
-            raise ValueError(
-                "S3ContractStore requires 'aws_access_key_id' — set AWS_ACCESS_KEY_ID."
-            )
-        if not aws_secret_access_key:
-            raise ValueError(
-                "S3ContractStore requires 'aws_secret_access_key' — set AWS_SECRET_ACCESS_KEY."
-            )
-
         self._bucket = bucket
         self._path = path
-        self._client: S3Client = boto3.client(
-            "s3",
-            region_name=region,
-            aws_access_key_id=aws_access_key_id,
-            aws_secret_access_key=aws_secret_access_key,
-            endpoint_url=endpoint_url,
-        )
+        self._client: S3Client = boto3.client("s3")
         self._client_error: type[BaseException] = ClientError
 
     def get_file(self, key: str) -> str:
