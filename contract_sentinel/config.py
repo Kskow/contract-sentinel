@@ -6,6 +6,8 @@ import tomllib
 from pathlib import Path
 from typing import TypedDict
 
+from contract_sentinel.domain.errors import ConfigurationError
+
 DEFAULT_EXCLUDE_PATTERNS: list[str] = [
     r"(^|/)\.venv/",
     r"(^|/)venv/",
@@ -44,12 +46,13 @@ class Config:
         """Read ``[tool.sentinel]`` in ``./pyproject.toml``, then environment variables.
 
         ``pyproject.toml`` wins over environment variables for ``name``, ``s3_bucket``,
-        ``s3_path`` and ``exclude``. Raises ``ValueError`` when ``name`` is absent from both.
+        ``s3_path`` and ``exclude``. Raises ``ConfigurationError`` when ``name`` is absent
+        from both.
         """
         toml = _read_sentinel_pyproject()
         name = toml.get("name") or os.environ.get("SENTINEL_NAME")
         if not name:
-            raise ValueError(
+            raise ConfigurationError(
                 "set 'name' in [tool.sentinel] in pyproject.toml or via the SENTINEL_NAME env var"
             )
         return cls(

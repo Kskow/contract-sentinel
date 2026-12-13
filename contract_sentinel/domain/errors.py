@@ -20,3 +20,7 @@ class MissingDependencyError(SentinelError):
 
 class SchemaImportError(SentinelError):
     """Raised when scanned files cannot be imported, so the scan would be incomplete."""
+
+
+class ConfigurationError(SentinelError):
+    """Raised when a required setting is missing or invalid."""

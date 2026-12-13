@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from contract_sentinel.domain.errors import (
+    ConfigurationError,
     MissingDependencyError,
     UnsupportedFrameworkError,
     UnsupportedStorageError,
@@ -42,7 +43,7 @@ def get_store(config: Config) -> ContractStore:
             from contract_sentinel.adapters.contract_store import S3ContractStore
 
             if not config.s3_bucket:
-                raise ValueError(
+                raise ConfigurationError(
                     "store 's3' requires a bucket — set s3_bucket in [tool.sentinel] or the"
                     " SENTINEL_S3_BUCKET env var."
                 )

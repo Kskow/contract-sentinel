@@ -8,6 +8,7 @@ from contract_sentinel.adapters.contract_store import S3ContractStore
 from contract_sentinel.adapters.schema_parsers.marshmallow import MarshmallowParser
 from contract_sentinel.config import Config
 from contract_sentinel.domain.errors import (
+    ConfigurationError,
     MissingDependencyError,
     UnsupportedFrameworkError,
     UnsupportedStorageError,
@@ -77,7 +78,7 @@ class TestGetStore:
         assert str(exc_info.value) == "Unrecognised store 'gcs'. Valid options: 's3'."
 
     def test_s3_store_raises_when_no_bucket_is_configured(self) -> None:
-        with pytest.raises(ValueError, match="store 's3' requires a bucket"):
+        with pytest.raises(ConfigurationError, match="store 's3' requires a bucket"):
             get_store(_config(s3_bucket=None))
 
     def test_raises_missing_dependency_error_when_boto3_not_installed(

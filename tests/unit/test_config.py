@@ -7,6 +7,7 @@ from unittest.mock import patch
 import pytest
 
 from contract_sentinel.config import DEFAULT_EXCLUDE_PATTERNS, Config
+from contract_sentinel.domain.errors import ConfigurationError
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -39,7 +40,7 @@ class TestConfig:
         monkeypatch.chdir(tmp_path)
         monkeypatch.delenv("SENTINEL_NAME")
 
-        with pytest.raises(ValueError, match="set 'name' in \\[tool\\.sentinel\\]"):
+        with pytest.raises(ConfigurationError, match="set 'name' in \\[tool\\.sentinel\\]"):
             Config.load()
 
     def test_s3_bucket_is_read_from_s3_bucket_env_var(
