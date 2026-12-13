@@ -1,0 +1,86 @@
+# Reference
+
+[Configuration](#configuration) · [CLI](#cli) · [What gets compared](#what-gets-compared)
+
+## Configuration
+
+Settings live in `[tool.sentinel]` in the nearest `pyproject.toml`, searching up from the current
+directory. A non-empty environment variable overrides the file. Unknown keys or invalid values stop
+the command with an error.
+
+| Key | Env var | Default | Meaning |
+|---|---|---|---|
+| `repository` | `SENTINEL_REPOSITORY` | — | Unique name of this repository; owns its published contracts. Needed to publish or validate local schemas. |
+| `s3_bucket` | `SENTINEL_S3_BUCKET` | — | Bucket shared by all repositories. Required. |
+| `s3_prefix` | `SENTINEL_S3_PREFIX` | `contract_tests` | Key prefix inside the bucket. |
+| `store` | `SENTINEL_STORE` | `s3` | Store backend (only `s3` today). |
+| `exclude` | — | virtualenvs, `__pycache__`, `.git`, … | Extra regexes for directories (relative to `--path`) not to scan. |
+
+Contracts are stored as `<s3_prefix>/<topic>/<role>/<repository>/<Class>.json`.
+
+### Scanning
+
+Every `.py` file under `--path` is imported, so install your project's dependencies wherever
+`sentinel` runs. A file that fails to import stops the command, so a partial scan never passes or
+prunes.
+
+### AWS credentials
+
+Resolved by boto3's standard chain: `AWS_*` env vars, an IAM role (e.g. GitHub OIDC), a profile or
+SSO. `AWS_DEFAULT_REGION` and `AWS_ENDPOINT_URL` work as usual. Never put credentials in
+`pyproject.toml`.
+
+| Commands | S3 permissions |
+|---|---|
+| `validate-*` | `s3:ListBucket` on the bucket, `s3:GetObject` on `<bucket>/<s3_prefix>/*` |
+| `publish-contracts` | the above, plus `s3:PutObject` and `s3:DeleteObject` |
+
+## CLI
+
+| Command | What it does |
+|---|---|
+| `sentinel publish-contracts` | Writes your local contracts to the store, skipping unchanged ones, and prunes contracts whose class was renamed or removed. Writes nothing if any class fails to parse. |
+| `sentinel validate-local-contracts` | Compares your local schemas with their published counterparts. Use on PRs. |
+| `sentinel validate-published-contracts` | Compares every published contract with every other. Needs no `repository`. |
+
+| Flag | Commands | Effect |
+|---|---|---|
+| `--path` | `publish-contracts`, `validate-local-contracts` | Directory to scan (default `.`) |
+| `--verbose` | all | Also list unchanged / passing contracts |
+| `--how-to-fix` | `validate-*` | Add copy-paste fixes for each failing pair |
+| `--markdown` | `validate-*` | Format the report for a PR comment |
+| `--dry-run` | `validate-*` | Report, but always exit 0 |
+
+Exit code `1` means a breaking change, a failed publish, or an error; otherwise `0`. Warnings don't fail.
+
+## What gets compared
+
+Contracts describe what crosses the wire: producers leave out `load_only` fields, consumers
+`dump_only` fields.
+
+**Compared**, recursively through nested schemas, list items and dict values:
+
+- Wire name (`data_key` if set)
+- JSON type: `string`, `integer`, `number`, `boolean`, `array`, `object`. Types follow the wire
+  format: `UUID`, `Email`, dates and `as_string=True` numbers are `string`;
+  `DateTime(format="timestamp")` is `number`. A producer `integer` satisfies a consumer `number`.
+- Object shape — open map (`Dict()`), typed map (`Dict(values=…)`) or fixed object (`Nested`): the
+  producer may not be looser than the consumer
+- Required and nullable
+- Allowed values from `OneOf` or `Enum` (names by default, values with `by_value=True`)
+- Unknown-field policy (`RAISE` / `EXCLUDE` / `INCLUDE`)
+
+**Not compared:** other validators (`Length`, `Range`, `Regexp`, …), string formats, defaults, and
+schema hooks.
+
+**Skipped with a warning:** `Tuple`, `Method`, `Function`, `Raw`, `Constant`, `TimeDelta`, `Pluck`,
+custom fields, and `Enum(by_value=True)` with mixed value types.
+
+**Inheritance:** inherited fields and `Meta` count, so a base schema needs no decorator. A subclass is
+a contract only if it is decorated itself.
+
+**Producers are trusted:** schemas are compared, not the messages sent. Marshmallow's `dump()` doesn't
+enforce `required`, `allow_none` or `OneOf`.
+
+**Upgrading:** contracts carry a `format_version`; validation names any contract in an older format.
+Republish it with `sentinel publish-contracts`.
