@@ -1,12 +1,14 @@
-from collections.abc import Callable
+from __future__ import annotations
+
 from dataclasses import dataclass
-from enum import Enum
-from typing import TypeVar
+from enum import StrEnum
+from typing import TYPE_CHECKING
 
-_T = TypeVar("_T")
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
-class Role(Enum):
+class Role(StrEnum):
     """Declares whether a schema class acts as a data producer or consumer."""
 
     PRODUCER = "producer"
@@ -21,10 +23,7 @@ class ContractMeta:
     role: Role
 
 
-def contract(
-    topic: str,
-    role: Role,
-) -> Callable[[type[_T]], type[_T]]:
+def contract[T](topic: str, role: Role) -> Callable[[type[T]], type[T]]:
     """Class decorator that marks a schema as a contract participant.
 
     Sets ``__contract__`` on the decorated class to a :class:`ContractMeta`
@@ -39,7 +38,7 @@ def contract(
     """
     meta = ContractMeta(topic=topic, role=role)
 
-    def decorator(cls: type[_T]) -> type[_T]:
+    def decorator(cls: type[T]) -> type[T]:
         cls.__contract__ = meta  # type: ignore[attr-defined]
         return cls
 

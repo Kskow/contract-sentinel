@@ -40,7 +40,7 @@ def _validate_local_contract(store: ContractStore, local_schema: ContractSchema)
     for key in store.list_files(f"{local_schema.topic}/"):
         # Keys are <topic>/<role>/<repository>/<class>.json; the prefix also matches nested topics.
         topic, role, _, _ = key.rsplit("/", 3)
-        if topic == local_schema.topic and role == opposite_role.value:
+        if topic == local_schema.topic and role == opposite_role:
             counterparts.append(_load(store, key))
     return validate_contract([local_schema, *counterparts])
 
