@@ -48,7 +48,7 @@ def _validate_local(
 
 
 def _seed_old_format(store: InMemoryStore, schema: ContractSchema) -> None:
-    store.files[schema.to_store_key()] = json.dumps({**schema.to_dict(), "format_version": 1})
+    store.files[schema.to_store_key()] = json.dumps({**schema.to_dict(), "format_version": 2})
 
 
 def _pairs(report: ValidationReport) -> list[tuple[str, str | None, str | None]]:
