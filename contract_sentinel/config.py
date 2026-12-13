@@ -62,7 +62,9 @@ class Config:
         return cls(
             name=env.get("SENTINEL_NAME") or toml.get("name") or None,
             s3_bucket=env.get("SENTINEL_S3_BUCKET") or toml.get("s3_bucket") or None,
-            s3_path=env.get("SENTINEL_S3_PATH") or toml.get("s3_path") or "contract_tests",
+            # Stripped so "contracts/" and "contracts" share one prefix instead of splitting it.
+            s3_path=(env.get("SENTINEL_S3_PATH") or toml.get("s3_path") or "").strip("/")
+            or "contract_tests",
             store=_parse_store(env.get("SENTINEL_STORE") or toml.get("store") or "s3"),
             # dict.fromkeys drops duplicates and keeps the defaults first.
             exclude=list(dict.fromkeys([*DEFAULT_EXCLUDE_PATTERNS, *toml.get("exclude", [])])),

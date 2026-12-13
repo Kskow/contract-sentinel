@@ -90,6 +90,14 @@ class TestConfigLoad:
 
         assert Config.load().name == "root"
 
+    @pytest.mark.parametrize(("s3_path", "expected"), [("/a/b/", "a/b"), ("/", "contract_tests")])
+    def test_s3_path_is_stripped_of_slashes(
+        self, project: Path, monkeypatch: pytest.MonkeyPatch, s3_path: str, expected: str
+    ) -> None:
+        monkeypatch.setenv("SENTINEL_S3_PATH", s3_path)
+
+        assert Config.load().s3_path == expected
+
     def test_exclude_drops_a_user_pattern_that_repeats_a_default(self, project: Path) -> None:
         _write_pyproject(project, 'exclude = ["(^|/)__pycache__/"]')
 
