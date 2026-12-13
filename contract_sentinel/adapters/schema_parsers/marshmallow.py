@@ -33,6 +33,9 @@ _JSON_TYPE_BY_PYTHON_TYPE: dict[type, FieldType] = {
 # Time are listed separately: in Marshmallow 4 they no longer inherit from String / DateTime.
 _STRING_FIELDS = (mmf.String, mmf.UUID, mmf.DateTime, mmf.Date, mmf.Time, mmf.IP, mmf.IPInterface)
 
+# fields.Enum arrived in Marshmallow 3.18.
+_HAS_ENUM_FIELD = hasattr(mmf, "Enum")
+
 _UNKNOWN_POLICIES: dict[str, UnknownFieldBehaviour] = {
     marshmallow.RAISE: UnknownFieldBehaviour.FORBID,
     marshmallow.EXCLUDE: UnknownFieldBehaviour.IGNORE,
@@ -134,7 +137,7 @@ class MarshmallowParser(SchemaParser):
             return self._resolve_list(field, role)
         if isinstance(field, mmf.Mapping):
             return self._resolve_mapping(field, role)
-        if isinstance(field, mmf.Enum):
+        if _HAS_ENUM_FIELD and isinstance(field, mmf.Enum):
             return self._resolve_enum(field)
         if isinstance(field, mmf.Number):
             return self._resolve_number(field)

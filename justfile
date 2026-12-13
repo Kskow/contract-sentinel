@@ -46,7 +46,8 @@ ci:
     uv run ty check
     uv run pytest --cov=contract_sentinel --cov-report=term-missing --cov-fail-under=95
     # The full suite again on the oldest versions pyproject.toml allows; keep these in step.
-    uv run --with "marshmallow==3.20.0" --with "typer==0.13.0" --with "boto3==1.42.70" pytest
+    # setuptools stands in for distutils, which Marshmallow 3.13 imports and Python 3.12 removed.
+    uv run --with "marshmallow==3.13.0" --with setuptools --with "typer==0.13.0" --with "boto3==1.42.70" pytest
 
 # ── Docker ────────────────────────────────────────────────────────────────────
 
