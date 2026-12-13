@@ -10,13 +10,18 @@ if TYPE_CHECKING:
     from contract_sentinel.domain.schema import ContractField
 
 
+# (producer type, consumer type) pairs that differ but are safe on the wire: every JSON integer
+# is a valid number. The reverse is not — an integer consumer rejects or truncates 1.5.
+_COMPATIBLE_TYPES = {("integer", "number")}
+
+
 class TypeMismatchRule(Rule):
-    """Fails when producer and consumer declare a different type for the same field."""
+    """Fails when the consumer cannot read the type the producer sends."""
 
     def check(
         self, field_path: str, producer: ContractField, consumer: ContractField
     ) -> list[Violation]:
-        if producer.type == consumer.type:
+        if producer.type == consumer.type or (producer.type, consumer.type) in _COMPATIBLE_TYPES:
             return []
 
         return [

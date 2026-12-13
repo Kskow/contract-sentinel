@@ -26,8 +26,23 @@ class TestTypeMismatchRule:
 
         assert TypeMismatchRule().check("field", f, f) == []
 
+    def test_returns_empty_when_producer_sends_integer_and_consumer_expects_number(self) -> None:
+        producer = create_field(type="integer")
+        consumer = create_field(type="number")
+
+        assert TypeMismatchRule().check("field", producer, consumer) == []
+
+    def test_returns_violation_when_producer_sends_number_and_consumer_expects_integer(
+        self,
+    ) -> None:
+        producer = create_field(type="number")
+        consumer = create_field(type="integer")
+
+        violations = TypeMismatchRule().check("field", producer, consumer)
+
+        assert [violation.rule for violation in violations] == [RuleName.TYPE_MISMATCH]
+
     def test_returns_empty_when_both_are_objects(self) -> None:
-        # Object-level type match; sub-field differences handled by NestedFieldRule.
         f = create_field(type="object")
 
         assert TypeMismatchRule().check("field", f, f) == []
