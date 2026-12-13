@@ -116,7 +116,8 @@ def print_validation_report(
     report: ValidationReport, verbose: bool = False, markdown: bool = False
 ) -> None:
     """Print a ValidationReport to stdout in a human-readable format."""
-    lines = [_red_if_failed(f"\nContract Validation — {report.status}\n", report.status, markdown)]
+    header = _red_if_failed(f"Contract Validation — {report.status}", report.status, markdown)
+    lines = ["", header, ""]
 
     for contract in report.contracts:
         if not verbose and contract.status == ValidationStatus.PASSED:
@@ -152,17 +153,17 @@ def print_fix_suggestions(
 
         for pair in failing:
             critical = pair.critical_violations
-            lines.append(f"\n       {_pair_title(pair)}\n")
+            lines += ["", f"       {_pair_title(pair)}", ""]
             for role, schema_id, fixes in (
                 ("Producer", pair.producer_id, [v.producer_fix for v in critical]),
                 ("Consumer", pair.consumer_id, [v.consumer_fix for v in critical]),
             ):
-                lines.append(f"         {_fix_label(role, schema_id, local_name)}\n")
+                lines += [f"         {_fix_label(role, schema_id, local_name)}", ""]
                 lines.extend(f"           {number}. {fix}" for number, fix in enumerate(fixes, 1))
                 lines.append("")
 
     if lines:
-        _echo(["\nFix Suggestions\n", *lines, ""], markdown)
+        _echo(["", "Fix Suggestions", "", *lines, ""], markdown)
 
 
 def _pair_title(pair: PairViolations) -> str:
