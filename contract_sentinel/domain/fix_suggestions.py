@@ -4,6 +4,7 @@ import dataclasses
 from typing import TYPE_CHECKING
 
 from contract_sentinel.domain.report import FixSuggestionsReport, TopicFixSuggestions
+from contract_sentinel.domain.rules.violation import Severity
 
 if TYPE_CHECKING:
     from contract_sentinel.domain.report import ContractReport, PairViolations, ValidationReport
@@ -45,7 +46,9 @@ def _suggest_contract_fixes(contract_report: ContractReport) -> TopicFixSuggesti
 
 def suggest_fixes(pair: PairViolations) -> PairFixSuggestion | None:
     """Return fix suggestions for every CRITICAL violation in *pair*."""
-    critical = [violation for violation in pair.violations if violation.severity == "CRITICAL"]
+    critical = [
+        violation for violation in pair.violations if violation.severity == Severity.CRITICAL
+    ]
     if not critical:
         return None
 

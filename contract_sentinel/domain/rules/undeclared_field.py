@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.rules.violation import Violation
+from contract_sentinel.domain.rules.violation import Severity, Violation
 from contract_sentinel.domain.schema import UnknownFieldBehaviour
 
 
@@ -21,7 +21,7 @@ class UndeclaredFieldRule:
 
         return Violation(
             rule=RuleName.UNDECLARED_FIELD,
-            severity="CRITICAL",
+            severity=Severity.CRITICAL,
             field_path=field_path,
             producer={"exists": True},
             consumer={"exists": False, "unknown": unknown.value},

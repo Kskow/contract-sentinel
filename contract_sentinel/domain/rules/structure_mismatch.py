@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from contract_sentinel.domain.rules.rule import Rule, RuleName
-from contract_sentinel.domain.rules.violation import Violation
+from contract_sentinel.domain.rules.violation import Severity, Violation
 
 if TYPE_CHECKING:
     from contract_sentinel.domain.schema import ContractField
@@ -38,7 +38,7 @@ class StructureMismatchRule(Rule):
 
         return Violation(
             rule=RuleName.STRUCTURE_MISMATCH,
-            severity="CRITICAL",
+            severity=Severity.CRITICAL,
             field_path=field_path,
             producer={"structure": producer_shape},
             consumer={"structure": consumer_shape},

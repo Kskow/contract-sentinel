@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from contract_sentinel.domain.rules.rule import Rule, RuleName
-from contract_sentinel.domain.rules.violation import Violation
+from contract_sentinel.domain.rules.violation import Severity, Violation
 
 if TYPE_CHECKING:
     from contract_sentinel.domain.schema import ContractField
@@ -24,7 +24,7 @@ class AllowedValuesMismatchRule(Rule):
         if producer.allowed_values is None:
             return Violation(
                 rule=RuleName.ALLOWED_VALUES_MISMATCH,
-                severity="CRITICAL",
+                severity=Severity.CRITICAL,
                 field_path=field_path,
                 producer={"allowed_values": None},
                 consumer={"allowed_values": consumer.allowed_values},
@@ -49,7 +49,7 @@ class AllowedValuesMismatchRule(Rule):
 
         return Violation(
             rule=RuleName.ALLOWED_VALUES_MISMATCH,
-            severity="CRITICAL",
+            severity=Severity.CRITICAL,
             field_path=field_path,
             producer={"allowed_values": producer.allowed_values},
             consumer={"allowed_values": consumer.allowed_values},

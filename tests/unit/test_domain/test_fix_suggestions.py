@@ -15,6 +15,7 @@ from contract_sentinel.domain.report import (
     ValidationReport,
 )
 from contract_sentinel.domain.rules.rule import RuleName
+from contract_sentinel.domain.rules.violation import Severity
 from tests.unit.helpers import create_violation
 
 if TYPE_CHECKING:
@@ -38,7 +39,7 @@ def _critical(number: int) -> Violation:
 
 
 def _warning() -> Violation:
-    return create_violation(RuleName.COUNTERPART_MISMATCH, severity="WARNING")
+    return create_violation(RuleName.COUNTERPART_MISMATCH, severity=Severity.WARNING)
 
 
 class TestGenerateFixSuggestions:

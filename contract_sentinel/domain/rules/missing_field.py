@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.rules.violation import Violation
+from contract_sentinel.domain.rules.violation import Severity, Violation
 
 if TYPE_CHECKING:
     from contract_sentinel.domain.schema import ContractField
@@ -22,7 +22,7 @@ class MissingFieldRule:
 
         return Violation(
             rule=RuleName.MISSING_FIELD,
-            severity="CRITICAL",
+            severity=Severity.CRITICAL,
             field_path=field_path,
             producer={"exists": False},
             consumer={"is_required": consumer.is_required},

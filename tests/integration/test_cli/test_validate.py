@@ -18,7 +18,7 @@ from contract_sentinel.domain.report import (
     ValidationReport,
 )
 from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.rules.violation import Violation
+from contract_sentinel.domain.rules.violation import Severity, Violation
 from contract_sentinel.domain.schema import ContractField, ContractSchema, UnknownFieldBehaviour
 
 if TYPE_CHECKING:
@@ -129,7 +129,7 @@ class TestPrintReport:
                             violations=[
                                 Violation(
                                     rule=RuleName.TYPE_MISMATCH,
-                                    severity="CRITICAL",
+                                    severity=Severity.CRITICAL,
                                     field_path="id",
                                     producer={"type": "string"},
                                     consumer={"type": "integer"},
@@ -171,7 +171,7 @@ class TestPrintReport:
                             violations=[
                                 Violation(
                                     rule=RuleName.TYPE_MISMATCH,
-                                    severity="CRITICAL",
+                                    severity=Severity.CRITICAL,
                                     field_path="id",
                                     producer={"type": "string"},
                                     consumer={"type": "integer"},
@@ -182,7 +182,7 @@ class TestPrintReport:
                                 ),
                                 Violation(
                                     rule=RuleName.NULLABILITY_MISMATCH,
-                                    severity="CRITICAL",
+                                    severity=Severity.CRITICAL,
                                     field_path="name",
                                     producer={"is_nullable": True},
                                     consumer={"is_nullable": False},
@@ -236,7 +236,7 @@ class TestPrintReport:
                             violations=[
                                 Violation(
                                     rule=RuleName.TYPE_MISMATCH,
-                                    severity="CRITICAL",
+                                    severity=Severity.CRITICAL,
                                     field_path="id",
                                     producer={"type": "string"},
                                     consumer={"type": "integer"},
@@ -298,7 +298,7 @@ class TestPrintReport:
                             violations=[
                                 Violation(
                                     rule=RuleName.TYPE_MISMATCH,
-                                    severity="CRITICAL",
+                                    severity=Severity.CRITICAL,
                                     field_path="id",
                                     producer={"type": "string"},
                                     consumer={"type": "integer"},

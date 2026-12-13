@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.rules.violation import Violation
+from contract_sentinel.domain.rules.violation import Severity, Violation
 
 if TYPE_CHECKING:
     from contract_sentinel.domain.schema import ContractSchema
@@ -32,7 +32,7 @@ class CounterpartMismatchRule:
 
         return Violation(
             rule=RuleName.COUNTERPART_MISMATCH,
-            severity="WARNING",
+            severity=Severity.WARNING,
             field_path="",
             producer={},
             consumer={},

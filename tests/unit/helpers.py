@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from contract_sentinel.domain.rules.violation import Violation
+from contract_sentinel.domain.rules.violation import Severity, Violation
 
 if TYPE_CHECKING:
     from contract_sentinel.domain.rules.rule import RuleName
@@ -15,7 +15,7 @@ from contract_sentinel.domain.schema import (
 
 def create_violation(
     rule: RuleName,
-    severity: str = "CRITICAL",
+    severity: Severity = Severity.CRITICAL,
     field_path: str = "field_name",
     producer: dict | None = None,
     consumer: dict | None = None,

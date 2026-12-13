@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 
 from contract_sentinel.domain.rules.engine import validate_contract
 from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.rules.violation import Violation
+from contract_sentinel.domain.rules.violation import Severity, Violation
 from contract_sentinel.domain.schema import ContractField, ContractSchema, UnknownFieldBehaviour
 from tests.unit.helpers import create_element, create_field, create_schema
 
@@ -12,7 +12,7 @@ from tests.unit.helpers import create_element, create_field, create_schema
 def _violation(field_path: str = "field") -> Violation:
     return Violation(
         rule=RuleName.TYPE_MISMATCH,
-        severity="CRITICAL",
+        severity=Severity.CRITICAL,
         field_path=field_path,
         producer={},
         consumer={},

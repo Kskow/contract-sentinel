@@ -4,6 +4,8 @@ import dataclasses
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
+from contract_sentinel.domain.rules.violation import Severity
+
 if TYPE_CHECKING:
     from contract_sentinel.domain.fix_suggestions import PairFixSuggestion
     from contract_sentinel.domain.rules.violation import Violation
@@ -42,7 +44,7 @@ class ContractReport:
         """FAILED when at least one CRITICAL violation exists; WARNING-only stays PASSED."""
         for pair in self.pairs:
             for violation in pair.violations:
-                if violation.severity == "CRITICAL":
+                if violation.severity == Severity.CRITICAL:
                     return ValidationStatus.FAILED
         return ValidationStatus.PASSED
 

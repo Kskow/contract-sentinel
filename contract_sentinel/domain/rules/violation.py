@@ -1,10 +1,18 @@
 from __future__ import annotations
 
 import dataclasses
+from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from contract_sentinel.domain.rules.rule import RuleName
+
+
+class Severity(StrEnum):
+    """CRITICAL violations fail validation; WARNING violations are reported only."""
+
+    CRITICAL = "CRITICAL"
+    WARNING = "WARNING"
 
 
 @dataclasses.dataclass
@@ -16,7 +24,7 @@ class Violation:
     """
 
     rule: RuleName
-    severity: str
+    severity: Severity
     field_path: str
     producer: dict[str, Any]
     consumer: dict[str, Any]

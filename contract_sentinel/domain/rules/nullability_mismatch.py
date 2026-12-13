@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from contract_sentinel.domain.rules.rule import Rule, RuleName
-from contract_sentinel.domain.rules.violation import Violation
+from contract_sentinel.domain.rules.violation import Severity, Violation
 
 if TYPE_CHECKING:
     from contract_sentinel.domain.schema import ContractField
@@ -20,7 +20,7 @@ class NullabilityMismatchRule(Rule):
 
         return Violation(
             rule=RuleName.NULLABILITY_MISMATCH,
-            severity="CRITICAL",
+            severity=Severity.CRITICAL,
             field_path=field_path,
             producer={"is_nullable": producer.is_nullable},
             consumer={"is_nullable": consumer.is_nullable},
