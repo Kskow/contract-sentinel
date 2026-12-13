@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import os
 from typing import TYPE_CHECKING
-from unittest.mock import patch
 
 import pytest
 
@@ -12,132 +10,80 @@ from contract_sentinel.domain.errors import ConfigurationError
 if TYPE_CHECKING:
     from pathlib import Path
 
+_SENTINEL_ENV_VARS = ("SENTINEL_NAME", "SENTINEL_S3_BUCKET", "SENTINEL_S3_PATH", "SENTINEL_STORE")
 
-@patch.dict(os.environ, {"SENTINEL_NAME": "my-service"}, clear=True)
-class TestConfig:
-    def test_name_is_read_from_sentinel_name_env_var(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.chdir(tmp_path)
 
-        config = Config.load()
+@pytest.fixture()
+def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """An empty project directory as cwd, with no SENTINEL_* variables set."""
+    for var in _SENTINEL_ENV_VARS:
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
 
-        assert config.name == "my-service"
 
-    def test_name_from_pyproject_toml_takes_precedence_over_env_var(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        (tmp_path / "pyproject.toml").write_text('[tool.sentinel]\nname = "toml-service"\n')
-        monkeypatch.chdir(tmp_path)
+def _write_pyproject(project: Path, table: str) -> None:
+    (project / "pyproject.toml").write_text(f"[tool.sentinel]\n{table}\n")
 
-        config = Config.load()
 
-        assert config.name == "toml-service"
+class TestConfigLoad:
+    def test_uses_defaults_when_nothing_is_configured(self, project: Path) -> None:
+        assert Config.load() == Config()
 
-    def test_require_name_raises_when_name_is_absent_from_both_sources(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.chdir(tmp_path)
-        monkeypatch.delenv("SENTINEL_NAME")
-
-        with pytest.raises(ConfigurationError, match="set 'name' in \\[tool\\.sentinel\\]"):
-            Config.load().require_name()
-
-    def test_s3_bucket_is_read_from_s3_bucket_env_var(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.chdir(tmp_path)
-        monkeypatch.setenv("S3_BUCKET", "env-bucket")
-
-        config = Config.load()
-
-        assert config.s3_bucket == "env-bucket"
-
-    def test_s3_bucket_from_pyproject_toml_takes_precedence_over_env_var(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        (tmp_path / "pyproject.toml").write_text('[tool.sentinel]\ns3_bucket = "toml-bucket"\n')
-        monkeypatch.chdir(tmp_path)
-        monkeypatch.setenv("S3_BUCKET", "env-bucket")
-
-        config = Config.load()
-
-        assert config.s3_bucket == "toml-bucket"
-
-    def test_s3_bucket_is_none_when_absent_from_both_sources(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.chdir(tmp_path)
-
-        config = Config.load()
-
-        assert config.s3_bucket is None
-
-    def test_s3_path_defaults_to_contract_tests_when_not_configured(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.chdir(tmp_path)
-
-        config = Config.load()
-
-        assert config.s3_path == "contract_tests"
-
-    def test_s3_path_is_read_from_sentinel_s3_path_env_var(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.chdir(tmp_path)
-        monkeypatch.setenv("SENTINEL_S3_PATH", "custom/path")
-
-        config = Config.load()
-
-        assert config.s3_path == "custom/path"
-
-    def test_s3_path_from_pyproject_toml_takes_precedence_over_env_var(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        (tmp_path / "pyproject.toml").write_text('[tool.sentinel]\ns3_path = "toml/path"\n')
-        monkeypatch.chdir(tmp_path)
-        monkeypatch.setenv("SENTINEL_S3_PATH", "env/path")
-
-        config = Config.load()
-
-        assert config.s3_path == "toml/path"
-
-    def test_exclude_equals_defaults_when_no_pyproject_toml(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        monkeypatch.chdir(tmp_path)
-
-        config = Config.load()
-
-        assert config.exclude == DEFAULT_EXCLUDE_PATTERNS
-
-    def test_exclude_merges_user_patterns_from_pyproject_toml(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        (tmp_path / "pyproject.toml").write_text('[tool.sentinel]\nexclude = ["my_custom_dir/"]\n')
-        monkeypatch.chdir(tmp_path)
-
-        config = Config.load()
-
-        assert config.exclude == [*DEFAULT_EXCLUDE_PATTERNS, "my_custom_dir/"]
-
-    def test_exclude_deduplicates_when_user_pattern_matches_a_default(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        (tmp_path / "pyproject.toml").write_text(
-            '[tool.sentinel]\nexclude = ["(^|/)__pycache__/"]\n'
+    def test_reads_every_setting_from_pyproject_toml(self, project: Path) -> None:
+        _write_pyproject(
+            project, 'name = "svc"\ns3_bucket = "bucket"\ns3_path = "path"\nexclude = ["gen/"]'
         )
-        monkeypatch.chdir(tmp_path)
 
-        config = Config.load()
+        assert Config.load() == Config(
+            name="svc",
+            s3_bucket="bucket",
+            s3_path="path",
+            exclude=[*DEFAULT_EXCLUDE_PATTERNS, "gen/"],
+        )
 
-        assert config.exclude == DEFAULT_EXCLUDE_PATTERNS
+    def test_reads_every_setting_from_env_vars(
+        self, project: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("SENTINEL_NAME", "svc")
+        monkeypatch.setenv("SENTINEL_S3_BUCKET", "bucket")
+        monkeypatch.setenv("SENTINEL_S3_PATH", "path")
 
-    def test_store_is_lowercased(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.chdir(tmp_path)
+        assert Config.load() == Config(name="svc", s3_bucket="bucket", s3_path="path")
+
+    def test_env_vars_take_precedence_over_pyproject_toml(
+        self, project: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _write_pyproject(project, 'name = "toml"\ns3_bucket = "toml"\ns3_path = "toml"')
+        monkeypatch.setenv("SENTINEL_NAME", "env")
+        monkeypatch.setenv("SENTINEL_S3_BUCKET", "env")
+        monkeypatch.setenv("SENTINEL_S3_PATH", "env")
+
+        assert Config.load() == Config(name="env", s3_bucket="env", s3_path="env")
+
+    def test_an_empty_env_var_falls_back_to_pyproject_toml(
+        self, project: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _write_pyproject(project, 'name = "toml"')
+        monkeypatch.setenv("SENTINEL_NAME", "")
+
+        assert Config.load().name == "toml"
+
+    def test_exclude_drops_a_user_pattern_that_repeats_a_default(self, project: Path) -> None:
+        _write_pyproject(project, 'exclude = ["(^|/)__pycache__/"]')
+
+        assert Config.load().exclude == DEFAULT_EXCLUDE_PATTERNS
+
+    def test_store_is_lowercased(self, project: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch.setenv("SENTINEL_STORE", "S3")
 
-        config = Config.load()
+        assert Config.load().store == "s3"
 
-        assert config.store == "s3"
+
+class TestRequireName:
+    def test_returns_the_configured_name(self) -> None:
+        assert Config(name="svc").require_name() == "svc"
+
+    def test_raises_when_no_name_is_configured(self) -> None:
+        with pytest.raises(ConfigurationError, match="set 'name' in \\[tool\\.sentinel\\]"):
+            Config().require_name()

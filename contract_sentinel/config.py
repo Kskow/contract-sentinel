@@ -43,20 +43,17 @@ class Config:
 
     @classmethod
     def load(cls) -> Config:
-        """Read ``[tool.sentinel]`` in ``./pyproject.toml``, then environment variables.
+        """Read ``SENTINEL_*`` environment variables, then ``[tool.sentinel]`` in pyproject.toml.
 
-        ``pyproject.toml`` wins over environment variables for ``name``, ``s3_bucket``,
-        ``s3_path`` and ``exclude``.
+        A non-empty environment variable wins, so a CI job can override the committed
+        settings (e.g. a staging bucket) without editing the file.
         """
         toml = _read_sentinel_pyproject()
+        env = os.environ
         return cls(
-            name=toml.get("name") or os.environ.get("SENTINEL_NAME") or None,
-            s3_bucket=(
-                toml.get("s3_bucket")
-                or os.environ.get("SENTINEL_S3_BUCKET")
-                or os.environ.get("S3_BUCKET")
-            ),
-            s3_path=toml.get("s3_path") or os.environ.get("SENTINEL_S3_PATH") or "contract_tests",
+            name=env.get("SENTINEL_NAME") or toml.get("name") or None,
+            s3_bucket=env.get("SENTINEL_S3_BUCKET") or toml.get("s3_bucket") or None,
+            s3_path=env.get("SENTINEL_S3_PATH") or toml.get("s3_path") or "contract_tests",
             store=os.environ.get("SENTINEL_STORE", "s3").lower(),
             # dict.fromkeys drops duplicates and keeps the defaults first.
             exclude=list(dict.fromkeys([*DEFAULT_EXCLUDE_PATTERNS, *toml.get("exclude", [])])),
