@@ -35,7 +35,7 @@ class Config:
     any ``contract_sentinel`` module never reads the environment. Tests construct it directly.
     """
 
-    name: str
+    name: str | None = None
     s3_bucket: str | None = None
     s3_path: str = "contract_tests"
     store: str = "s3"
@@ -46,17 +46,11 @@ class Config:
         """Read ``[tool.sentinel]`` in ``./pyproject.toml``, then environment variables.
 
         ``pyproject.toml`` wins over environment variables for ``name``, ``s3_bucket``,
-        ``s3_path`` and ``exclude``. Raises ``ConfigurationError`` when ``name`` is absent
-        from both.
+        ``s3_path`` and ``exclude``.
         """
         toml = _read_sentinel_pyproject()
-        name = toml.get("name") or os.environ.get("SENTINEL_NAME")
-        if not name:
-            raise ConfigurationError(
-                "set 'name' in [tool.sentinel] in pyproject.toml or via the SENTINEL_NAME env var"
-            )
         return cls(
-            name=name,
+            name=toml.get("name") or os.environ.get("SENTINEL_NAME") or None,
             s3_bucket=(
                 toml.get("s3_bucket")
                 or os.environ.get("SENTINEL_S3_BUCKET")
@@ -67,6 +61,14 @@ class Config:
             # dict.fromkeys drops duplicates and keeps the defaults first.
             exclude=list(dict.fromkeys([*DEFAULT_EXCLUDE_PATTERNS, *toml.get("exclude", [])])),
         )
+
+    def require_name(self) -> str:
+        """Return the repository name; commands that scan local schemas need it."""
+        if not self.name:
+            raise ConfigurationError(
+                "set 'name' in [tool.sentinel] in pyproject.toml or via the SENTINEL_NAME env var"
+            )
+        return self.name
 
 
 def _read_sentinel_pyproject() -> _SentinelTomlConfig:

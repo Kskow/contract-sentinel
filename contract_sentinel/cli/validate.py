@@ -54,15 +54,16 @@ def validate_local_contracts(
 
     try:
         config = Config.load()
+        name = config.require_name()
         loader = partial(load_marked_classes, path.resolve(), exclude=config.exclude)
         store = get_store(config)
-        report = service_validate_local_contracts(store, get_parser, loader, config.name)
+        report = service_validate_local_contracts(store, get_parser, loader, name)
     except SentinelError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc
     if not report.contracts:
         typer.echo(f"No @contract classes found under {path.resolve()}.", err=True)
-    _print_and_exit(report, config.name, dry_run, verbose, how_to_fix, markdown)
+    _print_and_exit(report, name, dry_run, verbose, how_to_fix, markdown)
 
 
 def validate_published_contracts(

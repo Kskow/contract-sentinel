@@ -244,6 +244,11 @@ class TestValidatePublished:
             "No published contracts found in the store.\n\nContract Validation — PASSED\n\n\n"
         )
 
+    def test_runs_without_a_configured_name(self, cli_env: dict[str, str]) -> None:
+        result = _run_published({**cli_env, "SENTINEL_NAME": ""})
+
+        assert result.exit_code == 0
+
     def test_exits_with_error_when_a_stored_contract_has_another_format_version(
         self, s3_store: S3ContractStore, cli_env: dict[str, str]
     ) -> None:

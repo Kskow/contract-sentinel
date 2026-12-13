@@ -34,14 +34,14 @@ class TestConfig:
 
         assert config.name == "toml-service"
 
-    def test_name_raises_when_absent_from_both_sources(
+    def test_require_name_raises_when_name_is_absent_from_both_sources(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.chdir(tmp_path)
         monkeypatch.delenv("SENTINEL_NAME")
 
         with pytest.raises(ConfigurationError, match="set 'name' in \\[tool\\.sentinel\\]"):
-            Config.load()
+            Config.load().require_name()
 
     def test_s3_bucket_is_read_from_s3_bucket_env_var(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
