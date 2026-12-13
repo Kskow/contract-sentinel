@@ -62,25 +62,3 @@ class TestValidationStatus:
         self, contracts: list[ContractReport], expected: ValidationStatus
     ) -> None:
         assert ValidationReport(contracts=contracts).status == expected
-
-
-class TestValidationReportToDict:
-    def test_serialises_nested_contracts_pairs_and_statuses(self) -> None:
-        report = ValidationReport(contracts=[_contract(_pair(_CRITICAL, consumer_id=None))])
-
-        assert report.to_dict() == {
-            "status": "FAILED",
-            "contracts": [
-                {
-                    "topic": "orders",
-                    "status": "FAILED",
-                    "pairs": [
-                        {
-                            "producer_id": "svc-a/Producer",
-                            "consumer_id": None,
-                            "violations": [_CRITICAL.to_dict()],
-                        }
-                    ],
-                }
-            ],
-        }

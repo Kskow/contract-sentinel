@@ -31,13 +31,3 @@ class Violation:
     message: str
     producer_fix: str = ""
     consumer_fix: str = ""
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "rule": self.rule,
-            "severity": self.severity,
-            "field_path": self.field_path,
-            "producer": self.producer,
-            "consumer": self.consumer,
-            "message": self.message,
-        }

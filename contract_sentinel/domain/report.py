@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import dataclasses
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from contract_sentinel.domain.rules.violation import Severity
 
@@ -27,13 +27,6 @@ class PairViolations:
     def critical_violations(self) -> list[Violation]:
         return [v for v in self.violations if v.severity == Severity.CRITICAL]
 
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "producer_id": self.producer_id,
-            "consumer_id": self.consumer_id,
-            "violations": [v.to_dict() for v in self.violations],
-        }
-
 
 @dataclasses.dataclass
 class ContractReport:
@@ -49,13 +42,6 @@ class ContractReport:
             return ValidationStatus.FAILED
         return ValidationStatus.PASSED
 
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "topic": self.topic,
-            "status": self.status,
-            "pairs": [pair.to_dict() for pair in self.pairs],
-        }
-
 
 @dataclasses.dataclass
 class ValidationReport:
@@ -69,9 +55,3 @@ class ValidationReport:
         if any(contract.status == ValidationStatus.FAILED for contract in self.contracts):
             return ValidationStatus.FAILED
         return ValidationStatus.PASSED
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "status": self.status,
-            "contracts": [contract.to_dict() for contract in self.contracts],
-        }
