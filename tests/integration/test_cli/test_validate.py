@@ -62,6 +62,21 @@ def _seed(store: S3ContractStore, *schemas: ContractSchema) -> None:
         store.put_file(schema.to_store_key(), json.dumps(schema.to_dict()))
 
 
+def _seed_with_format_version(
+    store: S3ContractStore, schema: ContractSchema, format_version: int
+) -> None:
+    """Write a contract as if it had been published in another format version."""
+    content = {**schema.to_dict(), "format_version": format_version}
+    store.put_file(schema.to_store_key(), json.dumps(content))
+
+
+_FORMAT_VERSION_ERROR = (
+    "Error: Contract orders/producer/orders-service/OrderProducerSchema uses format version 1,"
+    " but this version of contract-sentinel reads version 2."
+    " Republish it with `sentinel publish-contracts`.\n"
+)
+
+
 # Local consumer marshmallow schema written to a temp file for `sentinel validate-local` tests.
 _LOCAL_CONSUMER_SRC = """\
 import marshmallow as ma
@@ -544,6 +559,22 @@ class TestValidateLocal:
             "\n"
         )
 
+    def test_exits_with_error_when_a_stored_contract_has_another_format_version(
+        self,
+        tmp_path: Path,
+        s3_store: S3ContractStore,
+        cli_env: dict[str, str],
+    ) -> None:
+        _seed_with_format_version(s3_store, _producer(), format_version=1)
+        (tmp_path / "consumer.py").write_text(_LOCAL_CONSUMER_SRC)
+
+        result = CliRunner().invoke(
+            app, ["validate-local-contracts", "--path", str(tmp_path)], env=cli_env
+        )
+
+        assert result.exit_code == 1
+        assert result.output == _FORMAT_VERSION_ERROR
+
 
 class TestValidatePublished:
     def test_passes_when_schemas_are_compatible(
@@ -701,6 +732,19 @@ class TestValidatePublished:
             "\n"
             "\n"
         )
+
+    def test_exits_with_error_when_a_stored_contract_has_another_format_version(
+        self,
+        s3_store: S3ContractStore,
+        cli_env: dict[str, str],
+    ) -> None:
+        _seed(s3_store, _consumer())
+        _seed_with_format_version(s3_store, _producer(), format_version=1)
+
+        result = CliRunner().invoke(app, ["validate-published-contracts"], env=cli_env)
+
+        assert result.exit_code == 1
+        assert result.output == _FORMAT_VERSION_ERROR
 
 
 class TestPrintFixSuggestionsReport:

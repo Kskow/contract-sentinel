@@ -29,5 +29,5 @@ class TestMissingField:
         assert violation is not None
         assert violation.producer_fix == "Add 'email' as a required field."
         assert violation.consumer_fix == (
-            "Add a 'load_default' to field 'email', or mark it as not required."
+            "Give field 'email' a default value, or mark it as not required."
         )

@@ -32,5 +32,5 @@ class TestRequirementMismatch:
         assert violation is not None
         assert violation.producer_fix == "Mark field 'status' as required."
         assert violation.consumer_fix == (
-            "Add a 'load_default' to field 'status', or mark it as not required."
+            "Give field 'status' a default value, or mark it as not required."
         )

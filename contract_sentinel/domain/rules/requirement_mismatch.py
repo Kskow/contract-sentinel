@@ -24,5 +24,5 @@ def check_requirement_mismatch(
         consumer={"is_required": consumer.is_required},
         message=f"Field '{field_path}' is optional in Producer but required in Consumer.",
         producer_fix=f"Mark field '{field_path}' as required.",
-        consumer_fix=(f"Add a 'load_default' to field '{field_path}', or mark it as not required."),
+        consumer_fix=(f"Give field '{field_path}' a default value, or mark it as not required."),
     )

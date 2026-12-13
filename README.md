@@ -138,7 +138,7 @@ Contracts describe what goes over the wire. A producer contract leaves out `load
 - Allowed values from `validate.OneOf` or `fields.Enum` (member names by default, member values with `by_value=True`)
 - The schema's unknown-field policy (`RAISE` / `EXCLUDE` / `INCLUDE`)
 
-The type follows the wire format: `UUID`, `Email`, `URL`, `IP*` and temporal fields are plain `string`; numbers with `as_string=True` are `string`; `DateTime(format="timestamp")` is `number`.
+The type follows the wire format: `UUID`, `Email`, `URL`, `IP*` and temporal fields are plain `string`; numbers with `as_string=True` are `string`; `DateTime(format="timestamp")` is `number`. A producer `integer` is accepted where the consumer expects a `number` (every integer is a valid number); the reverse is a mismatch.
 
 **Not compared:** other validators (`Length`, `Range`, `Regexp`, …), string formats (UUID, email, naive vs aware datetimes), `load_default` / `dump_default`, and schema hooks (`@validates_schema`, `@pre_load`, …).
 
