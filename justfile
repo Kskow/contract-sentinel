@@ -45,7 +45,8 @@ ci:
     uv run ruff format --check .
     uv run ty check
     uv run pytest --cov=contract_sentinel --cov-report=term-missing --cov-fail-under=95
-    uv run --with "marshmallow>=3.13,<4" pytest tests/unit
+    # The full suite again on the oldest versions pyproject.toml allows; keep these in step.
+    uv run --with "marshmallow==3.20.0" --with "typer==0.13.0" --with "boto3==1.42.70" pytest
 
 # ── Docker ────────────────────────────────────────────────────────────────────
 
