@@ -11,6 +11,17 @@ from contract_sentinel.domain.participant import Role
 CONTRACT_FORMAT_VERSION = 2
 
 
+class FieldType(StrEnum):
+    """JSON type of a value on the wire."""
+
+    STRING = "string"
+    INTEGER = "integer"
+    NUMBER = "number"
+    BOOLEAN = "boolean"
+    ARRAY = "array"
+    OBJECT = "object"
+
+
 class UnknownFieldBehaviour(StrEnum):
     """How a schema handles fields not declared in its definition.
 
@@ -31,7 +42,7 @@ class ContractField:
     Only fields that cross the wire for the schema's role are listed — the parser drops
     fields a producer never sends or a consumer never reads.
 
-        type            — JSON type: string, integer, number, boolean, array or object.
+        type            — JSON type of the value.
         is_required     — property must be present in the payload (always False for elements).
         is_nullable     — value may be null.
         allowed_values  — closed set of accepted values (OneOf / Enum).
@@ -44,7 +55,7 @@ class ContractField:
     Flags are omitted from the serialised JSON when False, everything else when None.
     """
 
-    type: str
+    type: FieldType
     is_required: bool = False
     is_nullable: bool = False
     allowed_values: list[Any] | None = None
@@ -54,7 +65,7 @@ class ContractField:
     values: ContractField | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        result: dict[str, Any] = {"type": self.type}
+        result: dict[str, Any] = {"type": self.type.value}
         if self.is_required:
             result["is_required"] = True
         if self.is_nullable:
@@ -80,7 +91,7 @@ class ContractField:
         items = data.get("items")
         values = data.get("values")
         return cls(
-            type=data["type"],
+            type=FieldType(data["type"]),
             is_required=data.get("is_required", False),
             is_nullable=data.get("is_nullable", False),
             allowed_values=data.get("allowed_values"),
@@ -118,7 +129,7 @@ class ContractSchema:
 
     def to_store_key(self) -> str:
         """Return the canonical relative S3 key for this contract."""
-        return f"{self.topic}/{self.role.value}/{self.repository}/{self.class_name}.json"
+        return f"{self.topic}/{self.role}/{self.repository}/{self.class_name}.json"
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ContractSchema:

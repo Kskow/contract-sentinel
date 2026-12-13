@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.violation import Severity, Violation
+from contract_sentinel.domain.schema import FieldType
 
 if TYPE_CHECKING:
     from contract_sentinel.domain.schema import ContractField
@@ -27,7 +28,7 @@ def check_structure_mismatch(
     against a typed-map consumer is not a violation here — the engine checks each producer
     property against the consumer's map value instead.
     """
-    if producer.type != "object" or consumer.type != "object":
+    if producer.type != FieldType.OBJECT or consumer.type != FieldType.OBJECT:
         return None
     producer_shape = _shape(producer)
     consumer_shape = _shape(consumer)

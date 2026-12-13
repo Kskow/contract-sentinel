@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
@@ -46,24 +47,23 @@ def validate_local_contracts(
     markdown: Markdown = False,
 ) -> None:
     """Validate local schemas against their published counterparts."""
-    config = Config()
     # Insert cwd so that project-relative imports inside schema files resolve correctly.
     cwd = str(Path.cwd())
     if cwd not in sys.path:
         sys.path.insert(0, cwd)
 
-    def loader() -> list[type]:
-        return load_marked_classes(path.resolve(), exclude=config.exclude)
-
     try:
+        config = Config.load()
+        repository = config.require_repository()
+        loader = partial(load_marked_classes, path.resolve(), exclude=config.exclude)
         store = get_store(config)
-        report = service_validate_local_contracts(store, get_parser, loader, config.name)
+        report = service_validate_local_contracts(store, get_parser, loader, repository)
     except SentinelError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc
     if not report.contracts:
         typer.echo(f"No @contract classes found under {path.resolve()}.", err=True)
-    _print_and_exit(report, config.name, dry_run, verbose, how_to_fix, markdown)
+    _print_and_exit(report, repository, dry_run, verbose, how_to_fix, markdown)
 
 
 def validate_published_contracts(
@@ -74,7 +74,7 @@ def validate_published_contracts(
 ) -> None:
     """Validate all published contracts against each other."""
     try:
-        report = service_validate_published_contracts(get_store(Config()))
+        report = service_validate_published_contracts(get_store(Config.load()))
     except SentinelError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc

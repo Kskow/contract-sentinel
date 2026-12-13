@@ -8,7 +8,12 @@ from contract_sentinel.domain.participant import Role
 from contract_sentinel.domain.rules.engine import validate_contract
 from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.violation import Severity, Violation
-from contract_sentinel.domain.schema import ContractField, ContractSchema, UnknownFieldBehaviour
+from contract_sentinel.domain.schema import (
+    ContractField,
+    ContractSchema,
+    FieldType,
+    UnknownFieldBehaviour,
+)
 from tests.helpers import create_element, create_field, create_schema
 
 _RULES_PATH = "contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES"
@@ -145,31 +150,31 @@ class TestFieldPairing:
         assert _rules_and_paths({"internal_id": create_field()}, {}, unknown) == expected
 
     def test_nested_field_paths_are_joined_with_dots(self) -> None:
-        def address(lat_type: str) -> ContractField:
-            location = create_field("object", fields={"lat": create_field(lat_type)})
-            return create_field("object", fields={"location": location})
+        def address(lat_type: FieldType) -> ContractField:
+            location = create_field(FieldType.OBJECT, fields={"lat": create_field(lat_type)})
+            return create_field(FieldType.OBJECT, fields={"location": location})
 
-        assert _rules_and_paths({"address": address("string")}, {"address": address("number")}) == [
-            (RuleName.TYPE_MISMATCH, "address.location.lat")
-        ]
+        assert _rules_and_paths(
+            {"address": address(FieldType.STRING)}, {"address": address(FieldType.NUMBER)}
+        ) == [(RuleName.TYPE_MISMATCH, "address.location.lat")]
 
     def test_does_not_recurse_when_field_types_differ(self) -> None:
-        producer = create_field("object", fields={"id": create_field()})
-        consumer = create_field("array", items=create_element())
+        producer = create_field(FieldType.OBJECT, fields={"id": create_field()})
+        consumer = create_field(FieldType.ARRAY, items=create_element())
 
         assert _rules_and_paths({"data": producer}, {"data": consumer}) == [
             (RuleName.TYPE_MISMATCH, "data")
         ]
 
     def test_fixed_object_producer_satisfies_open_map_consumer(self) -> None:
-        producer = create_field("object", fields={"id": create_field()})
+        producer = create_field(FieldType.OBJECT, fields={"id": create_field()})
 
-        assert _rules_and_paths({"data": producer}, {"data": create_field("object")}) == []
+        assert _rules_and_paths({"data": producer}, {"data": create_field(FieldType.OBJECT)}) == []
 
     def test_open_map_producer_fails_fixed_object_consumer(self) -> None:
-        consumer = create_field("object", fields={"id": create_field()})
+        consumer = create_field(FieldType.OBJECT, fields={"id": create_field()})
 
-        assert _rules_and_paths({"data": create_field("object")}, {"data": consumer}) == [
+        assert _rules_and_paths({"data": create_field(FieldType.OBJECT)}, {"data": consumer}) == [
             (RuleName.STRUCTURE_MISMATCH, "data")
         ]
 
@@ -178,9 +183,11 @@ class TestNestedStructures:
     def test_map_of_objects_producer_against_fixed_object_consumer_is_a_structure_mismatch(
         self,
     ) -> None:
-        item = {"count": create_field("integer")}
-        producer = create_field("object", values=create_element("object", fields=item))
-        consumer = create_field("object", fields=item)
+        item = {"count": create_field(FieldType.INTEGER)}
+        producer = create_field(
+            FieldType.OBJECT, values=create_element(FieldType.OBJECT, fields=item)
+        )
+        consumer = create_field(FieldType.OBJECT, fields=item)
 
         assert _rules_and_paths({"inventory": producer}, {"inventory": consumer}) == [
             (RuleName.STRUCTURE_MISMATCH, "inventory")
@@ -188,10 +195,12 @@ class TestNestedStructures:
 
     def test_array_item_types_are_compared_at_every_depth(self) -> None:
         producer = create_field(
-            "array", items=create_element("array", items=create_element("integer"))
+            FieldType.ARRAY,
+            items=create_element(FieldType.ARRAY, items=create_element(FieldType.INTEGER)),
         )
         consumer = create_field(
-            "array", items=create_element("array", items=create_element("string"))
+            FieldType.ARRAY,
+            items=create_element(FieldType.ARRAY, items=create_element(FieldType.STRING)),
         )
 
         assert _rules_and_paths({"matrix": producer}, {"matrix": consumer}) == [
@@ -200,9 +209,9 @@ class TestNestedStructures:
 
     def test_array_item_allowed_values_and_nullability_are_compared(self) -> None:
         producer = create_field(
-            "array", items=create_element(allowed_values=["RED", "PINK"], is_nullable=True)
+            FieldType.ARRAY, items=create_element(allowed_values=["RED", "PINK"], is_nullable=True)
         )
-        consumer = create_field("array", items=create_element(allowed_values=["RED"]))
+        consumer = create_field(FieldType.ARRAY, items=create_element(allowed_values=["RED"]))
 
         assert _rules_and_paths({"colors": producer}, {"colors": consumer}) == [
             (RuleName.NULLABILITY_MISMATCH, "colors[]"),
@@ -210,17 +219,17 @@ class TestNestedStructures:
         ]
 
     def test_array_of_objects_paths_include_item_marker(self) -> None:
-        def tags(label_type: str) -> ContractField:
-            item = create_element("object", fields={"label": create_field(label_type)})
-            return create_field("array", items=item)
+        def tags(label_type: FieldType) -> ContractField:
+            item = create_element(FieldType.OBJECT, fields={"label": create_field(label_type)})
+            return create_field(FieldType.ARRAY, items=item)
 
-        assert _rules_and_paths({"tags": tags("integer")}, {"tags": tags("string")}) == [
-            (RuleName.TYPE_MISMATCH, "tags[].label")
-        ]
+        assert _rules_and_paths(
+            {"tags": tags(FieldType.INTEGER)}, {"tags": tags(FieldType.STRING)}
+        ) == [(RuleName.TYPE_MISMATCH, "tags[].label")]
 
     def test_map_values_are_compared(self) -> None:
-        producer = create_field("object", values=create_element("number"))
-        consumer = create_field("object", values=create_element("integer"))
+        producer = create_field(FieldType.OBJECT, values=create_element(FieldType.NUMBER))
+        consumer = create_field(FieldType.OBJECT, values=create_element(FieldType.INTEGER))
 
         assert _rules_and_paths({"scores": producer}, {"scores": consumer}) == [
             (RuleName.TYPE_MISMATCH, "scores{}")
@@ -228,9 +237,10 @@ class TestNestedStructures:
 
     def test_fixed_object_producer_properties_must_satisfy_consumer_map_values(self) -> None:
         producer = create_field(
-            "object", fields={"en": create_field("string"), "count": create_field("integer")}
+            FieldType.OBJECT,
+            fields={"en": create_field(FieldType.STRING), "count": create_field(FieldType.INTEGER)},
         )
-        consumer = create_field("object", values=create_element("string"))
+        consumer = create_field(FieldType.OBJECT, values=create_element(FieldType.STRING))
 
         assert _rules_and_paths({"labels": producer}, {"labels": consumer}) == [
             (RuleName.TYPE_MISMATCH, "labels.count")

@@ -1,12 +1,14 @@
-from collections.abc import Callable
+from __future__ import annotations
+
 from dataclasses import dataclass
-from enum import Enum
-from typing import TypeVar
+from enum import StrEnum
+from typing import TYPE_CHECKING
 
-_T = TypeVar("_T")
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 
-class Role(Enum):
+class Role(StrEnum):
     """Declares whether a schema class acts as a data producer or consumer."""
 
     PRODUCER = "producer"
@@ -21,10 +23,7 @@ class ContractMeta:
     role: Role
 
 
-def contract(
-    topic: str,
-    role: Role,
-) -> Callable[[type[_T]], type[_T]]:
+def contract[T](topic: str, role: Role) -> Callable[[type[T]], type[T]]:
     """Class decorator that marks a schema as a contract participant.
 
     Sets ``__contract__`` on the decorated class to a :class:`ContractMeta`
@@ -39,8 +38,18 @@ def contract(
     """
     meta = ContractMeta(topic=topic, role=role)
 
-    def decorator(cls: type[_T]) -> type[_T]:
+    def decorator(cls: type[T]) -> type[T]:
         cls.__contract__ = meta  # type: ignore[attr-defined]
         return cls
 
     return decorator
+
+
+def get_contract_meta(cls: type) -> ContractMeta | None:
+    """Return the metadata ``@contract`` set on *cls* itself, or None.
+
+    Reads the class's own namespace, not inherited attributes: a subclass of a contract
+    schema is a contract only when it is decorated too, with its own topic and role.
+    """
+    meta = vars(cls).get("__contract__")
+    return meta if isinstance(meta, ContractMeta) else None

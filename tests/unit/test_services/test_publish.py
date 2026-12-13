@@ -8,6 +8,7 @@ import marshmallow
 
 from contract_sentinel.adapters.contract_store import ContractStore
 from contract_sentinel.adapters.schema_parsers.parser import SchemaParser
+from contract_sentinel.domain.schema import FieldType
 from contract_sentinel.services.publish import (
     FailedOperation,
     OperationKind,
@@ -39,16 +40,13 @@ def _empty_report() -> dict[str, object]:
 
 def _store(
     *,
-    exists: bool = False,
     stored_schema: ContractSchema | None = None,
     put_file_error: Exception | None = None,
     store_keys: list[str] | None = None,
     delete_file_error: Exception | None = None,
 ) -> MagicMock:
     store = create_autospec(ContractStore)
-    store.file_exists.return_value = exists
-    if stored_schema is not None:
-        store.get_file.return_value = _canonical(stored_schema)
+    store.get_file.return_value = _canonical(stored_schema) if stored_schema else None
     if put_file_error is not None:
         store.put_file.side_effect = put_file_error
     store.list_files.return_value = store_keys or []
@@ -180,7 +178,7 @@ class TestPublishContracts:
 
     def test_publishes_new_contract_when_key_does_not_exist(self) -> None:
         schema = create_schema()
-        store = _store(exists=False)
+        store = _store()
 
         result = publish_contracts(
             store=store,
@@ -198,21 +196,9 @@ class TestPublishContracts:
         }
         store.put_file.assert_called_once_with(schema.to_store_key(), _canonical(schema))
 
-    def test_does_not_fetch_stored_content_when_key_is_new(self) -> None:
-        store = _store(exists=False)
-
-        publish_contracts(
-            store=store,
-            parser=_parser(create_schema()),
-            loader=lambda: [_MarshmallowClass],
-            repository="test-repo",
-        )
-
-        store.get_file.assert_not_called()
-
-    def test_marks_contract_as_unchanged_when_hash_matches(self) -> None:
+    def test_marks_contract_as_unchanged_when_stored_content_matches(self) -> None:
         schema = create_schema()
-        store = _store(exists=True, stored_schema=schema)
+        store = _store(stored_schema=schema)
 
         result = publish_contracts(
             store=store,
@@ -230,10 +216,10 @@ class TestPublishContracts:
         }
         store.put_file.assert_not_called()
 
-    def test_updates_contract_when_content_hash_has_changed(self) -> None:
-        current_schema = create_schema(fields={"id": create_field("string")})
-        stored_schema = create_schema(fields={"id": create_field("integer")})
-        store = _store(exists=True, stored_schema=stored_schema)
+    def test_updates_contract_when_stored_content_differs(self) -> None:
+        current_schema = create_schema(fields={"id": create_field(FieldType.STRING)})
+        stored_schema = create_schema(fields={"id": create_field(FieldType.INTEGER)})
+        store = _store(stored_schema=stored_schema)
 
         result = publish_contracts(
             store=store,
@@ -258,8 +244,9 @@ class TestPublishContracts:
         unchanged_schema = create_schema(topic="payments")
 
         store = create_autospec(ContractStore)
-        store.file_exists.side_effect = lambda key: "payments" in key
-        store.get_file.return_value = _canonical(unchanged_schema)
+        store.get_file.side_effect = lambda key: (
+            _canonical(unchanged_schema) if "payments" in key else None
+        )
         store.list_files.return_value = []
 
         result = publish_contracts(
@@ -281,7 +268,7 @@ class TestPublishContracts:
         s1 = create_schema(topic="orders")
         s2 = create_schema(topic="payments")
 
-        store = _store(exists=False)
+        store = _store()
 
         publish_contracts(
             store=store,
@@ -303,7 +290,7 @@ class TestPublishContracts:
         parser = _parser(schema)
 
         publish_contracts(
-            store=_store(exists=False),
+            store=_store(),
             parser=parser,
             loader=lambda: [_MarshmallowClass],
             repository="my-service",
@@ -315,7 +302,7 @@ class TestPublishContracts:
 
     def test_write_phase_failure_stored_with_s3_key_and_publish_operation(self) -> None:
         schema = create_schema()
-        store = _store(exists=False, put_file_error=RuntimeError("S3 unavailable"))
+        store = _store(put_file_error=RuntimeError("S3 unavailable"))
 
         result = publish_contracts(
             store=store,
@@ -411,7 +398,7 @@ class TestPublishContracts:
             if "orders" in key:
                 raise RuntimeError("timeout")
 
-        store = _store(exists=False)
+        store = _store()
         store.put_file.side_effect = _put_side_effect
         result = publish_contracts(
             store=store,
@@ -435,7 +422,6 @@ class TestPublishContracts:
         stale_key = create_schema(class_name="OrderSchema").to_store_key()
 
         store = _store(
-            exists=False,
             store_keys=[schema.to_store_key(), stale_key],
         )
 
@@ -456,7 +442,6 @@ class TestPublishContracts:
         stale_key = create_schema(topic="orders/created", class_name="OrderSchema").to_store_key()
 
         store = _store(
-            exists=False,
             store_keys=[schema.to_store_key(), stale_key],
         )
 
@@ -475,7 +460,6 @@ class TestPublishContracts:
         other_repo_key = create_schema(repository="other-repo").to_store_key()
 
         store = _store(
-            exists=False,
             store_keys=[schema.to_store_key(), other_repo_key],
         )
 
@@ -494,7 +478,6 @@ class TestPublishContracts:
         stale_key = create_schema(class_name="OldOrderSchema").to_store_key()
 
         store = _store(
-            exists=False,
             put_file_error=RuntimeError("S3 unavailable"),
             store_keys=[stale_key],
         )
@@ -514,7 +497,6 @@ class TestPublishContracts:
         stale_key = create_schema(class_name="OrderSchema").to_store_key()
 
         store = _store(
-            exists=False,
             store_keys=[schema.to_store_key(), stale_key],
             delete_file_error=RuntimeError("permission denied"),
         )

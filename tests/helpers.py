@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 from contract_sentinel.domain.participant import Role
 from contract_sentinel.domain.rules.violation import Severity, Violation
+from contract_sentinel.domain.schema import FieldType
 
 if TYPE_CHECKING:
     from contract_sentinel.domain.rules.rule import RuleName
@@ -37,7 +38,7 @@ def create_violation(
 
 
 def create_field(
-    type: str = "string",
+    type: FieldType = FieldType.STRING,
     *,
     is_required: bool = True,
     is_nullable: bool = False,
@@ -60,7 +61,7 @@ def create_field(
 
 
 def create_element(
-    type: str = "string",
+    type: FieldType = FieldType.STRING,
     *,
     is_nullable: bool = False,
     allowed_values: list | None = None,
@@ -96,5 +97,5 @@ def create_schema(
         role=role,
         repository=repository,
         class_name=class_name,
-        payload=ContractField("object", fields=fields or {}, unknown=unknown),
+        payload=ContractField(FieldType.OBJECT, fields=fields or {}, unknown=unknown),
     )

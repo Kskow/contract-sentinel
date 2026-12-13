@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+import dataclasses
 import os
+import re
 import tomllib
+from enum import StrEnum
 from pathlib import Path
-from typing import TypedDict
+from typing import Any, TypedDict, cast
+
+from contract_sentinel.domain.errors import ConfigurationError
 
 DEFAULT_EXCLUDE_PATTERNS: list[str] = [
     r"(^|/)\.venv/",
@@ -17,70 +22,115 @@ DEFAULT_EXCLUDE_PATTERNS: list[str] = [
 ]
 
 
-def _get_excluded_patterns(user_patterns: list[str]) -> list[str]:
-    """Return the full exclusion list: defaults merged with *user_patterns*."""
-    return list({*DEFAULT_EXCLUDE_PATTERNS, *user_patterns})
+class StoreBackend(StrEnum):
+    """Where contracts are stored."""
+
+    S3 = "s3"
 
 
 class _SentinelTomlConfig(TypedDict, total=False):
-    name: str
+    repository: str
     s3_bucket: str
-    s3_path: str
+    s3_prefix: str
+    store: str
     exclude: list[str]
 
 
+@dataclasses.dataclass(frozen=True)
 class Config:
-    """Application configuration loaded from environment variables and pyproject.toml.
+    """Application configuration.
 
-    Precedence — ``[tool.sentinel]`` in ``pyproject.toml`` wins over environment
-    variables for ``name``, ``s3_bucket``, ``s3_path``, and ``exclude``.
-    AWS credentials are env-var only (they must not appear in version-controlled files).
-
-    Required fields raise ``ValueError`` on construction if absent from both
-    sources. Optional fields produce ``None``.
-
-    ``Config()`` is constructed *only* inside CLI command handlers — never at
-    module import time, so importing any ``contract_sentinel`` module never
-    triggers env-var reads.
+    Built by :meth:`load` inside CLI command handlers only — never at import time, so importing
+    any ``contract_sentinel`` module never reads the environment. Tests construct it directly.
     """
 
-    def __init__(self) -> None:
-        sentinel_cfg = self._read_sentinel_pyproject()
+    repository: str | None = None
+    s3_bucket: str | None = None
+    s3_prefix: str = "contract_tests"
+    store: StoreBackend = StoreBackend.S3
+    exclude: list[str] = dataclasses.field(default_factory=lambda: list(DEFAULT_EXCLUDE_PATTERNS))
 
-        # AWS — env vars only
-        self.aws_access_key_id: str | None = os.environ.get("AWS_ACCESS_KEY_ID")
-        self.aws_secret_access_key: str | None = os.environ.get("AWS_SECRET_ACCESS_KEY")
-        self.aws_default_region: str = os.environ.get("AWS_DEFAULT_REGION", "us-east-1")
-        self.aws_endpoint_url: str | None = os.environ.get("AWS_ENDPOINT_URL")
+    @classmethod
+    def load(cls) -> Config:
+        """Read ``SENTINEL_*`` environment variables, then ``[tool.sentinel]`` in pyproject.toml.
 
-        # Storage
-        self.s3_bucket: str | None = (
-            sentinel_cfg.get("s3_bucket")
-            or os.environ.get("SENTINEL_S3_BUCKET")
-            or os.environ.get("S3_BUCKET")
+        A non-empty environment variable wins, so a CI job can override the committed
+        settings (e.g. a staging bucket) without editing the file.
+        """
+        toml = _read_sentinel_pyproject()
+        env = os.environ
+        return cls(
+            repository=env.get("SENTINEL_REPOSITORY") or toml.get("repository") or None,
+            s3_bucket=env.get("SENTINEL_S3_BUCKET") or toml.get("s3_bucket") or None,
+            # Stripped so "contracts/" and "contracts" share one prefix instead of splitting it.
+            s3_prefix=(env.get("SENTINEL_S3_PREFIX") or toml.get("s3_prefix") or "").strip("/")
+            or "contract_tests",
+            store=_parse_store(env.get("SENTINEL_STORE") or toml.get("store") or "s3"),
+            # dict.fromkeys drops duplicates and keeps the defaults first.
+            exclude=list(dict.fromkeys([*DEFAULT_EXCLUDE_PATTERNS, *toml.get("exclude", [])])),
         )
-        self.s3_path: str = (
-            sentinel_cfg.get("s3_path") or os.environ.get("SENTINEL_S3_PATH") or "contract_tests"
-        )
-        self.store: str = os.environ.get("SENTINEL_STORE", "s3").lower()
 
-        # Project name
-        name = sentinel_cfg.get("name") or os.environ.get("SENTINEL_NAME")
-        if not name:
-            raise ValueError(
-                "set 'name' in [tool.sentinel] in pyproject.toml or via the SENTINEL_NAME env var"
+    def require_repository(self) -> str:
+        """Return the repository name; commands that scan local schemas need it."""
+        if not self.repository:
+            raise ConfigurationError(
+                "set 'repository' in [tool.sentinel] in pyproject.toml or via the"
+                " SENTINEL_REPOSITORY env var"
             )
-        self.name: str = name
+        return self.repository
 
-        # Loader
-        self.exclude: list[str] = _get_excluded_patterns(sentinel_cfg.get("exclude", []))
 
-    @staticmethod
-    def _read_sentinel_pyproject() -> _SentinelTomlConfig:
-        """Return the ``[tool.sentinel]`` table from pyproject.toml, or ``{}``."""
-        pyproject = Path.cwd() / "pyproject.toml"
-        if not pyproject.exists():
-            return _SentinelTomlConfig()
-        with pyproject.open("rb") as fh:
-            data = tomllib.load(fh)
-        return data.get("tool", {}).get("sentinel", {})
+def _read_sentinel_pyproject() -> _SentinelTomlConfig:
+    """Return ``[tool.sentinel]`` from the nearest pyproject.toml that has one, or ``{}``.
+
+    The search starts at cwd and walks up, so a command run from a subdirectory still finds
+    the project's settings.
+    """
+    cwd = Path.cwd()
+    for directory in (cwd, *cwd.parents):
+        pyproject = directory / "pyproject.toml"
+        if not pyproject.is_file():
+            continue
+        try:
+            with pyproject.open("rb") as fh:
+                data = tomllib.load(fh)
+        except tomllib.TOMLDecodeError as exc:
+            raise ConfigurationError(f"{pyproject} is not valid TOML: {exc}.") from None
+        if (table := data.get("tool", {}).get("sentinel")) is not None:
+            _validate_sentinel_table(table)
+            return cast("_SentinelTomlConfig", table)
+    return _SentinelTomlConfig()
+
+
+def _validate_sentinel_table(table: dict[str, Any]) -> None:
+    """Reject what would otherwise be silently ignored or fail later with a traceback."""
+    valid_keys = sorted(_SentinelTomlConfig.__optional_keys__)
+    if unknown := sorted(set(table) - set(valid_keys)):
+        raise ConfigurationError(
+            f"Unknown key(s) in [tool.sentinel]: {', '.join(unknown)}."
+            f" Valid keys: {', '.join(valid_keys)}."
+        )
+    for key, value in table.items():
+        if key != "exclude" and not isinstance(value, str):
+            raise ConfigurationError(f"[tool.sentinel] {key} must be a string.")
+
+    exclude = table.get("exclude", [])
+    if not isinstance(exclude, list) or not all(isinstance(pattern, str) for pattern in exclude):
+        raise ConfigurationError("[tool.sentinel] exclude must be a list of strings.")
+    for pattern in exclude:
+        try:
+            re.compile(pattern)
+        except re.error as exc:
+            raise ConfigurationError(
+                f"[tool.sentinel] exclude pattern '{pattern}' is not a valid regex: {exc}."
+            ) from None
+
+
+def _parse_store(value: str) -> StoreBackend:
+    try:
+        return StoreBackend(value.lower())
+    except ValueError:
+        options = ", ".join(f"'{backend}'" for backend in StoreBackend)
+        raise ConfigurationError(
+            f"Unrecognised store '{value}'. Valid options: {options}."
+        ) from None

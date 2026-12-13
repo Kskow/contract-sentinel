@@ -5,10 +5,11 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from contract_sentinel.adapters.schema_parsers.parser import SchemaParser
-from contract_sentinel.domain.participant import Role
+from contract_sentinel.domain.participant import Role, get_contract_meta
 from contract_sentinel.domain.schema import (
     ContractField,
     ContractSchema,
+    FieldType,
     UnknownFieldBehaviour,
 )
 
@@ -23,11 +24,11 @@ logger = logging.getLogger(__name__)
 # DateTime formats sent as epoch numbers instead of ISO strings.
 _TIMESTAMP_FORMATS = ("timestamp", "timestamp_ms")
 
-_JSON_TYPE_BY_PYTHON_TYPE: dict[type, str] = {
-    str: "string",
-    int: "integer",
-    float: "number",
-    bool: "boolean",
+_JSON_TYPE_BY_PYTHON_TYPE: dict[type, FieldType] = {
+    str: FieldType.STRING,
+    int: FieldType.INTEGER,
+    float: FieldType.NUMBER,
+    bool: FieldType.BOOLEAN,
 }
 
 
@@ -66,7 +67,9 @@ class MarshmallowParser(SchemaParser):
         }
 
     def parse(self, cls: type) -> ContractSchema:
-        meta = cls.__contract__  # type: ignore[attr-defined]  # set by @contract decorator
+        meta = get_contract_meta(cls)
+        if meta is None:
+            raise ValueError(f"{cls.__name__} is not decorated with @contract.")
         # Instantiate: `unknown`, `only` / `exclude` and the load/dump field splits are
         # resolved on the instance, not the class.
         schema: Any = cls()
@@ -88,7 +91,7 @@ class MarshmallowParser(SchemaParser):
                 "Schema '%s' is recursive; its nested occurrence is not compared.",
                 schema_class.__name__,
             )
-            return ContractField("object")
+            return ContractField(FieldType.OBJECT)
 
         self._schemas_in_progress.add(schema_class)
         try:
@@ -109,7 +112,9 @@ class MarshmallowParser(SchemaParser):
                     fields[wire_name] = contract_field
         finally:
             self._schemas_in_progress.discard(schema_class)
-        return ContractField("object", fields=fields, unknown=self._unknown_policy(schema.unknown))
+        return ContractField(
+            FieldType.OBJECT, fields=fields, unknown=self._unknown_policy(schema.unknown)
+        )
 
     def _build_field(
         self, field: mmf.Field, role: Role, *, is_required: bool = False
@@ -143,12 +148,12 @@ class MarshmallowParser(SchemaParser):
         if isinstance(field, fields.Number):
             return self._resolve_number(field)
         if isinstance(field, fields.Boolean):
-            return ContractField("boolean")
+            return ContractField(FieldType.BOOLEAN)
         # Must precede the string check, which also matches DateTime.
         if isinstance(field, fields.DateTime) and field.format in _TIMESTAMP_FORMATS:
-            return ContractField("number")
+            return ContractField(FieldType.NUMBER)
         if isinstance(field, self._string_fields):
-            return ContractField("string")
+            return ContractField(FieldType.STRING)
         return None
 
     def _resolve_nested(self, field: mmf.Nested, role: Role) -> ContractField:
@@ -157,29 +162,29 @@ class MarshmallowParser(SchemaParser):
         nested_object = self._parse_object(nested_schema, role)
         # Nested(many=True) and Nested(Schema(many=True)) have the same shape as List(Nested(...)).
         if field.many or nested_schema.many:
-            return ContractField("array", items=nested_object)
+            return ContractField(FieldType.ARRAY, items=nested_object)
         return nested_object
 
     def _resolve_list(self, field: mmf.List, role: Role) -> ContractField | None:
         item = self._build_field(field.inner, role)
         if item is None:
             return None
-        return ContractField("array", items=item)
+        return ContractField(FieldType.ARRAY, items=item)
 
     def _resolve_mapping(self, field: mmf.Mapping, role: Role) -> ContractField | None:
         # Keys are ignored: they are always strings in JSON. Without value_field the map is open.
         if field.value_field is None:
-            return ContractField("object")
+            return ContractField(FieldType.OBJECT)
         value = self._build_field(field.value_field, role)
         if value is None:
             return None
-        return ContractField("object", values=value)
+        return ContractField(FieldType.OBJECT, values=value)
 
     def _resolve_enum(self, field: mmf.Enum) -> ContractField | None:
         # Marshmallow sends member names by default, member values only with by_value.
         if not field.by_value:
             names = [member.name for member in field.enum]
-            return ContractField("string", allowed_values=names)
+            return ContractField(FieldType.STRING, allowed_values=names)
 
         values = [member.value for member in field.enum]
         # Exact type() lookup, not isinstance: bool subclasses int but must map to "boolean".
@@ -195,10 +200,10 @@ class MarshmallowParser(SchemaParser):
     def _resolve_number(self, field: mmf.Number) -> ContractField:
         # as_string is defined on Number, so it applies to Integer, Float and Decimal alike.
         if field.as_string:
-            return ContractField("string")
+            return ContractField(FieldType.STRING)
         if isinstance(field, self._ma.fields.Integer):
-            return ContractField("integer")
-        return ContractField("number")
+            return ContractField(FieldType.INTEGER)
+        return ContractField(FieldType.NUMBER)
 
     def _find_allowed_values(self, validators: list[Any]) -> list[Any] | None:
         # Returns the first OneOf found, searching inside And() combinators too.

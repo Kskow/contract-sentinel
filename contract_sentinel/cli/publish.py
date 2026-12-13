@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
@@ -27,18 +28,17 @@ def publish_contracts(
     ] = False,
 ) -> None:
     """Publish local schemas to the contract store."""
-    config = Config()
     # Insert cwd so that project-relative imports inside schema files resolve correctly.
     cwd = str(Path.cwd())
     if cwd not in sys.path:
         sys.path.insert(0, cwd)
 
-    def loader() -> list[type]:
-        return load_marked_classes(path.resolve(), exclude=config.exclude)
-
     try:
+        config = Config.load()
+        repository = config.require_repository()
+        loader = partial(load_marked_classes, path.resolve(), exclude=config.exclude)
         store = get_store(config)
-        report = service_publish_contracts(store, get_parser, loader, config.name)
+        report = service_publish_contracts(store, get_parser, loader, repository)
     except SentinelError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc

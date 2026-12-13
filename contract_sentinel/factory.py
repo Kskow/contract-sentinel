@@ -2,10 +2,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from contract_sentinel.config import StoreBackend
 from contract_sentinel.domain.errors import (
+    ConfigurationError,
     MissingDependencyError,
     UnsupportedFrameworkError,
-    UnsupportedStorageError,
 )
 from contract_sentinel.domain.framework import Framework
 
@@ -38,24 +39,18 @@ def get_parser(framework: Framework, repository: str) -> SchemaParser:
 def get_store(config: Config) -> ContractStore:
     """Instantiate the contract store adapter for the configured storage backend."""
     match config.store:
-        case "s3":
+        case StoreBackend.S3:
             from contract_sentinel.adapters.contract_store import S3ContractStore
 
-            try:
-                return S3ContractStore(
-                    bucket=config.s3_bucket,
-                    path=config.s3_path,
-                    region=config.aws_default_region,
-                    aws_access_key_id=config.aws_access_key_id,
-                    aws_secret_access_key=config.aws_secret_access_key,
-                    endpoint_url=config.aws_endpoint_url,
+            if not config.s3_bucket:
+                raise ConfigurationError(
+                    "store 's3' requires a bucket — set s3_bucket in [tool.sentinel] or the"
+                    " SENTINEL_S3_BUCKET env var."
                 )
+            try:
+                return S3ContractStore(bucket=config.s3_bucket, prefix=config.s3_prefix)
             except ImportError as exc:
                 raise MissingDependencyError(
                     "store 's3' requires the s3 extra.\n"
                     "Install it with: pip install contract-sentinel[s3]"
                 ) from exc
-        case _:
-            raise UnsupportedStorageError(
-                f"Unrecognised store '{config.store}'. Valid options: 's3'."
-            )

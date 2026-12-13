@@ -7,6 +7,7 @@ import sys
 from typing import TYPE_CHECKING
 
 from contract_sentinel.domain.errors import SchemaImportError
+from contract_sentinel.domain.participant import get_contract_meta
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -55,7 +56,7 @@ def load_marked_classes(path: Path, exclude: list[str] | None = None) -> list[ty
     for module in successful_modules:
         for _, obj in inspect.getmembers(module, inspect.isclass):
             # Skip classes a module only imports, so each class is found once.
-            if hasattr(obj, "__contract__") and obj.__module__ == module.__name__:
+            if get_contract_meta(obj) is not None and obj.__module__ == module.__name__:
                 marked.append(obj)
 
     return marked

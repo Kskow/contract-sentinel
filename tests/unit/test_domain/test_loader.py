@@ -58,6 +58,27 @@ class TestLoadMarkedClasses:
 
         assert [cls.__name__ for cls in result] == ["OrderSchema"]
 
+    def test_returns_only_the_classes_decorated_themselves_in_a_hierarchy(
+        self, tmp_path: Path
+    ) -> None:
+        (tmp_path / "schemas.py").write_text(
+            "from contract_sentinel.domain.participant import Role, contract\n"
+            "\n"
+            "class CommonOrder:\n"
+            "    pass\n"
+            "\n"
+            "@contract(topic='orders.created', role=Role.PRODUCER)\n"
+            "class SpecificOrder(CommonOrder):\n"
+            "    pass\n"
+            "\n"
+            "class InternalOrder(SpecificOrder):\n"
+            "    pass\n"
+        )
+
+        result = load_marked_classes(tmp_path)
+
+        assert [cls.__name__ for cls in result] == ["SpecificOrder"]
+
     def test_ignores_non_py_files(self, tmp_path: Path) -> None:
         (tmp_path / "notes.txt").write_text("not python")
         (tmp_path / "config.json").write_text("{}")

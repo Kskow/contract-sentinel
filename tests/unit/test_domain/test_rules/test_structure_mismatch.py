@@ -3,12 +3,12 @@ import pytest
 from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.structure_mismatch import check_structure_mismatch
 from contract_sentinel.domain.rules.violation import Severity, Violation
-from contract_sentinel.domain.schema import ContractField
+from contract_sentinel.domain.schema import ContractField, FieldType
 from tests.helpers import create_element, create_field
 
-_OPEN_MAP = create_field("object")
-_TYPED_MAP = create_field("object", values=create_element("integer"))
-_FIXED_SCHEMA = create_field("object", fields={"id": create_field()})
+_OPEN_MAP = create_field(FieldType.OBJECT)
+_TYPED_MAP = create_field(FieldType.OBJECT, values=create_element(FieldType.INTEGER))
+_FIXED_SCHEMA = create_field(FieldType.OBJECT, fields={"id": create_field()})
 
 
 class TestStructureMismatch:
@@ -62,7 +62,7 @@ class TestStructureMismatch:
             (_FIXED_SCHEMA, _FIXED_SCHEMA),
             (_TYPED_MAP, _TYPED_MAP),
             (_OPEN_MAP, _OPEN_MAP),
-            (_OPEN_MAP, create_field("array", items=create_element())),
+            (_OPEN_MAP, create_field(FieldType.ARRAY, items=create_element())),
         ],
     )
     def test_returns_none_when_producer_is_as_constrained_as_consumer_or_not_both_objects(

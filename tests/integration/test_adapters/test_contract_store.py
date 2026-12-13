@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from contract_sentinel.adapters.contract_store import S3ContractStore
+from contract_sentinel.domain.errors import ContractStoreError
 
 
 class TestS3ContractStore:
@@ -13,13 +14,8 @@ class TestS3ContractStore:
 
         assert s3_store.get_file("orders/producer.json") == content
 
-    def test_file_exists_returns_true_after_put(self, s3_store: S3ContractStore) -> None:
-        s3_store.put_file("orders/producer.json", "{}")
-
-        assert s3_store.file_exists("orders/producer.json") is True
-
-    def test_file_exists_returns_false_for_missing_key(self, s3_store: S3ContractStore) -> None:
-        assert s3_store.file_exists("orders/nonexistent.json") is False
+    def test_get_file_returns_none_for_missing_key(self, s3_store: S3ContractStore) -> None:
+        assert s3_store.get_file("orders/nonexistent.json") is None
 
     def test_list_files_returns_all_keys_under_prefix(self, s3_store: S3ContractStore) -> None:
         s3_store.put_file("orders/v1.json", '{"version": "1"}')
@@ -53,34 +49,15 @@ class TestS3ContractStore:
 
         s3_store.delete_file("orders/producer.json")
 
-        assert s3_store.file_exists("orders/producer.json") is False
+        assert s3_store.get_file("orders/producer.json") is None
 
-    def test_raises_when_bucket_is_missing(self) -> None:
-        with pytest.raises(ValueError, match="requires 'bucket'"):
-            S3ContractStore(
-                bucket=None,
-                path="contract_tests",
-                region="us-east-1",
-                aws_access_key_id="test",
-                aws_secret_access_key="test",
-            )
+    def test_raises_contract_store_error_when_the_bucket_does_not_exist(self) -> None:
+        store = S3ContractStore(bucket="no-such-bucket-for-sentinel", prefix="contract_tests")
 
-    def test_raises_when_aws_access_key_id_is_missing(self) -> None:
-        with pytest.raises(ValueError, match="requires 'aws_access_key_id'"):
-            S3ContractStore(
-                bucket="test-bucket",
-                path="contract_tests",
-                region="us-east-1",
-                aws_access_key_id=None,
-                aws_secret_access_key="test",
-            )
+        with pytest.raises(ContractStoreError) as exc_info:
+            store.list_files("")
 
-    def test_raises_when_aws_secret_access_key_is_missing(self) -> None:
-        with pytest.raises(ValueError, match="requires 'aws_secret_access_key'"):
-            S3ContractStore(
-                bucket="test-bucket",
-                path="contract_tests",
-                region="us-east-1",
-                aws_access_key_id="test",
-                aws_secret_access_key=None,
-            )
+        assert str(exc_info.value).startswith(
+            "S3 list of s3://no-such-bucket-for-sentinel/contract_tests/ failed: "
+            "An error occurred (NoSuchBucket)"
+        )

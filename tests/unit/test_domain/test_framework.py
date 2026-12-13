@@ -18,6 +18,15 @@ class TestDetectFramework:
 
         assert result == Framework.MARSHMALLOW
 
+    def test_detect_framework_ignores_a_module_that_only_shares_the_package_name_prefix(
+        self,
+    ) -> None:
+        class HelperSchema:
+            __module__ = "marshmallow_helpers"
+
+        with pytest.raises(UnsupportedFrameworkError):
+            detect_framework(HelperSchema)
+
     def test_detect_framework_given_unsupported_class_raises_unsupported_framework_error(
         self,
     ) -> None:

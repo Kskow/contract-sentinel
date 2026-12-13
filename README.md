@@ -5,158 +5,57 @@
 
 # Contract Sentinel
 
-Contract Sentinel is an open-source Python contract testing tool that **eliminates the need for a central broker**. It introspects your schema classes at runtime, stores contracts in your own S3 bucket, and runs a Hard Diff validation to distinguish safe schema changes from breaking ones — failing CI before a breaking change ever reaches production.
+Contract testing for Python services **without a broker**. Contract Sentinel reads your schema classes, stores their contracts in your own S3 bucket, and fails CI when a change would break another service.
 
-## Why Contract Sentinel?
+- **You own the contracts** — they live in your bucket, not a vendor's broker.
+- **Breaking changes fail the PR**, not production.
+- **Deterministic, open rules** — every check is plain code you can read.
 
-| Problem | Solution |
-|---|---|
-| Pact/Broker = vendor lock-in | You own your contracts — stored in your S3 bucket |
-| Schema drift goes undetected until prod | CI gate fails on breaking changes before merge |
-| Opaque validation rules | All validation logic is open source and auditable |
+## How it works
 
-## How It Works
+1. Mark schemas with `@contract`.
+2. On merge to main, `publish-contracts` stores them in S3.
+3. On a PR, `validate-local-contracts` compares your schemas with the other side's and exits `1` on a breaking change.
 
-1. **Discover** — Sentinel scans for classes decorated with `@contract`
-2. **Publish** — Parsed schemas are serialised and stored in your S3 bucket on merge to main
-3. **Compare** — Hard Diff compares the local schema against the published registry version on PR
-4. **Gate** — Exit `0` (safe) or `1` (breaking) drives your CI pass/fail
-
-## What's Supported
-
-| Concern | Supported | Planned |
+| | Supported | Planned |
 |---|---|---|
-| Schema frameworks | Marshmallow 3 & 4 | Pydantic, attrs, dataclasses |
-| Contract stores | AWS S3 | GCS, Azure Blob |
-| Validation | Hard Diff (deterministic) | AI Semantic Audit |
+| Schemas | Marshmallow 3 & 4 | Pydantic, attrs, dataclasses |
+| Stores | AWS S3 | GCS, Azure Blob |
+| Validation | Deterministic diff | AI semantic audit |
 
 ## Installation
 
 ```bash
-pip install contract-sentinel              # core only (no schema parser, no store)
-pip install contract-sentinel[marshmallow] # + marshmallow parser
-pip install contract-sentinel[s3]          # + S3 store
-pip install contract-sentinel[all]         # everything
+pip install "contract-sentinel[all]"   # or pick extras: [marshmallow], [s3]
 ```
 
 ## Quickstart
 
-### 1. Configure your project
-
-Add a `[tool.sentinel]` table to your `pyproject.toml`. Non-secret config lives here — it's version-controlled alongside your code and automatically picked up by every `sentinel` command, so you never repeat it in CI:
-
 ```toml
+# pyproject.toml
 [tool.sentinel]
-name      = "my-service"     # identifies your service in the contract registry
-s3_bucket = "my-contracts"   # S3 bucket where contracts are stored
-s3_path   = "contract_tests" # key prefix inside the bucket
+repository = "orders-service"
+s3_bucket  = "my-contracts"
 ```
-
-Alternatively, all three can be set as environment variables using the `SENTINEL_` prefix: `SENTINEL_NAME`, `SENTINEL_S3_BUCKET`, `SENTINEL_S3_PATH`. `pyproject.toml` takes precedence when both are present.
-
-AWS credentials are the only values that must be supplied separately (as CI secrets) since they must never appear in version-controlled files.
-
-Every `.py` file under `--path` is imported to find `@contract` classes. A file that cannot be imported stops the command, so a partial scan never passes validation or prunes published contracts. Skip directories that should not be scanned with `exclude`, a list of regexes matched against directory paths relative to `--path` (virtualenvs, `__pycache__`, `node_modules`, `.git` and similar are skipped by default):
-
-```toml
-[tool.sentinel]
-exclude = ["(^|/)scripts/"]
-```
-
-### 2. Mark your schemas
-
-Decorate your Marshmallow schemas with `@contract`, declaring the topic name and whether this service is the producer or consumer of that schema:
 
 ```python
 from marshmallow import Schema, fields
 from contract_sentinel import contract, Role
 
-@contract(topic="orders", role=Role.PRODUCER)
-class OrderSchema(Schema):
+@contract(topic="orders.created", role=Role.PRODUCER)
+class OrderCreated(Schema):
     id = fields.Integer(required=True)
-    status = fields.String(required=True)
     amount = fields.Float(required=True)
 ```
 
-### 3. Publish and validate on merge to main
-
-Add a job that runs after your tests pass on `main`. It publishes your updated schemas and then immediately validates all contracts in the registry — catching cross-service breakage the moment it lands:
-
-```yaml
-publish-contracts:
-  runs-on: ubuntu-latest
-  steps:
-    - uses: actions/checkout@v4
-    - run: pip install contract-sentinel[all]
-    - run: sentinel publish-contracts
-      env:
-        AWS_DEFAULT_REGION: us-east-1
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-    - run: sentinel validate-published-contracts
-      env:
-        AWS_DEFAULT_REGION: us-east-1
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+```bash
+# with AWS credentials in the environment
+sentinel publish-contracts          # on merge to main
+sentinel validate-local-contracts   # on pull requests
 ```
 
-### 4. Validate on PR
+## Documentation
 
-Add a job that runs on every pull request. It compares local schemas against the published contracts and fails if a breaking change is detected:
-
-```yaml
-validate-contracts:
-  runs-on: ubuntu-latest
-  steps:
-    - uses: actions/checkout@v4
-    - run: pip install contract-sentinel[all]
-    - run: sentinel validate-local-contracts
-      env:
-        AWS_DEFAULT_REGION: us-east-1
-        AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-```
-
-## CLI Reference
-
-| Command | Flag | Default | Description |
-|---|---|---|---|
-| `sentinel publish-contracts` | `--path` | `.` | Directory to scan for `@contract` classes |
-| | `--verbose` | off | Show unchanged schemas |
-| `sentinel validate-local-contracts` | `--path` | `.` | Directory to scan for `@contract` classes |
-| | `--dry-run` | off | Print report but always exit 0 |
-| | `--verbose` | off | Show passing contracts |
-| | `--how-to-fix` | off | Print copy-paste fix suggestions for each failing pair |
-| | `--markdown` | off | Format output as Markdown for use as a PR comment |
-| `sentinel validate-published-contracts` | `--dry-run` | off | Print report but always exit 0 |
-| | `--verbose` | off | Show passing contracts |
-| | `--how-to-fix` | off | Print copy-paste fix suggestions for each failing pair |
-| | `--markdown` | off | Format output as Markdown for use as a PR comment |
-
-## What Gets Compared
-
-Contracts describe what goes over the wire. A producer contract leaves out `load_only` fields (never sent); a consumer contract leaves out `dump_only` fields (rejected as unknown on load).
-
-**Compared for every field:**
-- Wire name (`data_key` if set)
-- JSON type: `string`, `integer`, `number`, `boolean`, `array`, `object` — recursively for array items, map values and nested schemas (map keys are always strings in JSON, so they are not compared)
-- Object shape: an open map (`Dict()`), a typed map (`Dict(values=…)`) or a fixed-schema object (`Nested`) — a producer may not be less constrained than its consumer
-- Required and nullable
-- Allowed values from `validate.OneOf` or `fields.Enum` (member names by default, member values with `by_value=True`)
-- The schema's unknown-field policy (`RAISE` / `EXCLUDE` / `INCLUDE`)
-
-The type follows the wire format: `UUID`, `Email`, `URL`, `IP*` and temporal fields are plain `string`; numbers with `as_string=True` are `string`; `DateTime(format="timestamp")` is `number`. A producer `integer` is accepted where the consumer expects a `number` (every integer is a valid number); the reverse is a mismatch.
-
-**Not compared:** other validators (`Length`, `Range`, `Regexp`, …), string formats (UUID, email, naive vs aware datetimes), `load_default` / `dump_default`, and schema hooks (`@validates_schema`, `@pre_load`, …).
-
-**Skipped with a warning** (no contract entry, so mismatches in them are not caught): `Tuple`, `Method`, `Function`, `Raw`, `Constant`, `TimeDelta`, `Pluck`, custom field classes, and `Enum(by_value=True)` with mixed value types.
-
-**Producer contracts are declarations.** Contract Sentinel compares schemas, not the messages your code sends. Marshmallow's `dump()` does not enforce `required`, `allow_none` or `OneOf`, so a producer schema that declares them is trusted as written.
-
-**Upgrading:** stored contracts carry a `format_version`. Validation stops with an error naming any contract written in a different format — republish it with `sentinel publish-contracts` (publishing overwrites the old file).
-
----
-
-## Contributing
-
-See `contributors/contributing.md` for local setup instructions, the full `just` command reference, and the PR workflow. To extend the library — adding a new validation rule, schema parser, or contract store — see the how-to guides in the same directory.
+- [Getting started](docs/getting-started.md) — two repositories, permissions and CI
+- [Reference](docs/reference.md) — configuration, CLI, what gets compared
+- [Contributing](contributors/contributing.md) — local setup and how to add rules, parsers or stores

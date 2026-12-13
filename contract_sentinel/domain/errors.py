@@ -6,10 +6,6 @@ class UnsupportedFrameworkError(SentinelError):
     pass
 
 
-class UnsupportedStorageError(SentinelError):
-    pass
-
-
 class UnsupportedContractFormatError(SentinelError):
     """Raised when a stored contract was written in a different format version."""
 
@@ -20,3 +16,11 @@ class MissingDependencyError(SentinelError):
 
 class SchemaImportError(SentinelError):
     """Raised when scanned files cannot be imported, so the scan would be incomplete."""
+
+
+class ConfigurationError(SentinelError):
+    """Raised when a required setting is missing or invalid."""
+
+
+class ContractStoreError(SentinelError):
+    """Raised when the contract store cannot be reached or refuses a request."""

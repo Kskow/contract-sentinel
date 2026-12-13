@@ -9,6 +9,7 @@ from contract_sentinel.adapters.contract_store import ContractStore
 from contract_sentinel.adapters.schema_parsers.parser import SchemaParser
 from contract_sentinel.domain.participant import Role
 from contract_sentinel.domain.report import ValidationStatus
+from contract_sentinel.domain.schema import FieldType
 from contract_sentinel.services.validate import (
     validate_local_contracts,
     validate_published_contracts,
@@ -36,17 +37,14 @@ class _InMemoryStore(ContractStore):
     def __init__(self, *schemas: ContractSchema) -> None:
         self.files = {schema.to_store_key(): json.dumps(schema.to_dict()) for schema in schemas}
 
-    def get_file(self, key: str) -> str:
-        return self.files[key]
+    def get_file(self, key: str) -> str | None:
+        return self.files.get(key)
 
     def put_file(self, key: str, content: str) -> None:
         self.files[key] = content
 
     def list_files(self, prefix: str) -> list[str]:
         return [key for key in self.files if key.startswith(prefix)]
-
-    def file_exists(self, key: str) -> bool:
-        return key in self.files
 
     def delete_file(self, key: str) -> None:
         del self.files[key]
@@ -86,12 +84,15 @@ _CONSUMER_ID = "consumer-repo/OrderSchema"
 
 def _producer(topic: str = "orders", repository: str = "producer-repo") -> ContractSchema:
     return create_schema(
-        {"id": create_field("string")}, topic=topic, role=Role.PRODUCER, repository=repository
+        {"id": create_field(FieldType.STRING)},
+        topic=topic,
+        role=Role.PRODUCER,
+        repository=repository,
     )
 
 
 def _consumer(
-    topic: str = "orders", repository: str = "consumer-repo", id_type: str = "string"
+    topic: str = "orders", repository: str = "consumer-repo", id_type: FieldType = FieldType.STRING
 ) -> ContractSchema:
     return create_schema(
         {"id": create_field(id_type)}, topic=topic, role=Role.CONSUMER, repository=repository
@@ -134,7 +135,7 @@ class TestValidateLocalContracts:
         assert _pairs(report) == [("orders", _PRODUCER_ID, _CONSUMER_ID)]
 
     def test_fails_when_a_published_counterpart_is_incompatible(self) -> None:
-        report = _validate_local(_InMemoryStore(_consumer(id_type="integer")), _producer())
+        report = _validate_local(_InMemoryStore(_consumer(id_type=FieldType.INTEGER)), _producer())
 
         assert report.status == ValidationStatus.FAILED
 
@@ -160,7 +161,7 @@ class TestValidatePublishedContracts:
 
     def test_fails_when_published_contracts_are_incompatible(self) -> None:
         report = validate_published_contracts(
-            _InMemoryStore(_producer(), _consumer(id_type="integer"))
+            _InMemoryStore(_producer(), _consumer(id_type=FieldType.INTEGER))
         )
 
         assert report.status == ValidationStatus.FAILED

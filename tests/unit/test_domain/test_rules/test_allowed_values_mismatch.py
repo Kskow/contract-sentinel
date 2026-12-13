@@ -5,6 +5,7 @@ import pytest
 from contract_sentinel.domain.rules.allowed_values_mismatch import check_allowed_values_mismatch
 from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.violation import Severity, Violation
+from contract_sentinel.domain.schema import FieldType
 from tests.helpers import create_field
 
 
@@ -58,8 +59,8 @@ class TestAllowedValuesMismatch:
         )
 
     def test_handles_unhashable_allowed_values(self) -> None:
-        producer = create_field("object", allowed_values=[{"mode": "a"}, {"mode": "b"}])
-        consumer = create_field("object", allowed_values=[{"mode": "a"}])
+        producer = create_field(FieldType.OBJECT, allowed_values=[{"mode": "a"}, {"mode": "b"}])
+        consumer = create_field(FieldType.OBJECT, allowed_values=[{"mode": "a"}])
 
         violation = check_allowed_values_mismatch("config", producer, consumer)
 
