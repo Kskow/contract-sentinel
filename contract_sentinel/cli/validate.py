@@ -19,8 +19,6 @@ from contract_sentinel.services.validate import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from contract_sentinel.domain.report import PairViolations, ValidationReport
 
 DryRun = Annotated[bool, typer.Option("--dry-run", help="Print the report but always exit 0.")]
@@ -49,26 +47,20 @@ def validate_local_contracts(
 ) -> None:
     """Validate local schemas against their published counterparts."""
     config = Config()
-    store = get_store(config)
-
-    scan_path = path.resolve()
-
     # Insert cwd so that project-relative imports inside schema files resolve correctly.
-    cwd_str = str(Path.cwd())
-    if cwd_str not in sys.path:
-        sys.path.insert(0, cwd_str)
+    cwd = str(Path.cwd())
+    if cwd not in sys.path:
+        sys.path.insert(0, cwd)
 
     def loader() -> list[type]:
-        return load_marked_classes(scan_path, exclude=config.exclude)
+        return load_marked_classes(path.resolve(), exclude=config.exclude)
 
-    _validate_and_report(
-        lambda: service_validate_local_contracts(store, get_parser, loader, config),
-        config.name,
-        dry_run=dry_run,
-        verbose=verbose,
-        how_to_fix=how_to_fix,
-        markdown=markdown,
-    )
+    try:
+        report = service_validate_local_contracts(get_store(config), get_parser, loader, config)
+    except UnsupportedContractFormatError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    _print_and_exit(report, config.name, dry_run, verbose, how_to_fix, markdown)
 
 
 def validate_published_contracts(
@@ -78,32 +70,22 @@ def validate_published_contracts(
     markdown: Markdown = False,
 ) -> None:
     """Validate all published contracts against each other."""
-    store = get_store(Config())
-    _validate_and_report(
-        lambda: service_validate_published_contracts(store),
-        None,
-        dry_run=dry_run,
-        verbose=verbose,
-        how_to_fix=how_to_fix,
-        markdown=markdown,
-    )
+    try:
+        report = service_validate_published_contracts(get_store(Config()))
+    except UnsupportedContractFormatError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+    _print_and_exit(report, None, dry_run, verbose, how_to_fix, markdown)
 
 
-def _validate_and_report(
-    validate: Callable[[], ValidationReport],
+def _print_and_exit(
+    report: ValidationReport,
     local_name: str | None,
-    *,
     dry_run: bool,
     verbose: bool,
     how_to_fix: bool,
     markdown: bool,
 ) -> None:
-    try:
-        report = validate()
-    except UnsupportedContractFormatError as exc:
-        typer.echo(f"Error: {exc}", err=True)
-        raise typer.Exit(code=1) from exc
-
     print_validation_report(report, verbose=verbose, markdown=markdown)
     if how_to_fix:
         print_fix_suggestions(report, local_name, markdown=markdown)
