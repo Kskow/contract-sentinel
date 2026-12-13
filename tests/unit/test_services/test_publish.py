@@ -8,6 +8,7 @@ import marshmallow
 
 from contract_sentinel.adapters.contract_store import ContractStore
 from contract_sentinel.adapters.schema_parsers.parser import SchemaParser
+from contract_sentinel.domain.schema import FieldType
 from contract_sentinel.services.publish import (
     FailedOperation,
     OperationKind,
@@ -231,8 +232,8 @@ class TestPublishContracts:
         store.put_file.assert_not_called()
 
     def test_updates_contract_when_content_hash_has_changed(self) -> None:
-        current_schema = create_schema(fields={"id": create_field("string")})
-        stored_schema = create_schema(fields={"id": create_field("integer")})
+        current_schema = create_schema(fields={"id": create_field(FieldType.STRING)})
+        stored_schema = create_schema(fields={"id": create_field(FieldType.INTEGER)})
         store = _store(exists=True, stored_schema=stored_schema)
 
         result = publish_contracts(

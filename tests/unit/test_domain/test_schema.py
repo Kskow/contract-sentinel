@@ -5,6 +5,7 @@ from contract_sentinel.domain.participant import Role
 from contract_sentinel.domain.schema import (
     ContractField,
     ContractSchema,
+    FieldType,
     UnknownFieldBehaviour,
 )
 from tests.helpers import create_element, create_field, create_schema
@@ -13,7 +14,10 @@ from tests.helpers import create_element, create_field, create_schema
 class TestContractField:
     def test_round_trip_with_all_flags_set(self) -> None:
         field = ContractField(
-            "string", is_required=True, is_nullable=True, allowed_values=["active", "inactive"]
+            FieldType.STRING,
+            is_required=True,
+            is_nullable=True,
+            allowed_values=["active", "inactive"],
         )
 
         expected = {
@@ -26,12 +30,14 @@ class TestContractField:
         assert ContractField.from_dict(expected) == field
 
     def test_to_dict_omits_false_flags_and_unset_keys(self) -> None:
-        assert create_field("integer", is_required=False).to_dict() == {"type": "integer"}
+        assert create_field(FieldType.INTEGER, is_required=False).to_dict() == {"type": "integer"}
 
     def test_array_items_and_map_values_serialise_without_name_or_required_flag(self) -> None:
         field = create_field(
-            "object",
-            values=create_element("array", items=create_element("integer", is_nullable=True)),
+            FieldType.OBJECT,
+            values=create_element(
+                FieldType.ARRAY, items=create_element(FieldType.INTEGER, is_nullable=True)
+            ),
         )
 
         assert field.to_dict()["values"] == {
@@ -42,8 +48,11 @@ class TestContractField:
 
     def test_fields_serialise_as_a_dict_keyed_by_wire_name_in_declaration_order(self) -> None:
         parent = create_field(
-            "object",
-            fields={"zip": create_field(), "city": create_field("string", is_required=False)},
+            FieldType.OBJECT,
+            fields={
+                "zip": create_field(),
+                "city": create_field(FieldType.STRING, is_required=False),
+            },
             unknown=UnknownFieldBehaviour.ALLOW,
         )
 
@@ -66,7 +75,7 @@ class TestContractField:
 
 class TestContractSchema:
     def test_to_dict_wraps_the_payload_and_writes_the_format_version(self) -> None:
-        schema = create_schema({"id": create_field("integer")}, topic="orders.created")
+        schema = create_schema({"id": create_field(FieldType.INTEGER)}, topic="orders.created")
 
         assert schema.to_dict() == {
             "format_version": 2,
@@ -86,7 +95,7 @@ class TestContractSchema:
             {
                 "name": create_field(),
                 "address": create_field(
-                    "object",
+                    FieldType.OBJECT,
                     fields={"street": create_field()},
                     unknown=UnknownFieldBehaviour.ALLOW,
                 ),

@@ -7,6 +7,7 @@ from typer.testing import CliRunner
 
 from contract_sentinel.cli.main import app
 from contract_sentinel.domain.participant import Role
+from contract_sentinel.domain.schema import FieldType
 from tests.helpers import create_field, create_schema
 
 if TYPE_CHECKING:
@@ -18,7 +19,7 @@ if TYPE_CHECKING:
     from contract_sentinel.domain.schema import ContractSchema
 
 
-def _producer(field_type: str = "integer") -> ContractSchema:
+def _producer(field_type: FieldType = FieldType.INTEGER) -> ContractSchema:
     return create_schema(
         {"id": create_field(field_type)},
         topic="orders",
@@ -30,7 +31,7 @@ def _producer(field_type: str = "integer") -> ContractSchema:
 
 def _consumer() -> ContractSchema:
     return create_schema(
-        {"id": create_field("integer")},
+        {"id": create_field(FieldType.INTEGER)},
         topic="orders",
         role=Role.CONSUMER,
         repository="test-repo",
@@ -108,7 +109,7 @@ class TestValidateLocal:
     def test_fails_when_schemas_are_incompatible(
         self, tmp_path: Path, s3_store: S3ContractStore, cli_env: dict[str, str]
     ) -> None:
-        _seed(s3_store, _producer(field_type="string"))
+        _seed(s3_store, _producer(field_type=FieldType.STRING))
 
         result = _run_local(tmp_path, cli_env)
 
@@ -118,7 +119,7 @@ class TestValidateLocal:
     def test_colours_a_failure_red(
         self, tmp_path: Path, s3_store: S3ContractStore, cli_env: dict[str, str]
     ) -> None:
-        _seed(s3_store, _producer(field_type="string"))
+        _seed(s3_store, _producer(field_type=FieldType.STRING))
 
         result = _run_local(tmp_path, cli_env, color=True)
 
@@ -127,7 +128,7 @@ class TestValidateLocal:
     def test_dry_run_still_prints_violations_but_exits_zero(
         self, tmp_path: Path, s3_store: S3ContractStore, cli_env: dict[str, str]
     ) -> None:
-        _seed(s3_store, _producer(field_type="string"))
+        _seed(s3_store, _producer(field_type=FieldType.STRING))
 
         result = _run_local(tmp_path, cli_env, "--dry-run")
 
@@ -137,7 +138,7 @@ class TestValidateLocal:
     def test_how_to_fix_labels_the_local_side(
         self, tmp_path: Path, s3_store: S3ContractStore, cli_env: dict[str, str]
     ) -> None:
-        _seed(s3_store, _producer(field_type="string"))
+        _seed(s3_store, _producer(field_type=FieldType.STRING))
 
         result = _run_local(tmp_path, cli_env, "--how-to-fix")
 
@@ -162,7 +163,7 @@ class TestValidateLocal:
     def test_markdown_fences_both_sections_without_colours(
         self, tmp_path: Path, s3_store: S3ContractStore, cli_env: dict[str, str]
     ) -> None:
-        _seed(s3_store, _producer(field_type="string"))
+        _seed(s3_store, _producer(field_type=FieldType.STRING))
 
         result = _run_local(tmp_path, cli_env, "--markdown", "--how-to-fix", color=True)
 
@@ -208,7 +209,7 @@ class TestValidatePublished:
     def test_fails_when_schemas_are_incompatible(
         self, s3_store: S3ContractStore, cli_env: dict[str, str]
     ) -> None:
-        _seed(s3_store, _producer(field_type="string"), _consumer())
+        _seed(s3_store, _producer(field_type=FieldType.STRING), _consumer())
 
         result = _run_published(cli_env)
 
@@ -218,7 +219,7 @@ class TestValidatePublished:
     def test_dry_run_still_prints_violations_but_exits_zero(
         self, s3_store: S3ContractStore, cli_env: dict[str, str]
     ) -> None:
-        _seed(s3_store, _producer(field_type="string"), _consumer())
+        _seed(s3_store, _producer(field_type=FieldType.STRING), _consumer())
 
         result = _run_published(cli_env, "--dry-run")
 
@@ -228,7 +229,7 @@ class TestValidatePublished:
     def test_how_to_fix_uses_generic_labels(
         self, s3_store: S3ContractStore, cli_env: dict[str, str]
     ) -> None:
-        _seed(s3_store, _producer(field_type="string"), _consumer())
+        _seed(s3_store, _producer(field_type=FieldType.STRING), _consumer())
 
         result = _run_published(cli_env, "--how-to-fix")
 

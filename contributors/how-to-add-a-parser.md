@@ -19,6 +19,7 @@ from contract_sentinel.adapters.schema_parsers.parser import SchemaParser
 from contract_sentinel.domain.schema import (
     ContractField,
     ContractSchema,
+    FieldType,
     UnknownFieldBehaviour,
 )
 
@@ -42,10 +43,10 @@ class MyFrameworkParser(SchemaParser):
 
         return ContractSchema(
             topic=meta.topic,
-            role=meta.role.value,
+            role=meta.role,
             repository=self._repository,
             class_name=cls.__name__,
-            payload=ContractField("object", fields=fields, unknown=UnknownFieldBehaviour.FORBID),
+            payload=ContractField(FieldType.OBJECT, fields=fields, unknown=UnknownFieldBehaviour.FORBID),
         )
 ```
 

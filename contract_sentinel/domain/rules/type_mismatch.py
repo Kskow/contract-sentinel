@@ -4,13 +4,14 @@ from typing import TYPE_CHECKING
 
 from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.violation import Severity, Violation
+from contract_sentinel.domain.schema import FieldType
 
 if TYPE_CHECKING:
     from contract_sentinel.domain.schema import ContractField
 
 # (producer type, consumer type) pairs that differ but are safe on the wire: every JSON integer
 # is a valid number. The reverse is not — an integer consumer rejects or truncates 1.5.
-_COMPATIBLE_TYPES = {("integer", "number")}
+_COMPATIBLE_TYPES = {(FieldType.INTEGER, FieldType.NUMBER)}
 
 
 def check_type_mismatch(
