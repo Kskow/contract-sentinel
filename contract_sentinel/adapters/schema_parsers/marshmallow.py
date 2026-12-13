@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING, Any
 from contract_sentinel.adapters.schema_parsers.parser import ResolvedFieldType, SchemaParser
 from contract_sentinel.domain.participant import Role
 from contract_sentinel.domain.schema import (
+    ARRAY_ITEM_NAME,
+    MAP_VALUE_NAME,
     ContractField,
     ContractSchema,
     UnknownFieldBehaviour,
@@ -91,29 +93,35 @@ class MarshmallowParser(SchemaParser):
 
     def _parse_field(self, name: str, field: mmf.Field, role: Role) -> ContractField | None:
         wire_name = field.data_key if field.data_key is not None else name
-        resolved = self._resolve_type(field, role)
-        if resolved is None:
+        contract_field = self._build_field(wire_name, field, role, is_required=field.required)
+        if contract_field is None:
             logger.warning(
                 "Skipping unsupported field '%s' of type '%s'.",
                 wire_name,
                 type(field).__name__,
             )
-            return None
+        return contract_field
 
-        metadata = resolved.metadata or {}
+    def _build_field(
+        self, name: str, field: mmf.Field, role: Role, *, is_required: bool
+    ) -> ContractField | None:
+        resolved = self._resolve_type(field, role)
+        if resolved is None:
+            return None
         # An explicit OneOf validator overrides the allowed values derived from an Enum.
         allowed_values = self._find_allowed_values(field.validators)
-        if allowed_values is not None:
-            metadata["allowed_values"] = allowed_values
-
         return ContractField(
-            name=wire_name,
+            name=name,
             type=resolved.type,
-            is_required=field.required,
+            is_required=is_required,
             is_nullable=field.allow_none,
+            allowed_values=allowed_values
+            if allowed_values is not None
+            else resolved.allowed_values,
             fields=resolved.fields,
             unknown=resolved.unknown,
-            metadata=metadata or None,
+            items=resolved.items,
+            values=resolved.values,
         )
 
     def _resolve_type(self, field: mmf.Field, role: Role) -> ResolvedFieldType | None:
@@ -143,58 +151,41 @@ class MarshmallowParser(SchemaParser):
     def _resolve_nested(self, field: mmf.Nested, role: Role) -> ResolvedFieldType:
         # `field.schema` builds the nested instance with the field's `only` / `exclude` applied.
         nested_schema: Any = field.schema
-        return ResolvedFieldType(
-            "array" if field.many else "object",
-            fields=self._parse_fields(nested_schema, role),
-            unknown=self._unknown_policy(nested_schema.unknown),
+        nested_fields = self._parse_fields(nested_schema, role)
+        unknown = self._unknown_policy(nested_schema.unknown)
+        if not field.many:
+            return ResolvedFieldType("object", fields=nested_fields, unknown=unknown)
+        # Nested(many=True) has the same shape as List(Nested(...)).
+        item = ContractField(
+            name=ARRAY_ITEM_NAME,
+            type="object",
+            is_required=False,
+            is_nullable=False,
+            fields=nested_fields,
+            unknown=unknown,
         )
+        return ResolvedFieldType("array", items=item)
 
     def _resolve_list(self, field: mmf.List, role: Role) -> ResolvedFieldType | None:
-        item = self._resolve_type(field.inner, role)
+        item = self._build_field(ARRAY_ITEM_NAME, field.inner, role, is_required=False)
         if item is None:
             return None
-        # An array of objects carries the item's fields on the array itself (same shape as
-        # Nested(many=True)); only the item type of a primitive array is kept.
-        if item.fields is not None:
-            return ResolvedFieldType("array", fields=item.fields, unknown=item.unknown)
-        return ResolvedFieldType("array", metadata={"item_type": item.type})
+        return ResolvedFieldType("array", items=item)
 
     def _resolve_mapping(self, field: mmf.Mapping, role: Role) -> ResolvedFieldType | None:
-        # A missing key_field / value_field means "any", so nothing is recorded for it.
-        metadata: dict[str, Any] = {}
-        value_fields: list[ContractField] | None = None
-        value_unknown: UnknownFieldBehaviour | None = None
-
-        if field.key_field is not None:
-            key = self._resolve_type(field.key_field, role)
-            if key is None:
-                return None
-            metadata["key_type"] = key.type
-
-        if field.value_field is not None:
-            value = self._resolve_type(field.value_field, role)
-            if value is None:
-                return None
-            # Known limitation: object values reuse `fields`, so this map looks the same as a
-            # Nested object with that schema (todo.md, item 1).
-            if value.fields is not None:
-                value_fields = value.fields
-                value_unknown = value.unknown
-            else:
-                metadata["value_type"] = value.type
-
-        return ResolvedFieldType(
-            "object",
-            fields=value_fields,
-            unknown=value_unknown,
-            metadata=metadata or None,
-        )
+        # Keys are ignored: they are always strings in JSON. Without value_field the map is open.
+        if field.value_field is None:
+            return ResolvedFieldType("object")
+        value = self._build_field(MAP_VALUE_NAME, field.value_field, role, is_required=False)
+        if value is None:
+            return None
+        return ResolvedFieldType("object", values=value)
 
     def _resolve_enum(self, field: mmf.Enum) -> ResolvedFieldType | None:
         # Marshmallow sends member names by default, member values only with by_value.
         if not field.by_value:
             names = [member.name for member in field.enum]
-            return ResolvedFieldType("string", metadata={"allowed_values": names})
+            return ResolvedFieldType("string", allowed_values=names)
 
         values = [member.value for member in field.enum]
         # Exact type() lookup, not isinstance: bool subclasses int but must map to "boolean".
@@ -205,7 +196,7 @@ class MarshmallowParser(SchemaParser):
         json_type = _JSON_TYPE_BY_PYTHON_TYPE.get(value_types.pop())
         if json_type is None:
             return None
-        return ResolvedFieldType(json_type, metadata={"allowed_values": values})
+        return ResolvedFieldType(json_type, allowed_values=values)
 
     def _resolve_number(self, field: mmf.Number) -> ResolvedFieldType:
         # as_string is defined on Number, so it applies to Integer, Float and Decimal alike.

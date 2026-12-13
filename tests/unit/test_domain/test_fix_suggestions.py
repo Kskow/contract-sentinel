@@ -214,17 +214,22 @@ class TestSuggestFixes:
         )
 
     def test_structure_mismatch_instructions(self) -> None:
-        pair = _pair([create_violation(RuleName.STRUCTURE_MISMATCH, field_path="metadata")])
+        pair = _pair(
+            [
+                create_violation(
+                    RuleName.STRUCTURE_MISMATCH,
+                    field_path="payload",
+                    producer={"structure": "typed_map"},
+                    consumer={"structure": "fixed_schema"},
+                )
+            ]
+        )
 
         assert suggest_fixes(pair) == PairFixSuggestion(
             producer_id="repo-a/ProducerSchema",
             consumer_id="repo-b/ConsumerSchema",
-            producer_suggestions=(
-                "1. Replace the open map for field 'metadata' with a fixed-schema nested object."
-            ),
-            consumer_suggestions=(
-                "1. Replace the fixed-schema nested object for field 'metadata' with an open map."
-            ),
+            producer_suggestions="1. Change field 'payload' to a fixed-schema object.",
+            consumer_suggestions="1. Change field 'payload' to a typed map.",
         )
 
     def test_undeclared_field_instructions(self) -> None:
@@ -243,13 +248,13 @@ class TestSuggestFixes:
             ),
         )
 
-    def test_metadata_allowed_values_mismatch_when_producer_has_no_constraint_tells_to_add(
+    def test_allowed_values_mismatch_when_producer_has_no_constraint_tells_to_add(
         self,
     ) -> None:
         pair = _pair(
             [
                 create_violation(
-                    RuleName.METADATA_ALLOWED_VALUES_MISMATCH,
+                    RuleName.ALLOWED_VALUES_MISMATCH,
                     field_path="category",
                     producer={"allowed_values": None},
                     consumer={"allowed_values": ["A", "B"]},
@@ -269,13 +274,13 @@ class TestSuggestFixes:
             ),
         )
 
-    def test_metadata_allowed_values_mismatch_when_producer_has_constraint_tells_to_restrict(
+    def test_allowed_values_mismatch_when_producer_has_constraint_tells_to_restrict(
         self,
     ) -> None:
         pair = _pair(
             [
                 create_violation(
-                    RuleName.METADATA_ALLOWED_VALUES_MISMATCH,
+                    RuleName.ALLOWED_VALUES_MISMATCH,
                     field_path="category",
                     producer={"allowed_values": ["A", "B", "C"]},
                     consumer={"allowed_values": ["A", "B"]},
@@ -291,28 +296,5 @@ class TestSuggestFixes:
             ),
             consumer_suggestions=(
                 "1. Expand the allowed values for field 'category' to include ['A', 'B', 'C']."
-            ),
-        )
-
-    def test_metadata_key_mismatch_instructions(self) -> None:
-        pair = _pair(
-            [
-                create_violation(
-                    RuleName.METADATA_KEY_MISMATCH,
-                    field_path="created_at",
-                    producer={"format": "iso8601"},
-                    consumer={"format": "timestamp"},
-                )
-            ]
-        )
-
-        assert suggest_fixes(pair) == PairFixSuggestion(
-            producer_id="repo-a/ProducerSchema",
-            consumer_id="repo-b/ConsumerSchema",
-            producer_suggestions=(
-                "1. Change metadata 'format' on field 'created_at' to 'timestamp'."
-            ),
-            consumer_suggestions=(
-                "1. Change metadata 'format' on field 'created_at' to 'iso8601'."
             ),
         )

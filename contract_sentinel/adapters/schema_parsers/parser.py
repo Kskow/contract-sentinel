@@ -12,12 +12,14 @@ if TYPE_CHECKING:
 
 
 class ResolvedFieldType(NamedTuple):
+    """The type-dependent part of a ContractField; see ContractField for each attribute."""
+
     type: str
-    # Set for objects and arrays of objects (nested schemas).
+    allowed_values: list[Any] | None = None
     fields: list[ContractField] | None = None
     unknown: UnknownFieldBehaviour | None = None
-    # Extras compared by MetadataMismatchRule (allowed_values, item_type, key_type, value_type).
-    metadata: dict[str, Any] | None = None
+    items: ContractField | None = None
+    values: ContractField | None = None
 
 
 class SchemaParser(ABC):

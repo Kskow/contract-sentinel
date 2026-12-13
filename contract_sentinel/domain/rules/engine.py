@@ -6,14 +6,15 @@ from typing import TYPE_CHECKING
 
 from contract_sentinel.domain.participant import Role
 from contract_sentinel.domain.report import ContractReport, PairViolations
+from contract_sentinel.domain.rules.allowed_values_mismatch import AllowedValuesMismatchRule
 from contract_sentinel.domain.rules.counterpart_mismatch import CounterpartMismatchRule
-from contract_sentinel.domain.rules.metadata_mismatch import MetadataMismatchRule
 from contract_sentinel.domain.rules.missing_field import MissingFieldRule
 from contract_sentinel.domain.rules.nullability_mismatch import NullabilityMismatchRule
 from contract_sentinel.domain.rules.requirement_mismatch import RequirementMismatchRule
 from contract_sentinel.domain.rules.structure_mismatch import StructureMismatchRule
 from contract_sentinel.domain.rules.type_mismatch import TypeMismatchRule
 from contract_sentinel.domain.rules.undeclared_field import UndeclaredFieldRule
+from contract_sentinel.domain.schema import ARRAY_ITEM_NAME, MAP_VALUE_NAME
 
 if TYPE_CHECKING:
     from contract_sentinel.domain.rules.rule import Rule
@@ -26,7 +27,7 @@ MATCHED_FIELD_RULES: list[Rule] = [
     RequirementMismatchRule(),
     NullabilityMismatchRule(),
     StructureMismatchRule(),
-    MetadataMismatchRule(),
+    AllowedValuesMismatchRule(),
 ]
 MISSING_FIELD_RULE = MissingFieldRule()
 UNDECLARED_FIELD_RULE = UndeclaredFieldRule()
@@ -110,23 +111,40 @@ def _validate_pair(
 def _validate_matched_field(
     producer_field: ContractField, consumer_field: ContractField
 ) -> list[Violation]:
-    """Run the matched-field rules, then recurse into sub-fields declared by both sides.
+    """Run the matched-field rules, then recurse into the structure both sides declare.
 
     Nested violation paths are prefixed with the parent field name
-    (e.g. ``"street"`` becomes ``"address.street"``).
+    (e.g. ``"street"`` becomes ``"address.street"``, ``"[]"`` becomes ``"tags[]"``).
     """
     violations: list[Violation] = []
     for rule in MATCHED_FIELD_RULES:
         violations.extend(rule.check(producer_field, consumer_field))
 
-    if (
-        producer_field.type == consumer_field.type
-        and producer_field.fields is not None
-        and consumer_field.fields is not None
-    ):
-        for nested_violation in _validate_pair(producer_field, consumer_field):
-            violations.append(_with_path_prefix(nested_violation, producer_field.name))
+    # A type mismatch is already reported; the sub-structures are not comparable.
+    if producer_field.type != consumer_field.type:
+        return violations
 
+    nested_violations: list[Violation] = []
+    if producer_field.fields is not None and consumer_field.fields is not None:
+        nested_violations.extend(_validate_pair(producer_field, consumer_field))
+    if producer_field.items is not None and consumer_field.items is not None:
+        nested_violations.extend(
+            _validate_matched_field(producer_field.items, consumer_field.items)
+        )
+    if producer_field.values is not None and consumer_field.values is not None:
+        nested_violations.extend(
+            _validate_matched_field(producer_field.values, consumer_field.values)
+        )
+    # A consumer map validates every value it receives, so each property of a fixed-schema
+    # producer object must satisfy the map's value schema.
+    if producer_field.fields is not None and consumer_field.values is not None:
+        for producer_property in producer_field.fields:
+            nested_violations.extend(
+                _validate_matched_field(producer_property, consumer_field.values)
+            )
+
+    for nested_violation in nested_violations:
+        violations.append(_with_path_prefix(nested_violation, producer_field.name))
     return violations
 
 
@@ -136,6 +154,8 @@ def _schema_id(schema: ContractSchema) -> str:
 
 def _with_path_prefix(violation: Violation, prefix: str) -> Violation:
     """Clone a Violation with its field_path (and message) prefixed by a parent field name."""
-    new_path = f"{prefix}.{violation.field_path}"
+    is_element = violation.field_path.startswith((ARRAY_ITEM_NAME, MAP_VALUE_NAME))
+    separator = "" if is_element else "."
+    new_path = f"{prefix}{separator}{violation.field_path}"
     new_message = violation.message.replace(f"'{violation.field_path}'", f"'{new_path}'", 1)
     return dataclasses.replace(violation, field_path=new_path, message=new_message)

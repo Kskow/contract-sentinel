@@ -4,7 +4,7 @@ import dataclasses
 from typing import TYPE_CHECKING
 
 from contract_sentinel.domain.report import FixSuggestion, FixSuggestionsReport, TopicFixSuggestions
-from contract_sentinel.domain.rules.metadata_mismatch import MetadataMismatchRule
+from contract_sentinel.domain.rules.allowed_values_mismatch import AllowedValuesMismatchRule
 from contract_sentinel.domain.rules.missing_field import MissingFieldRule
 from contract_sentinel.domain.rules.nullability_mismatch import NullabilityMismatchRule
 from contract_sentinel.domain.rules.requirement_mismatch import RequirementMismatchRule
@@ -25,8 +25,7 @@ RULE_REGISTRY: dict[RuleName, Rule | MissingFieldRule | UndeclaredFieldRule] = {
     RuleName.NULLABILITY_MISMATCH: NullabilityMismatchRule(),
     RuleName.STRUCTURE_MISMATCH: StructureMismatchRule(),
     RuleName.UNDECLARED_FIELD: UndeclaredFieldRule(),
-    RuleName.METADATA_ALLOWED_VALUES_MISMATCH: MetadataMismatchRule(),
-    RuleName.METADATA_KEY_MISMATCH: MetadataMismatchRule(),
+    RuleName.ALLOWED_VALUES_MISMATCH: AllowedValuesMismatchRule(),
 }
 
 

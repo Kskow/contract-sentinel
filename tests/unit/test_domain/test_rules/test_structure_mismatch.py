@@ -1,17 +1,29 @@
+import pytest
+
 from contract_sentinel.domain.report import FixSuggestion
 from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.structure_mismatch import StructureMismatchRule
-from tests.unit.helpers import create_field, create_violation
+from contract_sentinel.domain.schema import MAP_VALUE_NAME, ContractField
+from tests.unit.helpers import create_element, create_field, create_violation
+
+
+def _open_map() -> ContractField:
+    return create_field("payload", "object")
+
+
+def _typed_map() -> ContractField:
+    return create_field("payload", "object", values=create_element("integer", name=MAP_VALUE_NAME))
+
+
+def _fixed_schema() -> ContractField:
+    return create_field("payload", "object", fields=[create_field("id")])
 
 
 class TestStructureMismatchRule:
-    def test_returns_violation_when_producer_is_open_map_and_consumer_has_fixed_schema_object(
+    def test_returns_violation_when_producer_is_open_map_and_consumer_has_fixed_schema(
         self,
     ) -> None:
-        producer = create_field(name="payload", type="object", fields=None)
-        consumer = create_field(name="payload", type="object", fields=[create_field()])
-
-        violations = StructureMismatchRule().check(producer, consumer)
+        violations = StructureMismatchRule().check(_open_map(), _fixed_schema())
 
         assert len(violations) == 1
         assert violations[0].to_dict() == {
@@ -26,65 +38,57 @@ class TestStructureMismatchRule:
             ),
         }
 
-    def test_returns_violation_when_producer_is_open_map_and_consumer_has_fixed_schema_array(
+    @pytest.mark.parametrize(
+        ("producer", "consumer", "producer_shape", "consumer_shape"),
+        [
+            (_typed_map(), _fixed_schema(), "typed_map", "fixed_schema"),
+            (_open_map(), _typed_map(), "open_map", "typed_map"),
+        ],
+    )
+    def test_returns_violation_when_producer_is_less_constrained_than_consumer(
         self,
+        producer: ContractField,
+        consumer: ContractField,
+        producer_shape: str,
+        consumer_shape: str,
     ) -> None:
-        producer = create_field(name="items", type="array", fields=None)
-        consumer = create_field(name="items", type="array", fields=[create_field()])
-
         violations = StructureMismatchRule().check(producer, consumer)
 
-        assert len(violations) == 1
-        assert violations[0].to_dict() == {
-            "rule": "STRUCTURE_MISMATCH",
-            "severity": "CRITICAL",
-            "field_path": "items",
-            "producer": {"structure": "open_map"},
-            "consumer": {"structure": "fixed_schema"},
-            "message": (
-                "Field 'items' is an open map in Producer"
-                " but Consumer expects a fixed-schema object."
-            ),
-        }
+        assert [(v.producer, v.consumer) for v in violations] == [
+            ({"structure": producer_shape}, {"structure": consumer_shape})
+        ]
 
-    def test_returns_empty_when_producer_has_fixed_schema_and_consumer_is_open_map(self) -> None:
-        producer = create_field(name="payload", type="object", fields=[create_field()])
-        consumer = create_field(name="payload", type="object", fields=None)
-
+    @pytest.mark.parametrize(
+        ("producer", "consumer"),
+        [
+            (_fixed_schema(), _open_map()),
+            (_fixed_schema(), _typed_map()),
+            (_typed_map(), _open_map()),
+            (_fixed_schema(), _fixed_schema()),
+            (_typed_map(), _typed_map()),
+            (_open_map(), _open_map()),
+        ],
+    )
+    def test_returns_empty_when_producer_is_at_least_as_constrained_as_consumer(
+        self, producer: ContractField, consumer: ContractField
+    ) -> None:
         assert StructureMismatchRule().check(producer, consumer) == []
 
-    def test_returns_empty_when_both_have_fixed_schema(self) -> None:
-        producer = create_field(name="payload", type="object", fields=[create_field()])
-        consumer = create_field(name="payload", type="object", fields=[create_field()])
-
-        assert StructureMismatchRule().check(producer, consumer) == []
-
-    def test_returns_empty_when_neither_has_fields(self) -> None:
-        producer = create_field(name="payload", type="object", fields=None)
-        consumer = create_field(name="payload", type="object", fields=None)
-
-        assert StructureMismatchRule().check(producer, consumer) == []
-
-    def test_returns_empty_when_types_differ(self) -> None:
-        producer = create_field(name="payload", type="object", fields=None)
-        consumer = create_field(name="payload", type="array", fields=[create_field()])
-
-        assert StructureMismatchRule().check(producer, consumer) == []
-
-    def test_returns_empty_when_type_is_non_structural(self) -> None:
-        producer = create_field(name="payload", type="string", fields=None)
-        consumer = create_field(name="payload", type="string", fields=[create_field()])
+    def test_returns_empty_when_types_are_not_both_object(self) -> None:
+        producer = create_field("payload", "object")
+        consumer = create_field("payload", "array", items=create_element())
 
         assert StructureMismatchRule().check(producer, consumer) == []
 
     def test_suggest_fix_returns_structure_instructions(self) -> None:
-        violation = create_violation(RuleName.STRUCTURE_MISMATCH, field_path="metadata")
+        violation = create_violation(
+            RuleName.STRUCTURE_MISMATCH,
+            field_path="payload",
+            producer={"structure": "open_map"},
+            consumer={"structure": "fixed_schema"},
+        )
 
         assert StructureMismatchRule().suggest_fix(violation) == FixSuggestion(
-            producer_suggestion=(
-                "Replace the open map for field 'metadata' with a fixed-schema nested object."
-            ),
-            consumer_suggestion=(
-                "Replace the fixed-schema nested object for field 'metadata' with an open map."
-            ),
+            producer_suggestion="Change field 'payload' to a fixed-schema object.",
+            consumer_suggestion="Change field 'payload' to an open map.",
         )
