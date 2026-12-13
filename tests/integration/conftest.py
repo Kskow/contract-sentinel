@@ -44,7 +44,7 @@ def cli_env(s3_bucket: str) -> dict[str, str]:
     """Environment variable overrides for CLI integration tests.
 
     Wires the CliRunner invocation to the per-test LocalStack bucket so that
-    Config() inside each command handler picks up the correct credentials and
+    Config.load() inside each command handler picks up the correct credentials and
     bucket name without touching the real environment.
     """
     return {

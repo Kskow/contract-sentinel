@@ -46,7 +46,7 @@ def validate_local_contracts(
     markdown: Markdown = False,
 ) -> None:
     """Validate local schemas against their published counterparts."""
-    config = Config()
+    config = Config.load()
     # Insert cwd so that project-relative imports inside schema files resolve correctly.
     cwd = str(Path.cwd())
     if cwd not in sys.path:
@@ -74,7 +74,7 @@ def validate_published_contracts(
 ) -> None:
     """Validate all published contracts against each other."""
     try:
-        report = service_validate_published_contracts(get_store(Config()))
+        report = service_validate_published_contracts(get_store(Config.load()))
     except SentinelError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc

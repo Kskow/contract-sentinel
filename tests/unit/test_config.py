@@ -19,7 +19,7 @@ class TestConfig:
     ) -> None:
         monkeypatch.chdir(tmp_path)
 
-        config = Config()
+        config = Config.load()
 
         assert config.name == "my-service"
 
@@ -29,7 +29,7 @@ class TestConfig:
         (tmp_path / "pyproject.toml").write_text('[tool.sentinel]\nname = "toml-service"\n')
         monkeypatch.chdir(tmp_path)
 
-        config = Config()
+        config = Config.load()
 
         assert config.name == "toml-service"
 
@@ -40,7 +40,7 @@ class TestConfig:
         monkeypatch.delenv("SENTINEL_NAME")
 
         with pytest.raises(ValueError, match="set 'name' in \\[tool\\.sentinel\\]"):
-            Config()
+            Config.load()
 
     def test_s3_bucket_is_read_from_s3_bucket_env_var(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -48,7 +48,7 @@ class TestConfig:
         monkeypatch.chdir(tmp_path)
         monkeypatch.setenv("S3_BUCKET", "env-bucket")
 
-        config = Config()
+        config = Config.load()
 
         assert config.s3_bucket == "env-bucket"
 
@@ -59,7 +59,7 @@ class TestConfig:
         monkeypatch.chdir(tmp_path)
         monkeypatch.setenv("S3_BUCKET", "env-bucket")
 
-        config = Config()
+        config = Config.load()
 
         assert config.s3_bucket == "toml-bucket"
 
@@ -68,7 +68,7 @@ class TestConfig:
     ) -> None:
         monkeypatch.chdir(tmp_path)
 
-        config = Config()
+        config = Config.load()
 
         assert config.s3_bucket is None
 
@@ -77,7 +77,7 @@ class TestConfig:
     ) -> None:
         monkeypatch.chdir(tmp_path)
 
-        config = Config()
+        config = Config.load()
 
         assert config.s3_path == "contract_tests"
 
@@ -87,7 +87,7 @@ class TestConfig:
         monkeypatch.chdir(tmp_path)
         monkeypatch.setenv("SENTINEL_S3_PATH", "custom/path")
 
-        config = Config()
+        config = Config.load()
 
         assert config.s3_path == "custom/path"
 
@@ -98,7 +98,7 @@ class TestConfig:
         monkeypatch.chdir(tmp_path)
         monkeypatch.setenv("SENTINEL_S3_PATH", "env/path")
 
-        config = Config()
+        config = Config.load()
 
         assert config.s3_path == "toml/path"
 
@@ -107,9 +107,9 @@ class TestConfig:
     ) -> None:
         monkeypatch.chdir(tmp_path)
 
-        config = Config()
+        config = Config.load()
 
-        assert set(config.exclude) == set(DEFAULT_EXCLUDE_PATTERNS)
+        assert config.exclude == DEFAULT_EXCLUDE_PATTERNS
 
     def test_exclude_merges_user_patterns_from_pyproject_toml(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -117,9 +117,9 @@ class TestConfig:
         (tmp_path / "pyproject.toml").write_text('[tool.sentinel]\nexclude = ["my_custom_dir/"]\n')
         monkeypatch.chdir(tmp_path)
 
-        config = Config()
+        config = Config.load()
 
-        assert set(config.exclude) == set(DEFAULT_EXCLUDE_PATTERNS) | {"my_custom_dir/"}
+        assert config.exclude == [*DEFAULT_EXCLUDE_PATTERNS, "my_custom_dir/"]
 
     def test_exclude_deduplicates_when_user_pattern_matches_a_default(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -129,6 +129,14 @@ class TestConfig:
         )
         monkeypatch.chdir(tmp_path)
 
-        config = Config()
+        config = Config.load()
 
-        assert set(config.exclude) == set(DEFAULT_EXCLUDE_PATTERNS)
+        assert config.exclude == DEFAULT_EXCLUDE_PATTERNS
+
+    def test_store_is_lowercased(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setenv("SENTINEL_STORE", "S3")
+
+        config = Config.load()
+
+        assert config.store == "s3"

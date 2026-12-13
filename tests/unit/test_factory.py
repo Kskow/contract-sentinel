@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import os
 import sys
-from unittest.mock import patch
 
 import pytest
 
@@ -16,6 +14,19 @@ from contract_sentinel.domain.errors import (
 )
 from contract_sentinel.domain.framework import Framework
 from contract_sentinel.factory import get_parser, get_store
+
+
+def _config(
+    *, s3_bucket: str = "test-bucket", s3_path: str = "contract_tests", store: str = "s3"
+) -> Config:
+    return Config(
+        name="my-service",
+        s3_bucket=s3_bucket,
+        s3_path=s3_path,
+        store=store,
+        aws_access_key_id="test",
+        aws_secret_access_key="test",
+    )
 
 
 class TestGetParser:
@@ -52,31 +63,9 @@ class TestGetParser:
         )
 
 
-@patch.dict(
-    os.environ,
-    {
-        "AWS_ACCESS_KEY_ID": "test",
-        "AWS_SECRET_ACCESS_KEY": "test",
-        "AWS_DEFAULT_REGION": "us-east-1",
-        "S3_BUCKET": "test-bucket",
-        "SENTINEL_NAME": "my-service",
-    },
-    clear=True,
-)
 class TestGetStore:
-    def test_returns_s3_contract_store_for_s3_backend(self) -> None:
-        config = Config()
-
-        store = get_store(config)
-
-        assert isinstance(store, S3ContractStore)
-
     def test_s3_store_is_wired_with_config_bucket_and_path(self) -> None:
-        bucket_env = {"S3_BUCKET": "contracts-bucket", "SENTINEL_S3_PATH": "sentinel/v1"}
-        with patch.dict(os.environ, bucket_env):
-            config = Config()
-
-        store = get_store(config)
+        store = get_store(_config(s3_bucket="contracts-bucket", s3_path="sentinel/v1"))
 
         # Narrow the type so ty resolves private attributes on the concrete class.
         assert isinstance(store, S3ContractStore)
@@ -84,30 +73,18 @@ class TestGetStore:
         assert store._path == "sentinel/v1"
 
     def test_raises_unsupported_storage_error_with_descriptive_message(self) -> None:
-        with patch.dict(os.environ, {"SENTINEL_STORE": "gcs"}):
-            config = Config()
-
         with pytest.raises(UnsupportedStorageError) as exc_info:
-            get_store(config)
+            get_store(_config(store="gcs"))
 
-        assert str(exc_info.value) == ("Unrecognised store 'gcs'. Valid options: 's3'.")
-
-    def test_store_is_case_insensitive(self) -> None:
-        with patch.dict(os.environ, {"SENTINEL_STORE": "S3"}):
-            config = Config()
-
-        store = get_store(config)
-
-        assert isinstance(store, S3ContractStore)
+        assert str(exc_info.value) == "Unrecognised store 'gcs'. Valid options: 's3'."
 
     def test_raises_missing_dependency_error_when_boto3_not_installed(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setitem(sys.modules, "boto3", None)
-        config = Config()
 
         with pytest.raises(MissingDependencyError) as exc_info:
-            get_store(config)
+            get_store(_config())
 
         assert str(exc_info.value) == (
             "store 's3' requires the s3 extra.\nInstall it with: pip install contract-sentinel[s3]"

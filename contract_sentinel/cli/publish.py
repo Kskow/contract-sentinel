@@ -27,7 +27,7 @@ def publish_contracts(
     ] = False,
 ) -> None:
     """Publish local schemas to the contract store."""
-    config = Config()
+    config = Config.load()
     # Insert cwd so that project-relative imports inside schema files resolve correctly.
     cwd = str(Path.cwd())
     if cwd not in sys.path:
