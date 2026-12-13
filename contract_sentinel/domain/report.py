@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Any
 from contract_sentinel.domain.rules.violation import Severity
 
 if TYPE_CHECKING:
-    from contract_sentinel.domain.fix_suggestions import PairFixSuggestion
     from contract_sentinel.domain.rules.violation import Violation
 
 
@@ -23,6 +22,10 @@ class PairViolations:
     producer_id: str | None
     consumer_id: str | None
     violations: list[Violation]
+
+    @property
+    def critical_violations(self) -> list[Violation]:
+        return [v for v in self.violations if v.severity == Severity.CRITICAL]
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -42,10 +45,8 @@ class ContractReport:
     @property
     def status(self) -> ValidationStatus:
         """FAILED when at least one CRITICAL violation exists; WARNING-only stays PASSED."""
-        for pair in self.pairs:
-            for violation in pair.violations:
-                if violation.severity == Severity.CRITICAL:
-                    return ValidationStatus.FAILED
+        if any(pair.critical_violations for pair in self.pairs):
+            return ValidationStatus.FAILED
         return ValidationStatus.PASSED
 
     def to_dict(self) -> dict[str, Any]:
@@ -65,9 +66,8 @@ class ValidationReport:
     @property
     def status(self) -> ValidationStatus:
         """FAILED when at least one ContractReport is FAILED."""
-        for contract in self.contracts:
-            if contract.status == ValidationStatus.FAILED:
-                return ValidationStatus.FAILED
+        if any(contract.status == ValidationStatus.FAILED for contract in self.contracts):
+            return ValidationStatus.FAILED
         return ValidationStatus.PASSED
 
     def to_dict(self) -> dict[str, Any]:
@@ -75,22 +75,3 @@ class ValidationReport:
             "status": self.status,
             "contracts": [contract.to_dict() for contract in self.contracts],
         }
-
-
-@dataclasses.dataclass
-class TopicFixSuggestions:
-    """Fix suggestions for a single topic — only pairs with at least one CRITICAL violation."""
-
-    topic: str
-    pairs: list[PairFixSuggestion]
-
-
-@dataclasses.dataclass
-class FixSuggestionsReport:
-    """Sparse fix report — only topics with at least one failing pair."""
-
-    suggestions: list[TopicFixSuggestions]
-
-    @property
-    def has_suggestions(self) -> bool:
-        return len(self.suggestions) > 0
