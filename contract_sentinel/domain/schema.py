@@ -18,36 +18,41 @@ class UnknownFieldBehaviour(StrEnum):
     ALLOW = "allow"
 
 
+# Names given to the element of an array and the value of a map. Violation paths join them
+# to the parent without a dot, e.g. "tags[]" or "scores{}.count".
+ARRAY_ITEM_NAME = "[]"
+MAP_VALUE_NAME = "{}"
+
+
 @dataclasses.dataclass
 class ContractField:
     """Canonical representation of a single field in a contract schema.
 
-    Core fields (always present, always breaking on mismatch):
-        name           — wire name (data_key if set, otherwise attribute name).
-        type           — JSON Schema type string.
-        is_required    — field must be present in the payload.
-        is_nullable    — field may be null.
-
     Only fields that cross the wire for the schema's role are listed — the parser drops
     fields a producer never sends or a consumer never reads.
 
-    Structural fields (typed, require their own rule semantics):
-        fields   — populated for type "object" or "array" of objects (nested schema).
-        unknown  — populated for type "object", carrying the nested schema's unknown-field policy.
+        name            — wire name (data_key if set), or ARRAY_ITEM_NAME / MAP_VALUE_NAME
+                          for an element.
+        type            — JSON type: string, integer, number, boolean, array or object.
+        is_required     — field must be present in the payload (always False for elements).
+        is_nullable     — field may be null.
+        allowed_values  — closed set of accepted values (OneOf / Enum).
+        fields, unknown — properties of a fixed-schema object and its unknown-field policy.
+        items           — element of an array.
+        values          — value of a map (JSON keys are always strings).
 
-    Soft constraints (compared via MetadataMismatchRule):
-        metadata — optional dict of extras injected by the parser
-                   (e.g. allowed_values, item_type, key_type, value_type).
-                   Omitted from serialised JSON when None.
+    An object with neither ``fields`` nor ``values`` is an open map that accepts anything.
     """
 
     name: str
     type: str
     is_required: bool
     is_nullable: bool
+    allowed_values: list[Any] | None = None
     fields: list[ContractField] | None = None
     unknown: UnknownFieldBehaviour | None = None
-    metadata: dict[str, Any] | None = None
+    items: ContractField | None = None
+    values: ContractField | None = None
 
     def to_dict(self) -> dict[str, Any]:
         result: dict[str, Any] = {
@@ -56,29 +61,35 @@ class ContractField:
             "is_required": self.is_required,
             "is_nullable": self.is_nullable,
         }
+        if self.allowed_values is not None:
+            result["allowed_values"] = self.allowed_values
         if self.fields is not None:
-            result["fields"] = [f.to_dict() for f in self.fields]
+            result["fields"] = [field.to_dict() for field in self.fields]
         if self.unknown is not None:
             result["unknown"] = self.unknown.value
-        if self.metadata is not None:
-            result["metadata"] = self.metadata
+        if self.items is not None:
+            result["items"] = self.items.to_dict()
+        if self.values is not None:
+            result["values"] = self.values.to_dict()
         return result
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ContractField:
-        kwargs: dict[str, Any] = {
-            "name": data["name"],
-            "type": data["type"],
-            "is_required": data["is_required"],
-            "is_nullable": data["is_nullable"],
-        }
-        if "fields" in data:
-            kwargs["fields"] = [cls.from_dict(f) for f in data["fields"]]
-        if "unknown" in data:
-            kwargs["unknown"] = UnknownFieldBehaviour(data["unknown"])
-        if "metadata" in data:
-            kwargs["metadata"] = data["metadata"]
-        return cls(**kwargs)
+        fields = data.get("fields")
+        unknown = data.get("unknown")
+        items = data.get("items")
+        values = data.get("values")
+        return cls(
+            name=data["name"],
+            type=data["type"],
+            is_required=data["is_required"],
+            is_nullable=data["is_nullable"],
+            allowed_values=data.get("allowed_values"),
+            fields=[cls.from_dict(field) for field in fields] if fields is not None else None,
+            unknown=UnknownFieldBehaviour(unknown) if unknown is not None else None,
+            items=cls.from_dict(items) if items is not None else None,
+            values=cls.from_dict(values) if values is not None else None,
+        )
 
 
 @dataclasses.dataclass

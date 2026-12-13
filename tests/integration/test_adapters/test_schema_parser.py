@@ -26,6 +26,10 @@ class _TagSchema(ma.Schema):
     label = ma.fields.String()
 
 
+def _element(type: str, name: str = "[]", **extra: object) -> dict[str, object]:
+    return {"name": name, "type": type, "is_required": False, "is_nullable": False, **extra}
+
+
 class TestMarshmallowParser:
     @pytest.mark.parametrize(
         ("ma_unknown", "expected"),
@@ -139,7 +143,7 @@ class TestMarshmallowParser:
                 "type": "array",
                 "is_required": False,
                 "is_nullable": False,
-                "metadata": {"item_type": "string"},
+                "items": _element("string"),
             },
             {"name": "label", "type": "string", "is_required": False, "is_nullable": False},
         ]
@@ -366,15 +370,18 @@ class TestMarshmallowParser:
                     "type": "array",
                     "is_required": False,
                     "is_nullable": False,
-                    "unknown": "forbid",
-                    "fields": [
-                        {
-                            "name": "label",
-                            "type": "string",
-                            "is_required": True,
-                            "is_nullable": False,
-                        },
-                    ],
+                    "items": _element(
+                        "object",
+                        fields=[
+                            {
+                                "name": "label",
+                                "type": "string",
+                                "is_required": True,
+                                "is_nullable": False,
+                            },
+                        ],
+                        unknown="forbid",
+                    ),
                 }
             ],
         }
@@ -450,84 +457,71 @@ class TestMarshmallowParser:
             ],
         }
 
-    def test_list_of_primitive_produces_array_with_item_type(self) -> None:
+    def test_list_of_primitive_produces_array_with_items(self) -> None:
         @contract(topic="t", role=Role.PRODUCER)
         class MySchema(ma.Schema):
             tags = ma.fields.List(ma.fields.String())
 
-        assert MarshmallowParser(repository="svc").parse(MySchema).to_dict() == {
-            "topic": "t",
-            "role": "producer",
-            "repository": "svc",
-            "class_name": "MySchema",
-            "unknown": "forbid",
-            "fields": [
-                {
-                    "name": "tags",
-                    "type": "array",
-                    "is_required": False,
-                    "is_nullable": False,
-                    "metadata": {"item_type": "string"},
-                }
-            ],
+        field = MarshmallowParser(repository="svc").parse(MySchema).to_dict()["fields"][0]
+
+        assert field == {
+            "name": "tags",
+            "type": "array",
+            "is_required": False,
+            "is_nullable": False,
+            "items": _element("string"),
         }
 
-    def test_list_of_nested_produces_array_with_fields_not_item_type(self) -> None:
-        class TagSchema(ma.Schema):
-            label = ma.fields.String()
-
+    def test_list_of_nested_has_the_same_shape_as_nested_many(self) -> None:
         @contract(topic="t", role=Role.PRODUCER)
         class MySchema(ma.Schema):
-            tags = ma.fields.List(ma.fields.Nested(TagSchema))
+            as_list = ma.fields.List(ma.fields.Nested(_TagSchema))
+            as_many = ma.fields.Nested(_TagSchema, many=True)
 
-        assert MarshmallowParser(repository="svc").parse(MySchema).to_dict() == {
-            "topic": "t",
-            "role": "producer",
-            "repository": "svc",
-            "class_name": "MySchema",
-            "unknown": "forbid",
-            "fields": [
-                {
-                    "name": "tags",
-                    "type": "array",
-                    "is_required": False,
-                    "is_nullable": False,
-                    "unknown": "forbid",
-                    "fields": [
-                        {
-                            "name": "label",
-                            "type": "string",
-                            "is_required": False,
-                            "is_nullable": False,
-                        },
-                    ],
-                }
-            ],
-        }
+        fields = MarshmallowParser(repository="svc").parse(MySchema).to_dict()["fields"]
 
-    def test_dict_with_primitive_values_captures_key_and_value_types(self) -> None:
+        assert fields[0]["items"] == fields[1]["items"]
+
+    def test_list_keeps_nested_list_item_type(self) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class MySchema(ma.Schema):
+            matrix = ma.fields.List(ma.fields.List(ma.fields.Integer()))
+
+        field = MarshmallowParser(repository="svc").parse(MySchema).to_dict()["fields"][0]
+
+        assert field["items"] == _element("array", items=_element("integer"))
+
+    def test_list_keeps_item_allowed_values_and_nullability(self) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class MySchema(ma.Schema):
+            colors = ma.fields.List(ma.fields.Enum(_Color))
+            states = ma.fields.List(ma.fields.String(validate=mv.OneOf(["on", "off"])))
+            notes = ma.fields.List(ma.fields.String(allow_none=True))
+
+        fields = MarshmallowParser(repository="svc").parse(MySchema).to_dict()["fields"]
+
+        assert [field["items"] for field in fields] == [
+            _element("string", allowed_values=["RED", "GREEN", "BLUE"]),
+            _element("string", allowed_values=["on", "off"]),
+            {"name": "[]", "type": "string", "is_required": False, "is_nullable": True},
+        ]
+
+    def test_dict_with_primitive_values_produces_map_with_values(self) -> None:
         @contract(topic="t", role=Role.PRODUCER)
         class MySchema(ma.Schema):
             scores = ma.fields.Dict(keys=ma.fields.String(), values=ma.fields.Integer())
 
-        assert MarshmallowParser(repository="svc").parse(MySchema).to_dict() == {
-            "topic": "t",
-            "role": "producer",
-            "repository": "svc",
-            "class_name": "MySchema",
-            "unknown": "forbid",
-            "fields": [
-                {
-                    "name": "scores",
-                    "type": "object",
-                    "is_required": False,
-                    "is_nullable": False,
-                    "metadata": {"key_type": "string", "value_type": "integer"},
-                }
-            ],
+        field = MarshmallowParser(repository="svc").parse(MySchema).to_dict()["fields"][0]
+
+        assert field == {
+            "name": "scores",
+            "type": "object",
+            "is_required": False,
+            "is_nullable": False,
+            "values": _element("integer", name="{}"),
         }
 
-    def test_dict_with_nested_values_captures_key_type_and_nested_fields(self) -> None:
+    def test_dict_with_nested_values_keeps_value_schema_under_values(self) -> None:
         class ItemSchema(ma.Schema):
             count = ma.fields.Integer()
 
@@ -535,30 +529,30 @@ class TestMarshmallowParser:
         class MySchema(ma.Schema):
             inventory = ma.fields.Dict(keys=ma.fields.String(), values=ma.fields.Nested(ItemSchema))
 
-        assert MarshmallowParser(repository="svc").parse(MySchema).to_dict() == {
-            "topic": "t",
-            "role": "producer",
-            "repository": "svc",
-            "class_name": "MySchema",
-            "unknown": "forbid",
-            "fields": [
-                {
-                    "name": "inventory",
-                    "type": "object",
-                    "is_required": False,
-                    "is_nullable": False,
-                    "unknown": "forbid",
-                    "fields": [
-                        {
-                            "name": "count",
-                            "type": "integer",
-                            "is_required": False,
-                            "is_nullable": False,
-                        },
-                    ],
-                    "metadata": {"key_type": "string"},
-                }
+        field = MarshmallowParser(repository="svc").parse(MySchema).to_dict()["fields"][0]
+
+        assert "fields" not in field
+        assert field["values"] == _element(
+            "object",
+            name="{}",
+            fields=[
+                {"name": "count", "type": "integer", "is_required": False, "is_nullable": False}
             ],
+            unknown="forbid",
+        )
+
+    def test_dict_without_values_is_an_open_map(self) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class MySchema(ma.Schema):
+            payload = ma.fields.Dict()
+
+        field = MarshmallowParser(repository="svc").parse(MySchema).to_dict()["fields"][0]
+
+        assert field == {
+            "name": "payload",
+            "type": "object",
+            "is_required": False,
+            "is_nullable": False,
         }
 
     def test_enum_field_allows_member_names_because_marshmallow_sends_names_by_default(
@@ -575,7 +569,7 @@ class TestMarshmallowParser:
             "type": "string",
             "is_required": False,
             "is_nullable": False,
-            "metadata": {"allowed_values": ["RED", "GREEN", "BLUE"]},
+            "allowed_values": ["RED", "GREEN", "BLUE"],
         }
 
     def test_enum_field_by_value_allows_member_values_typed_from_the_values(self) -> None:
@@ -586,37 +580,19 @@ class TestMarshmallowParser:
 
         fields = MarshmallowParser(repository="svc").parse(MySchema).to_dict()["fields"]
 
-        assert fields == [
-            {
-                "name": "color",
-                "type": "string",
-                "is_required": False,
-                "is_nullable": False,
-                "metadata": {"allowed_values": ["red", "green", "blue"]},
-            },
-            {
-                "name": "priority",
-                "type": "integer",
-                "is_required": False,
-                "is_nullable": False,
-                "metadata": {"allowed_values": [1, 2]},
-            },
+        assert [(field["type"], field["allowed_values"]) for field in fields] == [
+            ("string", ["red", "green", "blue"]),
+            ("integer", [1, 2]),
         ]
 
-    def test_one_of_validator_appears_as_allowed_values_in_metadata(self) -> None:
+    def test_one_of_validator_appears_as_allowed_values(self) -> None:
         @contract(topic="t", role=Role.PRODUCER)
         class MySchema(ma.Schema):
             status = ma.fields.String(validate=mv.OneOf(["active", "inactive"]))
 
         field = MarshmallowParser(repository="svc").parse(MySchema).to_dict()["fields"][0]
 
-        assert field == {
-            "name": "status",
-            "type": "string",
-            "is_required": False,
-            "is_nullable": False,
-            "metadata": {"allowed_values": ["active", "inactive"]},
-        }
+        assert field["allowed_values"] == ["active", "inactive"]
 
     def test_and_validator_extracts_one_of_and_ignores_other_validators(self) -> None:
         @contract(topic="t", role=Role.PRODUCER)
@@ -627,13 +603,7 @@ class TestMarshmallowParser:
 
         field = MarshmallowParser(repository="svc").parse(MySchema).to_dict()["fields"][0]
 
-        assert field == {
-            "name": "status",
-            "type": "string",
-            "is_required": False,
-            "is_nullable": False,
-            "metadata": {"allowed_values": ["active", "inactive"]},
-        }
+        assert field["allowed_values"] == ["active", "inactive"]
 
     def test_non_enum_validators_are_ignored(self) -> None:
         @contract(topic="t", role=Role.PRODUCER)
@@ -647,4 +617,4 @@ class TestMarshmallowParser:
 
         fields = MarshmallowParser(repository="svc").parse(MySchema).to_dict()["fields"]
 
-        assert all("metadata" not in field for field in fields)
+        assert all("allowed_values" not in field for field in fields)

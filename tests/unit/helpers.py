@@ -6,7 +6,12 @@ from contract_sentinel.domain.rules.violation import Violation
 
 if TYPE_CHECKING:
     from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.schema import ContractField, ContractSchema, UnknownFieldBehaviour
+from contract_sentinel.domain.schema import (
+    ARRAY_ITEM_NAME,
+    ContractField,
+    ContractSchema,
+    UnknownFieldBehaviour,
+)
 
 
 def create_violation(
@@ -33,18 +38,46 @@ def create_field(
     *,
     is_required: bool = True,
     is_nullable: bool = False,
+    allowed_values: list | None = None,
     fields: list[ContractField] | None = None,
     unknown: UnknownFieldBehaviour | None = None,
-    metadata: dict | None = None,
+    items: ContractField | None = None,
+    values: ContractField | None = None,
 ) -> ContractField:
     return ContractField(
         name=name,
         type=type,
         is_required=is_required,
         is_nullable=is_nullable,
+        allowed_values=allowed_values,
         fields=fields,
         unknown=unknown,
-        metadata=metadata,
+        items=items,
+        values=values,
+    )
+
+
+def create_element(
+    type: str = "string",
+    *,
+    name: str = ARRAY_ITEM_NAME,
+    is_nullable: bool = False,
+    allowed_values: list | None = None,
+    fields: list[ContractField] | None = None,
+    unknown: UnknownFieldBehaviour | None = None,
+    items: ContractField | None = None,
+    values: ContractField | None = None,
+) -> ContractField:
+    return create_field(
+        name,
+        type,
+        is_required=False,
+        is_nullable=is_nullable,
+        allowed_values=allowed_values,
+        fields=fields,
+        unknown=unknown,
+        items=items,
+        values=values,
     )
 
 

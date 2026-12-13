@@ -132,7 +132,8 @@ Contracts describe what goes over the wire. A producer contract leaves out `load
 
 **Compared for every field:**
 - Wire name (`data_key` if set)
-- JSON type: `string`, `integer`, `number`, `boolean`, `array`, `object` — including item types, map key/value types and nested schemas
+- JSON type: `string`, `integer`, `number`, `boolean`, `array`, `object` — recursively for array items, map values and nested schemas (map keys are always strings in JSON, so they are not compared)
+- Object shape: an open map (`Dict()`), a typed map (`Dict(values=…)`) or a fixed-schema object (`Nested`) — a producer may not be less constrained than its consumer
 - Required and nullable
 - Allowed values from `validate.OneOf` or `fields.Enum` (member names by default, member values with `by_value=True`)
 - The schema's unknown-field policy (`RAISE` / `EXCLUDE` / `INCLUDE`)

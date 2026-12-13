@@ -1,9 +1,10 @@
 from contract_sentinel.domain.schema import (
+    MAP_VALUE_NAME,
     ContractField,
     ContractSchema,
     UnknownFieldBehaviour,
 )
-from tests.unit.helpers import create_field
+from tests.unit.helpers import create_element, create_field
 
 
 class TestContractField:
@@ -13,12 +14,7 @@ class TestContractField:
             type="string",
             is_required=True,
             is_nullable=False,
-            fields=None,
-            metadata={
-                "allowed_values": ["active", "inactive"],
-                "deprecated": True,
-            },
-            unknown=UnknownFieldBehaviour.IGNORE,
+            allowed_values=["active", "inactive"],
         )
 
         expected = {
@@ -26,14 +22,40 @@ class TestContractField:
             "type": "string",
             "is_required": True,
             "is_nullable": False,
-            "metadata": {
-                "allowed_values": ["active", "inactive"],
-                "deprecated": True,
-            },
-            "unknown": "ignore",
+            "allowed_values": ["active", "inactive"],
         }
         assert field.to_dict() == expected
         assert ContractField.from_dict(expected) == field
+
+    def test_round_trip_with_array_items_and_map_values(self) -> None:
+        map_value = ContractField(
+            name=MAP_VALUE_NAME,
+            type="array",
+            is_required=False,
+            is_nullable=False,
+            items=create_element("integer", is_nullable=True),
+        )
+        field = create_field("scores", "object", values=map_value)
+
+        assert field.to_dict()["values"] == {
+            "name": "{}",
+            "type": "array",
+            "is_required": False,
+            "is_nullable": False,
+            "items": {"name": "[]", "type": "integer", "is_required": False, "is_nullable": True},
+        }
+        assert ContractField.from_dict(field.to_dict()) == field
+
+    def test_from_dict_ignores_metadata_written_by_older_versions(self) -> None:
+        data = {
+            "name": "tags",
+            "type": "array",
+            "is_required": False,
+            "is_nullable": False,
+            "metadata": {"item_type": "string"},
+        }
+
+        assert ContractField.from_dict(data) == create_field("tags", "array", is_required=False)
 
     def test_to_dict_omits_optional_keys_when_unset(self) -> None:
         field = create_field("age", "integer", is_required=False)

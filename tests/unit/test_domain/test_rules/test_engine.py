@@ -6,7 +6,7 @@ from contract_sentinel.domain.rules.engine import validate_contract
 from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.violation import Violation
 from contract_sentinel.domain.schema import ContractField, ContractSchema, UnknownFieldBehaviour
-from tests.unit.helpers import create_field, create_schema
+from tests.unit.helpers import create_element, create_field, create_schema
 
 
 def _violation(field_path: str = "field") -> Violation:
@@ -524,3 +524,74 @@ class TestValidateContract:
                 }
             ],
         }
+
+
+def _violation_paths(producer_field: ContractField, consumer_field: ContractField) -> list:
+    report = validate_contract([_producer([producer_field]), _consumer([consumer_field])])
+    return [(violation.rule, violation.field_path) for violation in report.pairs[0].violations]
+
+
+class TestNestedStructures:
+    def test_map_of_objects_producer_against_fixed_object_consumer_is_a_structure_mismatch(
+        self,
+    ) -> None:
+        item = [create_field("count", "integer")]
+        producer = create_field(
+            "inventory", "object", values=create_element("object", name="{}", fields=item)
+        )
+        consumer = create_field("inventory", "object", fields=item)
+
+        assert _violation_paths(producer, consumer) == [(RuleName.STRUCTURE_MISMATCH, "inventory")]
+
+    def test_array_item_types_are_compared_at_every_depth(self) -> None:
+        producer = create_field(
+            "matrix", "array", items=create_element("array", items=create_element("integer"))
+        )
+        consumer = create_field(
+            "matrix", "array", items=create_element("array", items=create_element("string"))
+        )
+
+        assert _violation_paths(producer, consumer) == [(RuleName.TYPE_MISMATCH, "matrix[][]")]
+
+    def test_array_item_allowed_values_and_nullability_are_compared(self) -> None:
+        producer = create_field(
+            "colors",
+            "array",
+            items=create_element(allowed_values=["RED", "PINK"], is_nullable=True),
+        )
+        consumer = create_field("colors", "array", items=create_element(allowed_values=["RED"]))
+
+        assert _violation_paths(producer, consumer) == [
+            (RuleName.NULLABILITY_MISMATCH, "colors[]"),
+            (RuleName.ALLOWED_VALUES_MISMATCH, "colors[]"),
+        ]
+
+    def test_array_of_objects_paths_include_item_marker(self) -> None:
+        producer = create_field(
+            "tags",
+            "array",
+            items=create_element("object", fields=[create_field("label", "integer")]),
+        )
+        consumer = create_field(
+            "tags",
+            "array",
+            items=create_element("object", fields=[create_field("label", "string")]),
+        )
+
+        assert _violation_paths(producer, consumer) == [(RuleName.TYPE_MISMATCH, "tags[].label")]
+
+    def test_map_values_are_compared(self) -> None:
+        producer = create_field("scores", "object", values=create_element("number", name="{}"))
+        consumer = create_field("scores", "object", values=create_element("integer", name="{}"))
+
+        assert _violation_paths(producer, consumer) == [(RuleName.TYPE_MISMATCH, "scores{}")]
+
+    def test_fixed_object_producer_properties_must_satisfy_consumer_map_values(self) -> None:
+        producer = create_field(
+            "labels",
+            "object",
+            fields=[create_field("en", "string"), create_field("count", "integer")],
+        )
+        consumer = create_field("labels", "object", values=create_element("string", name="{}"))
+
+        assert _violation_paths(producer, consumer) == [(RuleName.TYPE_MISMATCH, "labels.count")]
