@@ -35,13 +35,9 @@ _COUNTERPART_WARNING = create_violation(
 )
 
 
-def _pair(
-    *violations: Violation,
-    producer_id: str | None = "svc-a/OrderProducer",
-    consumer_id: str | None = "svc-b/OrderConsumer",
-) -> PairViolations:
+def _pair(*violations: Violation, consumer_id: str | None = "svc-b/Consumer") -> PairViolations:
     return PairViolations(
-        producer_id=producer_id, consumer_id=consumer_id, violations=list(violations)
+        producer_id="svc-a/Producer", consumer_id=consumer_id, violations=list(violations)
     )
 
 
@@ -51,12 +47,16 @@ def _report(pairs_by_topic: dict[str, list[PairViolations]]) -> ValidationReport
     )
 
 
+def _fix_labels(output: str) -> list[str]:
+    return [line.strip() for line in output.splitlines() if line.strip().startswith("Fix on")]
+
+
 # "orders" passes; "payments" has one passing and one failing pair.
 _MIXED_REPORT = _report(
     {
         "orders": [_pair()],
         "payments": [
-            _pair(consumer_id="svc-c/PaymentConsumer"),
+            _pair(consumer_id="svc-c/Consumer"),
             _pair(_TYPE_MISMATCH, _NULLABILITY_MISMATCH),
         ],
     }
@@ -80,7 +80,7 @@ class TestPrintValidationReport:
             "\nContract Validation — FAILED\n"
             "\n"
             "  ✗  payments\n"
-            "       svc-a/OrderProducer vs svc-b/OrderConsumer\n"
+            "       svc-a/Producer vs svc-b/Consumer\n"
             "         [CRITICAL] TYPE_MISMATCH @ id\n"
             "         Field 'id' is a 'string' in Producer but Consumer expects a 'integer'.\n"
             "         [CRITICAL] NULLABILITY_MISMATCH @ name\n"
@@ -97,10 +97,10 @@ class TestPrintValidationReport:
             "\nContract Validation — FAILED\n"
             "\n"
             "  ✓  orders\n"
-            "       svc-a/OrderProducer vs svc-b/OrderConsumer\n"
+            "       svc-a/Producer vs svc-b/Consumer\n"
             "  ✗  payments\n"
-            "       svc-a/OrderProducer vs svc-c/PaymentConsumer\n"
-            "       svc-a/OrderProducer vs svc-b/OrderConsumer\n"
+            "       svc-a/Producer vs svc-c/Consumer\n"
+            "       svc-a/Producer vs svc-b/Consumer\n"
             "         [CRITICAL] TYPE_MISMATCH @ id\n"
             "         Field 'id' is a 'string' in Producer but Consumer expects a 'integer'.\n"
             "         [CRITICAL] NULLABILITY_MISMATCH @ name\n"
@@ -119,7 +119,7 @@ class TestPrintValidationReport:
             "\nContract Validation — PASSED\n"
             "\n"
             "  ✓  orders\n"
-            "       svc-a/OrderProducer vs (none)\n"
+            "       svc-a/Producer vs (none)\n"
             "         [WARNING] COUNTERPART_MISMATCH\n"
             "         Topic 'orders' has 1 producer(s) but no matching consumer.\n"
             "\n"
@@ -137,7 +137,7 @@ class TestPrintValidationReport:
             "\nContract Validation — FAILED\n"
             "\n"
             "  ✗  orders\n"
-            "       svc-a/OrderProducer vs svc-b/OrderConsumer\n"
+            "       svc-a/Producer vs svc-b/Consumer\n"
             "         [CRITICAL] TYPE_MISMATCH @ id\n"
             "         Field 'id' is a 'string' in Producer but Consumer expects a 'integer'.\n"
             "\n"
@@ -163,7 +163,7 @@ class TestPrintFixSuggestions:
             {
                 "orders": [_pair()],
                 "payments": [
-                    _pair(consumer_id="svc-c/PaymentConsumer"),
+                    _pair(consumer_id="svc-c/Consumer"),
                     _pair(_TYPE_MISMATCH, _COUNTERPART_WARNING, _NULLABILITY_MISMATCH),
                 ],
             }
@@ -176,7 +176,7 @@ class TestPrintFixSuggestions:
             "\n"
             "  payments\n"
             "\n"
-            "       svc-a/OrderProducer vs svc-b/OrderConsumer\n"
+            "       svc-a/Producer vs svc-b/Consumer\n"
             "\n"
             "         Fix on Producer side — copy & paste to your agent:\n"
             "\n"
@@ -194,10 +194,10 @@ class TestPrintFixSuggestions:
     @pytest.mark.parametrize(
         ("local_name", "consumer_id", "producer_side", "consumer_side"),
         [
-            (None, "svc-b/OrderConsumer", "Producer side", "Consumer side"),
-            ("svc-a", "svc-b/OrderConsumer", "your side (Producer)", "their side (Consumer)"),
-            ("svc-b", "svc-b/OrderConsumer", "their side (Producer)", "your side (Consumer)"),
-            ("svc-a", "svc-a/OrderConsumer", "your side (Producer)", "your side (Consumer)"),
+            (None, "svc-b/Consumer", "Producer side", "Consumer side"),
+            ("svc-a", "svc-b/Consumer", "your side (Producer)", "their side (Consumer)"),
+            ("svc-b", "svc-b/Consumer", "their side (Producer)", "your side (Consumer)"),
+            ("svc-a", "svc-a/Consumer", "your side (Producer)", "your side (Consumer)"),
         ],
     )
     def test_labels_each_side_relative_to_the_local_repository(
@@ -216,7 +216,3 @@ class TestPrintFixSuggestions:
             f"Fix on {producer_side} — copy & paste to your agent:",
             f"Fix on {consumer_side} — copy & paste to your agent:",
         ]
-
-
-def _fix_labels(output: str) -> list[str]:
-    return [line.strip() for line in output.splitlines() if line.strip().startswith("Fix on")]
