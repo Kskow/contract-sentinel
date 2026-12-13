@@ -16,6 +16,7 @@ Extend `SchemaParser` and implement `parse(cls)`. The method receives the decora
 from __future__ import annotations
 
 from contract_sentinel.adapters.schema_parsers.parser import SchemaParser
+from contract_sentinel.domain.participant import get_contract_meta
 from contract_sentinel.domain.schema import (
     ContractField,
     ContractSchema,
@@ -29,7 +30,7 @@ class MyFrameworkParser(SchemaParser):
         self._repository = repository
 
     def parse(self, cls: type) -> ContractSchema:
-        meta = cls.__contract__  # set by the @contract decorator
+        meta = get_contract_meta(cls)  # set by the @contract decorator; never None for scanned classes
         fields: dict[str, ContractField] = {}
 
         # Only list fields that cross the wire for meta.role: skip fields a producer

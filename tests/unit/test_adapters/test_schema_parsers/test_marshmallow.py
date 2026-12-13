@@ -36,6 +36,40 @@ def _fields(schema_class: type) -> dict[str, Any]:
 
 
 class TestMarshmallowParser:
+    def test_inherited_fields_and_meta_are_part_of_the_contract(self) -> None:
+        class CommonOrder(ma.Schema):
+            class Meta:
+                unknown = ma.EXCLUDE
+
+            id = ma.fields.Integer(required=True)
+            amount = ma.fields.Float(required=True)
+
+        @contract(topic="orders.created", role=Role.PRODUCER)
+        class SpecificOrder(CommonOrder):
+            channel = ma.fields.String(required=True)
+            amount = ma.fields.Decimal(as_string=True)  # overrides the parent field
+
+        assert _payload(SpecificOrder) == {
+            "type": "object",
+            "fields": {
+                "id": {"type": "integer", "is_required": True},
+                "amount": {"type": "string"},
+                "channel": {"type": "string", "is_required": True},
+            },
+            "unknown": "ignore",
+        }
+
+    def test_parse_rejects_a_class_that_is_not_decorated_itself(self) -> None:
+        @contract(topic="orders", role=Role.PRODUCER)
+        class OrderSchema(ma.Schema):
+            id = ma.fields.Integer()
+
+        class InternalOrderSchema(OrderSchema):
+            pass
+
+        with pytest.raises(ValueError, match="InternalOrderSchema is not decorated with @contract"):
+            MarshmallowParser(repository="svc").parse(InternalOrderSchema)
+
     def test_parse_wraps_the_payload_in_the_contract_envelope(self) -> None:
         @contract(topic="orders", role=Role.PRODUCER)
         class OrderSchema(ma.Schema):

@@ -5,7 +5,7 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from contract_sentinel.adapters.schema_parsers.parser import SchemaParser
-from contract_sentinel.domain.participant import Role
+from contract_sentinel.domain.participant import Role, get_contract_meta
 from contract_sentinel.domain.schema import (
     ContractField,
     ContractSchema,
@@ -67,7 +67,9 @@ class MarshmallowParser(SchemaParser):
         }
 
     def parse(self, cls: type) -> ContractSchema:
-        meta = cls.__contract__  # type: ignore[attr-defined]  # set by @contract decorator
+        meta = get_contract_meta(cls)
+        if meta is None:
+            raise ValueError(f"{cls.__name__} is not decorated with @contract.")
         # Instantiate: `unknown`, `only` / `exclude` and the load/dump field splits are
         # resolved on the instance, not the class.
         schema: Any = cls()

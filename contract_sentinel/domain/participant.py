@@ -43,3 +43,13 @@ def contract[T](topic: str, role: Role) -> Callable[[type[T]], type[T]]:
         return cls
 
     return decorator
+
+
+def get_contract_meta(cls: type) -> ContractMeta | None:
+    """Return the metadata ``@contract`` set on *cls* itself, or None.
+
+    Reads the class's own namespace, not inherited attributes: a subclass of a contract
+    schema is a contract only when it is decorated too, with its own topic and role.
+    """
+    meta = vars(cls).get("__contract__")
+    return meta if isinstance(meta, ContractMeta) else None

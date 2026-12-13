@@ -78,6 +78,8 @@ class OrderSchema(Schema):
     amount = fields.Float(required=True)
 ```
 
+Inherited fields and `Meta` options are part of the contract, so a shared base schema needs no decorator of its own. A subclass of a `@contract` class is not a contract unless it is decorated too, with its own topic and role.
+
 ### 3. Publish and validate on merge to main
 
 Add a job that runs after your tests pass on `main`. It publishes your updated schemas and then immediately validates all contracts in the registry — catching cross-service breakage the moment it lands:
