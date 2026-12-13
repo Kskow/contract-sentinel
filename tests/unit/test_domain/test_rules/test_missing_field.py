@@ -1,33 +1,23 @@
 from contract_sentinel.domain.rules.missing_field import check_missing_field
+from contract_sentinel.domain.rules.rule import RuleName
+from contract_sentinel.domain.rules.violation import Severity, Violation
 from tests.unit.helpers import create_field
 
 
 class TestMissingField:
     def test_returns_violation_when_consumer_requires_field_absent_from_producer(self) -> None:
-        consumer = create_field()
-
-        violation = check_missing_field("field", consumer)
-
-        assert violation is not None
-        assert violation.to_dict() == {
-            "rule": "MISSING_FIELD",
-            "severity": "CRITICAL",
-            "field_path": "field",
-            "producer": {"exists": False},
-            "consumer": {"is_required": True},
-            "message": "Field 'field' is missing in Producer but required in Consumer.",
-        }
-
-    def test_returns_empty_when_consumer_is_not_required(self) -> None:
-        consumer = create_field(is_required=False)
-
-        assert check_missing_field("field", consumer) is None
-
-    def test_violation_carries_fix_for_each_side(self) -> None:
         violation = check_missing_field("email", create_field(is_required=True))
 
-        assert violation is not None
-        assert violation.producer_fix == "Add 'email' as a required field."
-        assert violation.consumer_fix == (
-            "Give field 'email' a default value, or mark it as not required."
+        assert violation == Violation(
+            rule=RuleName.MISSING_FIELD,
+            severity=Severity.CRITICAL,
+            field_path="email",
+            producer={"exists": False},
+            consumer={"is_required": True},
+            message="Field 'email' is missing in Producer but required in Consumer.",
+            producer_fix="Add 'email' as a required field.",
+            consumer_fix="Give field 'email' a default value, or mark it as not required.",
         )
+
+    def test_returns_none_when_consumer_does_not_require_the_field(self) -> None:
+        assert check_missing_field("email", create_field(is_required=False)) is None

@@ -252,35 +252,25 @@ class TestMarshmallowParser:
             "unknown": "forbid",
         }
 
-    def test_nested_many_produces_array_of_objects(self) -> None:
-        class TagSchema(ma.Schema):
-            label = ma.fields.String(required=True)
-
+    def test_list_of_nested_and_nested_many_produce_the_same_array_of_objects(self) -> None:
         @contract(topic="t", role=Role.PRODUCER)
         class EventSchema(ma.Schema):
-            tags = ma.fields.Nested(TagSchema, many=True)
+            as_list = ma.fields.List(ma.fields.Nested(_TagSchema))
+            as_many = ma.fields.Nested(_TagSchema, many=True)
+            as_many_schema = ma.fields.Nested(_TagSchema(many=True))
 
-        assert _fields(EventSchema)["tags"] == {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "fields": {"label": {"type": "string", "is_required": True}},
-                "unknown": "forbid",
-            },
-        }
-
-    def test_nested_schema_instance_with_many_produces_array_of_objects(self) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class EventSchema(ma.Schema):
-            tags = ma.fields.Nested(_TagSchema(many=True))
-
-        assert _fields(EventSchema)["tags"] == {
+        array_of_tags = {
             "type": "array",
             "items": {
                 "type": "object",
                 "fields": {"label": {"type": "string"}},
                 "unknown": "forbid",
             },
+        }
+        assert _fields(EventSchema) == {
+            "as_list": array_of_tags,
+            "as_many": array_of_tags,
+            "as_many_schema": array_of_tags,
         }
 
     def test_recursive_schema_leaves_the_repeated_level_as_an_open_object(
@@ -329,22 +319,18 @@ class TestMarshmallowParser:
 
         assert list(_fields(PersonSchema)["address"]["fields"]) == ["city"]
 
-    def test_list_of_primitive_produces_array_with_items(self) -> None:
+    def test_list_and_dict_describe_their_items_and_values(self) -> None:
         @contract(topic="t", role=Role.PRODUCER)
         class MySchema(ma.Schema):
             tags = ma.fields.List(ma.fields.String())
+            scores = ma.fields.Dict(keys=ma.fields.String(), values=ma.fields.Integer())
+            payload = ma.fields.Dict()
 
-        assert _fields(MySchema)["tags"] == {"type": "array", "items": {"type": "string"}}
-
-    def test_list_of_nested_has_the_same_shape_as_nested_many(self) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class MySchema(ma.Schema):
-            as_list = ma.fields.List(ma.fields.Nested(_TagSchema))
-            as_many = ma.fields.Nested(_TagSchema, many=True)
-
-        fields = _fields(MySchema)
-
-        assert fields["as_list"] == fields["as_many"]
+        assert _fields(MySchema) == {
+            "tags": {"type": "array", "items": {"type": "string"}},
+            "scores": {"type": "object", "values": {"type": "integer"}},
+            "payload": {"type": "object"},
+        }
 
     def test_list_keeps_nested_list_item_type(self) -> None:
         @contract(topic="t", role=Role.PRODUCER)
@@ -371,13 +357,6 @@ class TestMarshmallowParser:
             {"type": "string", "is_nullable": True},
         ]
 
-    def test_dict_with_primitive_values_produces_map_with_values(self) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class MySchema(ma.Schema):
-            scores = ma.fields.Dict(keys=ma.fields.String(), values=ma.fields.Integer())
-
-        assert _fields(MySchema)["scores"] == {"type": "object", "values": {"type": "integer"}}
-
     def test_dict_with_nested_values_keeps_value_schema_under_values(self) -> None:
         class ItemSchema(ma.Schema):
             count = ma.fields.Integer()
@@ -394,13 +373,6 @@ class TestMarshmallowParser:
                 "unknown": "forbid",
             },
         }
-
-    def test_dict_without_values_is_an_open_map(self) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class MySchema(ma.Schema):
-            payload = ma.fields.Dict()
-
-        assert _fields(MySchema)["payload"] == {"type": "object"}
 
     def test_enum_field_allows_member_names_because_marshmallow_sends_names_by_default(
         self,
@@ -425,19 +397,17 @@ class TestMarshmallowParser:
             "priority": {"type": "integer", "allowed_values": [1, 2]},
         }
 
-    def test_one_of_validator_appears_as_allowed_values(self) -> None:
+    @pytest.mark.parametrize(
+        "validator",
+        [
+            mv.OneOf(["active", "inactive"]),
+            mv.And(mv.Length(min=1), mv.OneOf(["active", "inactive"])),
+        ],
+    )
+    def test_one_of_validator_appears_as_allowed_values(self, validator: mv.Validator) -> None:
         @contract(topic="t", role=Role.PRODUCER)
         class MySchema(ma.Schema):
-            status = ma.fields.String(validate=mv.OneOf(["active", "inactive"]))
-
-        assert _fields(MySchema)["status"]["allowed_values"] == ["active", "inactive"]
-
-    def test_and_validator_extracts_one_of_and_ignores_other_validators(self) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class MySchema(ma.Schema):
-            status = ma.fields.String(
-                validate=mv.And(mv.Length(min=1), mv.OneOf(["active", "inactive"]))
-            )
+            status = ma.fields.String(validate=validator)
 
         assert _fields(MySchema)["status"]["allowed_values"] == ["active", "inactive"]
 

@@ -110,34 +110,16 @@ class TestContractSchema:
         )
 
     @pytest.mark.parametrize(
-        ("topic", "role", "repository", "class_name", "expected_key"),
+        ("topic", "role", "expected_key"),
         [
-            (
-                "orders.created",
-                Role.PRODUCER,
-                "order-service",
-                "OrderSchema",
-                "orders.created/producer/order-service/OrderSchema.json",
-            ),
-            (
-                "orders.created",
-                Role.CONSUMER,
-                "billing-service",
-                "InvoiceSchema",
-                "orders.created/consumer/billing-service/InvoiceSchema.json",
-            ),
-            (
-                "orders/created",
-                Role.PRODUCER,
-                "order-service",
-                "OrderSchema",
-                "orders/created/producer/order-service/OrderSchema.json",
-            ),
+            ("orders.created", Role.PRODUCER, "orders.created/producer/svc/OrderSchema.json"),
+            ("orders.created", Role.CONSUMER, "orders.created/consumer/svc/OrderSchema.json"),
+            ("orders/created", Role.PRODUCER, "orders/created/producer/svc/OrderSchema.json"),
         ],
     )
     def test_to_store_key_builds_topic_role_repository_class_path(
-        self, topic: str, role: Role, repository: str, class_name: str, expected_key: str
+        self, topic: str, role: Role, expected_key: str
     ) -> None:
-        schema = create_schema(topic=topic, role=role, repository=repository, class_name=class_name)
+        schema = create_schema(topic=topic, role=role, repository="svc")
 
         assert schema.to_store_key() == expected_key

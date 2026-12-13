@@ -1,46 +1,41 @@
 import pytest
 
+from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.structure_mismatch import check_structure_mismatch
+from contract_sentinel.domain.rules.violation import Severity, Violation
 from contract_sentinel.domain.schema import ContractField
 from tests.unit.helpers import create_element, create_field
 
-
-def _open_map() -> ContractField:
-    return create_field("object")
-
-
-def _typed_map() -> ContractField:
-    return create_field("object", values=create_element("integer"))
-
-
-def _fixed_schema() -> ContractField:
-    return create_field("object", fields={"id": create_field()})
+_OPEN_MAP = create_field("object")
+_TYPED_MAP = create_field("object", values=create_element("integer"))
+_FIXED_SCHEMA = create_field("object", fields={"id": create_field()})
 
 
 class TestStructureMismatch:
     def test_returns_violation_when_producer_is_open_map_and_consumer_has_fixed_schema(
         self,
     ) -> None:
-        violation = check_structure_mismatch("payload", _open_map(), _fixed_schema())
+        violation = check_structure_mismatch("payload", _OPEN_MAP, _FIXED_SCHEMA)
 
-        assert violation is not None
-        assert violation.to_dict() == {
-            "rule": "STRUCTURE_MISMATCH",
-            "severity": "CRITICAL",
-            "field_path": "payload",
-            "producer": {"structure": "open_map"},
-            "consumer": {"structure": "fixed_schema"},
-            "message": (
+        assert violation == Violation(
+            rule=RuleName.STRUCTURE_MISMATCH,
+            severity=Severity.CRITICAL,
+            field_path="payload",
+            producer={"structure": "open_map"},
+            consumer={"structure": "fixed_schema"},
+            message=(
                 "Field 'payload' is an open map in Producer"
                 " but Consumer expects a fixed-schema object."
             ),
-        }
+            producer_fix="Change field 'payload' to a fixed-schema object.",
+            consumer_fix="Change field 'payload' to an open map.",
+        )
 
     @pytest.mark.parametrize(
         ("producer", "consumer", "producer_shape", "consumer_shape"),
         [
-            (_typed_map(), _fixed_schema(), "typed_map", "fixed_schema"),
-            (_open_map(), _typed_map(), "open_map", "typed_map"),
+            (_TYPED_MAP, _FIXED_SCHEMA, "typed_map", "fixed_schema"),
+            (_OPEN_MAP, _TYPED_MAP, "open_map", "typed_map"),
         ],
     )
     def test_returns_violation_when_producer_is_less_constrained_than_consumer(
@@ -53,34 +48,24 @@ class TestStructureMismatch:
         violation = check_structure_mismatch("payload", producer, consumer)
 
         assert violation is not None
-        assert violation.producer == {"structure": producer_shape}
-        assert violation.consumer == {"structure": consumer_shape}
+        assert (violation.producer, violation.consumer) == (
+            {"structure": producer_shape},
+            {"structure": consumer_shape},
+        )
 
     @pytest.mark.parametrize(
         ("producer", "consumer"),
         [
-            (_fixed_schema(), _open_map()),
-            (_fixed_schema(), _typed_map()),
-            (_typed_map(), _open_map()),
-            (_fixed_schema(), _fixed_schema()),
-            (_typed_map(), _typed_map()),
-            (_open_map(), _open_map()),
+            (_FIXED_SCHEMA, _OPEN_MAP),
+            (_FIXED_SCHEMA, _TYPED_MAP),
+            (_TYPED_MAP, _OPEN_MAP),
+            (_FIXED_SCHEMA, _FIXED_SCHEMA),
+            (_TYPED_MAP, _TYPED_MAP),
+            (_OPEN_MAP, _OPEN_MAP),
+            (_OPEN_MAP, create_field("array", items=create_element())),
         ],
     )
-    def test_returns_empty_when_producer_is_at_least_as_constrained_as_consumer(
+    def test_returns_none_when_producer_is_as_constrained_as_consumer_or_not_both_objects(
         self, producer: ContractField, consumer: ContractField
     ) -> None:
         assert check_structure_mismatch("payload", producer, consumer) is None
-
-    def test_returns_empty_when_types_are_not_both_object(self) -> None:
-        producer = create_field("object")
-        consumer = create_field("array", items=create_element())
-
-        assert check_structure_mismatch("payload", producer, consumer) is None
-
-    def test_violation_carries_fix_for_each_side(self) -> None:
-        violation = check_structure_mismatch("payload", _open_map(), _fixed_schema())
-
-        assert violation is not None
-        assert violation.producer_fix == "Change field 'payload' to a fixed-schema object."
-        assert violation.consumer_fix == "Change field 'payload' to an open map."
