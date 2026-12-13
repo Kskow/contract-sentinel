@@ -37,22 +37,26 @@ def _validate_local_contract(store: ContractStore, local_schema: ContractSchema)
     """Validate one local schema against its counterparts from the store."""
     opposite_role = Role.CONSUMER if local_schema.role is Role.PRODUCER else Role.PRODUCER
     counterparts: list[ContractSchema] = []
-    for key in store.list_files(f"{local_schema.topic}/"):
+    for key in sorted(store.list_files(f"{local_schema.topic}/")):
         # Keys are <topic>/<role>/<repository>/<class>.json; the prefix also matches nested topics.
         topic, role, _, _ = key.rsplit("/", 3)
-        if topic == local_schema.topic and role == opposite_role:
-            counterparts.append(_load(store, key))
+        if topic != local_schema.topic or role != opposite_role:
+            continue
+        if (schema := _load(store, key)) is not None:
+            counterparts.append(schema)
     return validate_contract([local_schema, *counterparts])
 
 
 def validate_published_contracts(store: ContractStore) -> ValidationReport:
     """Validate all contracts already published to the store against each other."""
     by_topic: dict[str, list[ContractSchema]] = defaultdict(list)
-    for key in store.list_files(""):
-        schema = _load(store, key)
-        by_topic[schema.topic].append(schema)
+    for key in sorted(store.list_files("")):
+        if (schema := _load(store, key)) is not None:
+            by_topic[schema.topic].append(schema)
     return ValidationReport(contracts=[validate_contract(schemas) for schemas in by_topic.values()])
 
 
-def _load(store: ContractStore, key: str) -> ContractSchema:
-    return ContractSchema.from_dict(json.loads(store.get_file(key)))
+def _load(store: ContractStore, key: str) -> ContractSchema | None:
+    # None when the contract was deleted between listing and reading, e.g. by a concurrent prune.
+    content = store.get_file(key)
+    return ContractSchema.from_dict(json.loads(content)) if content is not None else None

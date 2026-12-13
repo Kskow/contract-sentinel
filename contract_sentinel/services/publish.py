@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import dataclasses
-import hashlib
 import json
 import logging
 from enum import StrEnum
@@ -43,7 +42,7 @@ class PublishReport:
     """Summary of a publish_contracts run.
 
     published — keys of contracts written for the first time (key did not exist yet).
-    updated   — keys of contracts rewritten because their content hash changed.
+    updated   — keys of contracts rewritten because their content changed.
     unchanged — keys of contracts whose content was identical; no write was made.
     pruned    — keys deleted from the store because they belong to this repository
                 but were not found in the current local scan (renamed / removed class).
@@ -82,7 +81,7 @@ def publish_contracts(
     touching the store.  This prevents a partial publish.
 
     Phase 2 — Write: only reached when all classes parsed successfully.
-    Each contract is compared against its stored hash; the store is written
+    Each contract is compared against its stored content; the store is written
     only when the key is new or the content has changed.  S3 errors here are
     caught per-key and collected in the report — the write phase is best-effort
     because S3 offers no multi-object atomicity.
@@ -143,15 +142,15 @@ def _write_all(
         key = schema.to_store_key()
         try:
             content = json.dumps(schema.to_dict(), sort_keys=True)
-            local_hash = _sha256(content)
+            stored = store.get_file(key)
 
-            if not store.file_exists(key):
+            if stored is None:
                 store.put_file(key, content)
                 logger.info("Published new contract: %s", key)
                 published.append(key)
-            elif _sha256(store.get_file(key)) != local_hash:
+            elif stored != content:
                 store.put_file(key, content)
-                logger.info("Updated contract (hash changed): %s", key)
+                logger.info("Updated contract (content changed): %s", key)
                 updated.append(key)
             else:
                 logger.info("No change, skipping: %s", key)
@@ -191,8 +190,3 @@ def _prune_stale(
                 )
 
     return pruned, failures
-
-
-def _sha256(content: str) -> str:
-    """Return the hex-encoded SHA-256 digest of a UTF-8 string."""
-    return hashlib.sha256(content.encode("utf-8")).hexdigest()

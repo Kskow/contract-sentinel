@@ -37,17 +37,14 @@ class _InMemoryStore(ContractStore):
     def __init__(self, *schemas: ContractSchema) -> None:
         self.files = {schema.to_store_key(): json.dumps(schema.to_dict()) for schema in schemas}
 
-    def get_file(self, key: str) -> str:
-        return self.files[key]
+    def get_file(self, key: str) -> str | None:
+        return self.files.get(key)
 
     def put_file(self, key: str, content: str) -> None:
         self.files[key] = content
 
     def list_files(self, prefix: str) -> list[str]:
         return [key for key in self.files if key.startswith(prefix)]
-
-    def file_exists(self, key: str) -> bool:
-        return key in self.files
 
     def delete_file(self, key: str) -> None:
         del self.files[key]

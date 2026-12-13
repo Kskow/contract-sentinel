@@ -2,7 +2,7 @@
 
 ## Overview
 
-Contract stores live in `contract_sentinel/adapters/`. Each store is a class that extends `ContractStore(ABC)` and implements five methods for reading, writing, and listing contract documents. The store is the only place that imports a cloud provider SDK.
+Contract stores live in `contract_sentinel/adapters/`. Each store is a class that extends `ContractStore(ABC)` and implements four methods for reading, writing, and listing contract documents. The store is the only place that imports a cloud provider SDK.
 
 ---
 
@@ -10,7 +10,7 @@ Contract stores live in `contract_sentinel/adapters/`. Each store is a class tha
 
 **File:** `contract_sentinel/adapters/<provider>_contract_store.py`
 
-Extend `ContractStore` and implement all five abstract methods. The SDK import must be lazy (inside `__init__`) so the module loads safely without the optional extra installed.
+Extend `ContractStore` and implement all four abstract methods. The SDK import must be lazy (inside `__init__`) so the module loads safely without the optional extra installed.
 
 ```python
 from __future__ import annotations
@@ -26,8 +26,8 @@ class MyProviderContractStore(ContractStore):
         self._path = path
         self._client = my_provider_sdk.Client(...)
 
-    def get_file(self, key: str) -> str:
-        """Return the string content stored at *key*."""
+    def get_file(self, key: str) -> str | None:
+        """Return the string content stored at *key*, or None when nothing is stored there."""
         ...
 
     def put_file(self, key: str, content: str) -> None:
@@ -35,11 +35,7 @@ class MyProviderContractStore(ContractStore):
         ...
 
     def list_files(self, prefix: str) -> list[str]:
-        """Return all keys that share *prefix*, ordered by last-modified descending."""
-        ...
-
-    def file_exists(self, key: str) -> bool:
-        """Return True if an object exists at *key*, False otherwise."""
+        """Return all keys that start with *prefix*, in no particular order."""
         ...
 
     def delete_file(self, key: str) -> None:
@@ -48,7 +44,7 @@ class MyProviderContractStore(ContractStore):
 ```
 
 **Method contracts:**
-- `list_files` — must return keys ordered by last-modified **descending** (newest first). The publish service relies on this to resolve the latest contract.
+- `get_file` — must return `None` for a missing key; any other failure raises.
 - `delete_file` — must be a **no-op** when the key does not exist; must not raise.
 - All keys passed to and returned from every method are **relative** — the store prepends any path prefix internally.
 
@@ -113,7 +109,7 @@ all = [
 
 **File:** `tests/integration/test_adapters/test_<provider>_store.py`
 
-Test all five methods against a real or emulated endpoint. Follow the pattern in `tests/integration/test_adapters/test_contract_store.py`.
+Test all four methods against a real or emulated endpoint. Follow the pattern in `tests/integration/test_adapters/test_contract_store.py`.
 
 ```python
 class TestMyProviderContractStore:
@@ -121,10 +117,10 @@ class TestMyProviderContractStore:
         store.put_file("topic/schema.json", '{"key": "value"}')
         assert store.get_file("topic/schema.json") == '{"key": "value"}'
 
-    def test_list_files_returns_newest_first(self, store: MyProviderContractStore) -> None:
-        ...
+    def test_get_file_returns_none_for_missing_key(self, store: MyProviderContractStore) -> None:
+        assert store.get_file("nonexistent/key.json") is None
 
-    def test_file_exists(self, store: MyProviderContractStore) -> None:
+    def test_list_files_returns_keys_under_prefix(self, store: MyProviderContractStore) -> None:
         ...
 
     def test_delete_file(self, store: MyProviderContractStore) -> None:
@@ -138,8 +134,8 @@ class TestMyProviderContractStore:
 
 ## Checklist
 
-- [ ] `contract_sentinel/adapters/<provider>_contract_store.py` — store class created, all five methods implemented
+- [ ] `contract_sentinel/adapters/<provider>_contract_store.py` — store class created, all four methods implemented
 - [ ] `contract_sentinel/factory.py` — `case "my-provider":` branch added with lazy import and `MissingDependencyError`; `UnsupportedStorageError` message updated to list the new option
 - [ ] `pyproject.toml` — new optional dependency group added; SDK included in `all`
-- [ ] `tests/integration/test_adapters/test_<provider>_store.py` — all five methods tested against a real or emulated endpoint
+- [ ] `tests/integration/test_adapters/test_<provider>_store.py` — all four methods tested against a real or emulated endpoint
 - [ ] `just check` passes

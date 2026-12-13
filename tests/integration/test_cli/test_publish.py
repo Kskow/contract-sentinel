@@ -78,7 +78,7 @@ class TestPublishContracts:
             "\n"
         )
 
-        assert s3_store.file_exists("orders/producer/test-repo/OrderSchema.json")
+        assert s3_store.get_file("orders/producer/test-repo/OrderSchema.json") is not None
 
     def test_second_run_is_idempotent(
         self,
@@ -155,7 +155,7 @@ class TestPublishContracts:
             "\n"
         )
 
-        assert not s3_store.file_exists("orders/producer/test-repo/BrokenSchema.json")
+        assert s3_store.get_file("orders/producer/test-repo/BrokenSchema.json") is None
 
     def test_import_failure_aborts_without_pruning_published_contracts(
         self,
@@ -176,7 +176,7 @@ class TestPublishContracts:
             "Error: Could not import 1 file(s); fix them or add them to `exclude`:\n"
             "  schema.py: ModuleNotFoundError: No module named 'not_installed_package'\n"
         )
-        assert s3_store.file_exists("orders/producer/test-repo/OrderSchema.json")
+        assert s3_store.get_file("orders/producer/test-repo/OrderSchema.json") is not None
 
     def test_verbose_flag_reveals_unchanged_schemas(
         self,
@@ -233,8 +233,8 @@ class TestPublishContracts:
             "    ~ orders/producer/test-repo/OrderSchema.json\n"
             "\n"
         )
-        assert not s3_store.file_exists("orders/producer/test-repo/OrderSchema.json")
-        assert s3_store.file_exists("orders/producer/test-repo/OrderSchemaV2.json")
+        assert s3_store.get_file("orders/producer/test-repo/OrderSchema.json") is None
+        assert s3_store.get_file("orders/producer/test-repo/OrderSchemaV2.json") is not None
 
     def test_exits_with_error_when_no_name_is_configured(
         self, tmp_path: Path, cli_env: dict[str, str]

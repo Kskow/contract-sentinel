@@ -14,13 +14,8 @@ class TestS3ContractStore:
 
         assert s3_store.get_file("orders/producer.json") == content
 
-    def test_file_exists_returns_true_after_put(self, s3_store: S3ContractStore) -> None:
-        s3_store.put_file("orders/producer.json", "{}")
-
-        assert s3_store.file_exists("orders/producer.json") is True
-
-    def test_file_exists_returns_false_for_missing_key(self, s3_store: S3ContractStore) -> None:
-        assert s3_store.file_exists("orders/nonexistent.json") is False
+    def test_get_file_returns_none_for_missing_key(self, s3_store: S3ContractStore) -> None:
+        assert s3_store.get_file("orders/nonexistent.json") is None
 
     def test_list_files_returns_all_keys_under_prefix(self, s3_store: S3ContractStore) -> None:
         s3_store.put_file("orders/v1.json", '{"version": "1"}')
@@ -54,4 +49,4 @@ class TestS3ContractStore:
 
         s3_store.delete_file("orders/producer.json")
 
-        assert s3_store.file_exists("orders/producer.json") is False
+        assert s3_store.get_file("orders/producer.json") is None

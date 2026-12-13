@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from http import HTTPStatus
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from mypy_boto3_s3 import S3Client
@@ -11,14 +10,12 @@ if TYPE_CHECKING:
 class ContractStore(ABC):
     """Abstract store for reading and writing contract documents.
 
-    All keys are relative — implementations are responsible for any path
-    prefixing. ``list_files`` returns keys ordered by recency (newest first)
-    so callers can take the first element to resolve the latest contract.
+    All keys are relative — implementations are responsible for any path prefixing.
     """
 
     @abstractmethod
-    def get_file(self, key: str) -> str:
-        """Return the string content stored at *key*."""
+    def get_file(self, key: str) -> str | None:
+        """Return the string content stored at *key*, or None when nothing is stored there."""
         ...
 
     @abstractmethod
@@ -28,12 +25,7 @@ class ContractStore(ABC):
 
     @abstractmethod
     def list_files(self, prefix: str) -> list[str]:
-        """Return all keys that share *prefix*, ordered by last-modified descending."""
-        ...
-
-    @abstractmethod
-    def file_exists(self, key: str) -> bool:
-        """Return True if an object exists at *key*, False otherwise."""
+        """Return all keys that start with *prefix*, in no particular order."""
         ...
 
     @abstractmethod
@@ -55,15 +47,16 @@ class S3ContractStore(ContractStore):
 
     def __init__(self, bucket: str, path: str) -> None:
         import boto3
-        from botocore.exceptions import ClientError
 
         self._bucket = bucket
         self._path = path
         self._client: S3Client = boto3.client("s3")
-        self._client_error: type[BaseException] = ClientError
 
-    def get_file(self, key: str) -> str:
-        response = self._client.get_object(Bucket=self._bucket, Key=self._full_key(key))
+    def get_file(self, key: str) -> str | None:
+        try:
+            response = self._client.get_object(Bucket=self._bucket, Key=self._full_key(key))
+        except self._client.exceptions.NoSuchKey:
+            return None
         return response["Body"].read().decode("utf-8")
 
     def put_file(self, key: str, content: str) -> None:
@@ -75,24 +68,13 @@ class S3ContractStore(ContractStore):
 
     def list_files(self, prefix: str) -> list[str]:
         paginator = self._client.get_paginator("list_objects_v2")
-        objects: list[Any] = []
-        for page in paginator.paginate(Bucket=self._bucket, Prefix=self._full_key(prefix)):
-            objects.extend(page.get("Contents", []))
-
-        objects.sort(key=lambda o: o["LastModified"], reverse=True)
-
         # Strip the path prefix so callers always receive relative keys.
         strip_len = len(self._path) + 1  # +1 for the "/" separator
-        return [o["Key"][strip_len:] for o in objects]
-
-    def file_exists(self, key: str) -> bool:
-        try:
-            self._client.head_object(Bucket=self._bucket, Key=self._full_key(key))
-            return True
-        except self._client_error as exc:
-            if exc.response["Error"]["Code"] == str(HTTPStatus.NOT_FOUND.value):  # type: ignore[attr-defined]
-                return False
-            raise
+        return [
+            obj["Key"][strip_len:]
+            for page in paginator.paginate(Bucket=self._bucket, Prefix=self._full_key(prefix))
+            for obj in page.get("Contents", [])
+        ]
 
     def delete_file(self, key: str) -> None:
         self._client.delete_object(Bucket=self._bucket, Key=self._full_key(key))
