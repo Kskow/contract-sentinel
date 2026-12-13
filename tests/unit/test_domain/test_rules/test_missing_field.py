@@ -8,7 +8,7 @@ class TestMissingFieldRule:
     def test_returns_violation_when_consumer_requires_field_absent_from_producer(self) -> None:
         consumer = create_field()
 
-        violations = MissingFieldRule().check(consumer)
+        violations = MissingFieldRule().check("field", consumer)
 
         assert len(violations) == 1
         assert violations[0].to_dict() == {
@@ -23,7 +23,7 @@ class TestMissingFieldRule:
     def test_returns_empty_when_consumer_is_not_required(self) -> None:
         consumer = create_field(is_required=False)
 
-        assert MissingFieldRule().check(consumer) == []
+        assert MissingFieldRule().check("field", consumer) == []
 
     def test_suggest_fix_returns_add_field_instructions(self) -> None:
         violation = create_violation(RuleName.MISSING_FIELD, field_path="email")

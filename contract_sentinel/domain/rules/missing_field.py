@@ -17,11 +17,10 @@ class MissingFieldRule:
     engine calls it directly for consumer-only fields.
     """
 
-    def check(self, consumer: ContractField) -> list[Violation]:
+    def check(self, field_path: str, consumer: ContractField) -> list[Violation]:
         if not consumer.is_required:
             return []
 
-        field_path = consumer.name
         return [
             Violation(
                 rule=RuleName.MISSING_FIELD,

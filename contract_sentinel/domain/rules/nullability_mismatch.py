@@ -13,11 +13,12 @@ if TYPE_CHECKING:
 class NullabilityMismatchRule(Rule):
     """Fails when the producer allows null but the consumer does not."""
 
-    def check(self, producer: ContractField, consumer: ContractField) -> list[Violation]:
+    def check(
+        self, field_path: str, producer: ContractField, consumer: ContractField
+    ) -> list[Violation]:
         if not producer.is_nullable or consumer.is_nullable:
             return []
 
-        field_path = producer.name
         return [
             Violation(
                 rule=RuleName.NULLABILITY_MISMATCH,

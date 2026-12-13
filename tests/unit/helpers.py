@@ -7,7 +7,6 @@ from contract_sentinel.domain.rules.violation import Violation
 if TYPE_CHECKING:
     from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.schema import (
-    ARRAY_ITEM_NAME,
     ContractField,
     ContractSchema,
     UnknownFieldBehaviour,
@@ -33,19 +32,17 @@ def create_violation(
 
 
 def create_field(
-    name: str = "field",
     type: str = "string",
     *,
     is_required: bool = True,
     is_nullable: bool = False,
     allowed_values: list | None = None,
-    fields: list[ContractField] | None = None,
+    fields: dict[str, ContractField] | None = None,
     unknown: UnknownFieldBehaviour | None = None,
     items: ContractField | None = None,
     values: ContractField | None = None,
 ) -> ContractField:
     return ContractField(
-        name=name,
         type=type,
         is_required=is_required,
         is_nullable=is_nullable,
@@ -60,16 +57,15 @@ def create_field(
 def create_element(
     type: str = "string",
     *,
-    name: str = ARRAY_ITEM_NAME,
     is_nullable: bool = False,
     allowed_values: list | None = None,
-    fields: list[ContractField] | None = None,
+    fields: dict[str, ContractField] | None = None,
     unknown: UnknownFieldBehaviour | None = None,
     items: ContractField | None = None,
     values: ContractField | None = None,
 ) -> ContractField:
+    """An array item or map value: like a property, but never required."""
     return create_field(
-        name,
         type,
         is_required=False,
         is_nullable=is_nullable,
@@ -82,7 +78,7 @@ def create_element(
 
 
 def create_schema(
-    fields: list[ContractField] | None = None,
+    fields: dict[str, ContractField] | None = None,
     *,
     topic: str = "orders",
     role: str = "producer",
@@ -95,6 +91,5 @@ def create_schema(
         role=role,
         repository=repository,
         class_name=class_name,
-        unknown=unknown,
-        fields=fields or [],
+        payload=ContractField("object", fields=fields or {}, unknown=unknown),
     )

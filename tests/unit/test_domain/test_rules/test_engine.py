@@ -21,19 +21,19 @@ def _violation(field_path: str = "field") -> Violation:
 
 
 def _producer(
-    fields_list: list[ContractField],
+    fields: dict[str, ContractField],
     unknown: UnknownFieldBehaviour = UnknownFieldBehaviour.FORBID,
     repository: str = "producer-repo",
 ) -> ContractSchema:
-    return create_schema(fields_list, role="producer", unknown=unknown, repository=repository)
+    return create_schema(fields, role="producer", unknown=unknown, repository=repository)
 
 
 def _consumer(
-    fields_list: list[ContractField],
+    fields: dict[str, ContractField],
     unknown: UnknownFieldBehaviour = UnknownFieldBehaviour.FORBID,
     repository: str = "consumer-repo",
 ) -> ContractSchema:
-    return create_schema(fields_list, role="consumer", unknown=unknown, repository=repository)
+    return create_schema(fields, role="consumer", unknown=unknown, repository=repository)
 
 
 def _mock_rule(return_value: list[Violation] | None = None) -> MagicMock:
@@ -46,8 +46,8 @@ class TestValidateContract:
     def test_splits_mixed_list_by_role_before_validating(self) -> None:
         result = validate_contract(
             [
-                _producer([create_field(name="id", type="string")]),
-                _consumer([create_field(name="id", type="string")]),
+                _producer({"id": create_field(type="string")}),
+                _consumer({"id": create_field(type="string")}),
             ]
         )
 
@@ -67,7 +67,7 @@ class TestValidateContract:
         rule = _mock_rule()
 
         with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule]):
-            result = validate_contract([_producer([create_field(name="id", type="string")])])
+            result = validate_contract([_producer({"id": create_field(type="string")})])
 
         assert result.to_dict() == {
             "topic": "orders",
@@ -95,7 +95,7 @@ class TestValidateContract:
         rule = _mock_rule()
 
         with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule]):
-            result = validate_contract([_consumer([create_field(name="id", type="string")])])
+            result = validate_contract([_consumer({"id": create_field(type="string")})])
 
         assert result.to_dict() == {
             "topic": "orders",
@@ -120,9 +120,9 @@ class TestValidateContract:
         assert rule.check.call_count == 0
 
     def test_runs_pairwise_validation_for_every_producer_consumer_combination(self) -> None:
-        p1 = _producer([create_field(name="id", type="string")], repository="p1-repo")
-        c1 = _consumer([create_field(name="id", type="string")], repository="c1-repo")
-        c2 = _consumer([create_field(name="id", type="string")], repository="c2-repo")
+        p1 = _producer({"id": create_field(type="string")}, repository="p1-repo")
+        c1 = _consumer({"id": create_field(type="string")}, repository="c1-repo")
+        c2 = _consumer({"id": create_field(type="string")}, repository="c2-repo")
 
         rule = _mock_rule()
         with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule]):
@@ -133,52 +133,54 @@ class TestValidateContract:
     def test_every_rule_is_called_for_a_matched_field(self) -> None:
         rule_a = _mock_rule()
         rule_b = _mock_rule()
-        p_field = create_field(name="id", type="string")
-        c_field = create_field(name="id", type="string")
+        p_field = create_field(type="string")
+        c_field = create_field(type="string")
 
         with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule_a, rule_b]):
-            validate_contract([_producer([p_field]), _consumer([c_field])])
+            validate_contract([_producer({"id": p_field}), _consumer({"id": c_field})])
 
-        rule_a.check.assert_called_once_with(p_field, c_field)
-        rule_b.check.assert_called_once_with(p_field, c_field)
+        rule_a.check.assert_called_once_with("id", p_field, c_field)
+        rule_b.check.assert_called_once_with("id", p_field, c_field)
 
     def test_every_rule_is_called_for_each_field_independently(self) -> None:
         rule = _mock_rule()
-        p_id = create_field(name="id", type="string")
-        p_name = create_field(name="name", type="string")
-        c_id = create_field(name="id", type="string")
-        c_name = create_field(name="name", type="string")
+        p_id = create_field(type="string")
+        p_name = create_field(type="string")
+        c_id = create_field(type="string")
+        c_name = create_field(type="string")
 
         with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule]):
-            validate_contract([_producer([p_id, p_name]), _consumer([c_id, c_name])])
+            validate_contract(
+                [_producer({"id": p_id, "name": p_name}), _consumer({"id": c_id, "name": c_name})]
+            )
 
         assert rule.check.call_count == 2
-        rule.check.assert_any_call(p_id, c_id)
-        rule.check.assert_any_call(p_name, c_name)
+        rule.check.assert_any_call("id", p_id, c_id)
+        rule.check.assert_any_call("name", p_name, c_name)
 
     def test_matched_field_rules_are_not_called_for_consumer_only_field(self) -> None:
         rule = _mock_rule()
-        c_field = create_field(name="extra", type="string", is_required=False)
+        c_field = create_field(type="string", is_required=False)
 
         with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule]):
-            validate_contract([_producer([]), _consumer([c_field])])
+            validate_contract([_producer({}), _consumer({"extra": c_field})])
 
         rule.check.assert_not_called()
 
     def test_matched_field_rules_are_not_called_for_producer_only_field(self) -> None:
         rule = _mock_rule()
-        p_field = create_field(name="extra", type="string")
+        p_field = create_field(type="string")
 
         with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule]):
             validate_contract(
-                [_producer([p_field]), _consumer([], unknown=UnknownFieldBehaviour.IGNORE)]
+                [_producer({"extra": p_field}), _consumer({}, unknown=UnknownFieldBehaviour.IGNORE)]
             )
 
         rule.check.assert_not_called()
 
     def test_fires_missing_field_when_consumer_requires_field_absent_from_producer(self) -> None:
         result = validate_contract(
-            [_producer([]), _consumer([create_field(name="email", type="string")])]
+            [_producer({}), _consumer({"email": create_field(type="string")})]
         )
 
         assert [violation.rule for violation in result.pairs[0].violations] == [
@@ -192,8 +194,8 @@ class TestValidateContract:
         with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule]):
             result = validate_contract(
                 [
-                    _producer([create_field(name="id", type="string")]),
-                    _consumer([create_field(name="id", type="string")]),
+                    _producer({"id": create_field(type="string")}),
+                    _consumer({"id": create_field(type="string")}),
                 ]
             )
 
@@ -218,8 +220,8 @@ class TestValidateContract:
         with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule]):
             result = validate_contract(
                 [
-                    _producer([create_field(name="id", type="string"), create_field(name="name")]),
-                    _consumer([create_field(name="id", type="string"), create_field(name="name")]),
+                    _producer({"id": create_field(type="string"), "name": create_field()}),
+                    _consumer({"id": create_field(type="string"), "name": create_field()}),
                 ]
             )
 
@@ -237,24 +239,22 @@ class TestValidateContract:
 
     def test_violation_path_is_prefixed_at_depth_1(self) -> None:
         producer = _producer(
-            [
-                create_field(
-                    name="address",
+            {
+                "address": create_field(
                     type="object",
-                    fields=[create_field(name="lat", type="string")],
+                    fields={"lat": create_field(type="string")},
                     unknown=UnknownFieldBehaviour.FORBID,
                 )
-            ]
+            }
         )
         consumer = _consumer(
-            [
-                create_field(
-                    name="address",
+            {
+                "address": create_field(
                     type="object",
-                    fields=[create_field(name="lat", type="number")],
+                    fields={"lat": create_field(type="number")},
                     unknown=UnknownFieldBehaviour.FORBID,
                 )
-            ]
+            }
         )
 
         result = validate_contract([producer, consumer])
@@ -285,38 +285,34 @@ class TestValidateContract:
 
     def test_violation_path_is_prefixed_at_depth_2(self) -> None:
         producer = _producer(
-            [
-                create_field(
-                    name="address",
+            {
+                "address": create_field(
                     type="object",
-                    fields=[
-                        create_field(
-                            name="location",
+                    fields={
+                        "location": create_field(
                             type="object",
-                            fields=[create_field(name="lat", type="string")],
+                            fields={"lat": create_field(type="string")},
                             unknown=UnknownFieldBehaviour.FORBID,
                         )
-                    ],
+                    },
                     unknown=UnknownFieldBehaviour.FORBID,
                 )
-            ]
+            }
         )
         consumer = _consumer(
-            [
-                create_field(
-                    name="address",
+            {
+                "address": create_field(
                     type="object",
-                    fields=[
-                        create_field(
-                            name="location",
+                    fields={
+                        "location": create_field(
                             type="object",
-                            fields=[create_field(name="lat", type="number")],
+                            fields={"lat": create_field(type="number")},
                             unknown=UnknownFieldBehaviour.FORBID,
                         )
-                    ],
+                    },
                     unknown=UnknownFieldBehaviour.FORBID,
                 )
-            ]
+            }
         )
 
         result = validate_contract([producer, consumer])
@@ -347,16 +343,15 @@ class TestValidateContract:
 
     def test_skips_recursion_when_field_types_differ(self) -> None:
         producer = _producer(
-            [
-                create_field(
-                    name="data",
+            {
+                "data": create_field(
                     type="object",
-                    fields=[create_field(name="id", type="string")],
+                    fields={"id": create_field(type="string")},
                     unknown=UnknownFieldBehaviour.FORBID,
                 )
-            ]
+            }
         )
-        consumer = _consumer([create_field(name="data", type="array")])
+        consumer = _consumer({"data": create_field(type="array")})
 
         result = validate_contract([producer, consumer])
 
@@ -386,16 +381,15 @@ class TestValidateContract:
 
     def test_skips_recursion_when_one_side_has_no_sub_fields(self) -> None:
         producer = _producer(
-            [
-                create_field(
-                    name="data",
+            {
+                "data": create_field(
                     type="object",
-                    fields=[create_field(name="id", type="string")],
+                    fields={"id": create_field(type="string")},
                     unknown=UnknownFieldBehaviour.FORBID,
                 )
-            ]
+            }
         )
-        consumer = _consumer([create_field(name="data", type="object")])
+        consumer = _consumer({"data": create_field(type="object")})
 
         result = validate_contract([producer, consumer])
 
@@ -413,10 +407,10 @@ class TestValidateContract:
 
     def test_fires_when_producer_only_field_and_consumer_forbids_unknowns(self) -> None:
         producer = _producer(
-            [create_field(name="internal_id", type="string")],
+            {"internal_id": create_field(type="string")},
             unknown=UnknownFieldBehaviour.FORBID,
         )
-        consumer = _consumer([], unknown=UnknownFieldBehaviour.FORBID)
+        consumer = _consumer({}, unknown=UnknownFieldBehaviour.FORBID)
 
         result = validate_contract([producer, consumer])
 
@@ -447,8 +441,8 @@ class TestValidateContract:
     def test_silent_when_consumer_ignores_unknowns(self) -> None:
         result = validate_contract(
             [
-                _producer([create_field(name="internal_id", type="string")]),
-                _consumer([], unknown=UnknownFieldBehaviour.IGNORE),
+                _producer({"internal_id": create_field(type="string")}),
+                _consumer({}, unknown=UnknownFieldBehaviour.IGNORE),
             ]
         )
 
@@ -467,8 +461,8 @@ class TestValidateContract:
     def test_silent_when_consumer_allows_unknowns(self) -> None:
         result = validate_contract(
             [
-                _producer([create_field(name="internal_id", type="string")]),
-                _consumer([], unknown=UnknownFieldBehaviour.ALLOW),
+                _producer({"internal_id": create_field(type="string")}),
+                _consumer({}, unknown=UnknownFieldBehaviour.ALLOW),
             ]
         )
 
@@ -487,16 +481,15 @@ class TestValidateContract:
     def test_fires_structure_mismatch_when_producer_open_map_and_consumer_fixed_schema(
         self,
     ) -> None:
-        producer = _producer([create_field(name="payload", type="object", fields=None)])
+        producer = _producer({"payload": create_field(type="object", fields=None)})
         consumer = _consumer(
-            [
-                create_field(
-                    name="payload",
+            {
+                "payload": create_field(
                     type="object",
-                    fields=[create_field(name="id", type="string")],
+                    fields={"id": create_field(type="string")},
                     unknown=UnknownFieldBehaviour.FORBID,
                 )
-            ]
+            }
         )
 
         result = validate_contract([producer, consumer])
@@ -526,8 +519,12 @@ class TestValidateContract:
         }
 
 
-def _violation_paths(producer_field: ContractField, consumer_field: ContractField) -> list:
-    report = validate_contract([_producer([producer_field]), _consumer([consumer_field])])
+def _violation_paths(
+    name: str, producer_field: ContractField, consumer_field: ContractField
+) -> list:
+    report = validate_contract(
+        [_producer({name: producer_field}), _consumer({name: consumer_field})]
+    )
     return [(violation.rule, violation.field_path) for violation in report.pairs[0].violations]
 
 
@@ -535,63 +532,67 @@ class TestNestedStructures:
     def test_map_of_objects_producer_against_fixed_object_consumer_is_a_structure_mismatch(
         self,
     ) -> None:
-        item = [create_field("count", "integer")]
-        producer = create_field(
-            "inventory", "object", values=create_element("object", name="{}", fields=item)
-        )
-        consumer = create_field("inventory", "object", fields=item)
+        item = {"count": create_field("integer")}
+        producer = create_field("object", values=create_element("object", fields=item))
+        consumer = create_field("object", fields=item)
 
-        assert _violation_paths(producer, consumer) == [(RuleName.STRUCTURE_MISMATCH, "inventory")]
+        assert _violation_paths("inventory", producer, consumer) == [
+            (RuleName.STRUCTURE_MISMATCH, "inventory")
+        ]
 
     def test_array_item_types_are_compared_at_every_depth(self) -> None:
         producer = create_field(
-            "matrix", "array", items=create_element("array", items=create_element("integer"))
+            "array", items=create_element("array", items=create_element("integer"))
         )
         consumer = create_field(
-            "matrix", "array", items=create_element("array", items=create_element("string"))
+            "array", items=create_element("array", items=create_element("string"))
         )
 
-        assert _violation_paths(producer, consumer) == [(RuleName.TYPE_MISMATCH, "matrix[][]")]
+        assert _violation_paths("matrix", producer, consumer) == [
+            (RuleName.TYPE_MISMATCH, "matrix[][]")
+        ]
 
     def test_array_item_allowed_values_and_nullability_are_compared(self) -> None:
         producer = create_field(
-            "colors",
             "array",
             items=create_element(allowed_values=["RED", "PINK"], is_nullable=True),
         )
-        consumer = create_field("colors", "array", items=create_element(allowed_values=["RED"]))
+        consumer = create_field("array", items=create_element(allowed_values=["RED"]))
 
-        assert _violation_paths(producer, consumer) == [
+        assert _violation_paths("colors", producer, consumer) == [
             (RuleName.NULLABILITY_MISMATCH, "colors[]"),
             (RuleName.ALLOWED_VALUES_MISMATCH, "colors[]"),
         ]
 
     def test_array_of_objects_paths_include_item_marker(self) -> None:
         producer = create_field(
-            "tags",
             "array",
-            items=create_element("object", fields=[create_field("label", "integer")]),
+            items=create_element("object", fields={"label": create_field("integer")}),
         )
         consumer = create_field(
-            "tags",
             "array",
-            items=create_element("object", fields=[create_field("label", "string")]),
+            items=create_element("object", fields={"label": create_field("string")}),
         )
 
-        assert _violation_paths(producer, consumer) == [(RuleName.TYPE_MISMATCH, "tags[].label")]
+        assert _violation_paths("tags", producer, consumer) == [
+            (RuleName.TYPE_MISMATCH, "tags[].label")
+        ]
 
     def test_map_values_are_compared(self) -> None:
-        producer = create_field("scores", "object", values=create_element("number", name="{}"))
-        consumer = create_field("scores", "object", values=create_element("integer", name="{}"))
+        producer = create_field("object", values=create_element("number"))
+        consumer = create_field("object", values=create_element("integer"))
 
-        assert _violation_paths(producer, consumer) == [(RuleName.TYPE_MISMATCH, "scores{}")]
+        assert _violation_paths("scores", producer, consumer) == [
+            (RuleName.TYPE_MISMATCH, "scores{}")
+        ]
 
     def test_fixed_object_producer_properties_must_satisfy_consumer_map_values(self) -> None:
         producer = create_field(
-            "labels",
             "object",
-            fields=[create_field("en", "string"), create_field("count", "integer")],
+            fields={"en": create_field("string"), "count": create_field("integer")},
         )
-        consumer = create_field("labels", "object", values=create_element("string", name="{}"))
+        consumer = create_field("object", values=create_element("string"))
 
-        assert _violation_paths(producer, consumer) == [(RuleName.TYPE_MISMATCH, "labels.count")]
+        assert _violation_paths("labels", producer, consumer) == [
+            (RuleName.TYPE_MISMATCH, "labels.count")
+        ]

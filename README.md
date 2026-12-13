@@ -144,7 +144,7 @@ The type follows the wire format: `UUID`, `Email`, `URL`, `IP*` and temporal fie
 
 **Skipped with a warning** (no contract entry, so mismatches in them are not caught): `Tuple`, `Method`, `Function`, `Raw`, `Constant`, `TimeDelta`, `Pluck`, custom field classes, and `Enum(by_value=True)` with mixed value types.
 
-**Upgrading:** republish contracts after upgrading. Contracts published by an older version still list fields that are no longer part of the contract (e.g. a producer's `load_only` fields), so results can be wrong in either direction until each service publishes again.
+**Upgrading:** stored contracts carry a `format_version`. Validation stops with an error naming any contract written in a different format — republish it with `sentinel publish-contracts` (publishing overwrites the old file).
 
 ---
 

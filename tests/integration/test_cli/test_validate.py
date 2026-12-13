@@ -33,8 +33,11 @@ def _producer(field_type: str = "integer") -> ContractSchema:
         role="producer",
         repository="orders-service",
         class_name="OrderProducerSchema",
-        unknown=UnknownFieldBehaviour.FORBID,
-        fields=[ContractField(name="id", type=field_type, is_required=True, is_nullable=False)],
+        payload=ContractField(
+            "object",
+            fields={"id": ContractField(field_type, is_required=True)},
+            unknown=UnknownFieldBehaviour.FORBID,
+        ),
     )
 
 
@@ -44,8 +47,11 @@ def _consumer() -> ContractSchema:
         role="consumer",
         repository="test-repo",
         class_name="OrderConsumerSchema",
-        unknown=UnknownFieldBehaviour.FORBID,
-        fields=[ContractField(name="id", type="integer", is_required=True, is_nullable=False)],
+        payload=ContractField(
+            "object",
+            fields={"id": ContractField("integer", is_required=True)},
+            unknown=UnknownFieldBehaviour.FORBID,
+        ),
     )
 
 

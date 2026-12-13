@@ -29,18 +29,15 @@ class MyFrameworkParser(SchemaParser):
 
     def parse(self, cls: type) -> ContractSchema:
         meta = cls.__contract__  # set by the @contract decorator
-        fields: list[ContractField] = []
+        fields: dict[str, ContractField] = {}
 
         # Only list fields that cross the wire for meta.role: skip fields a producer
-        # never serialises, and fields a consumer never deserialises.
+        # never serialises, and fields a consumer never deserialises. Keys are wire names.
         for field_name, field_obj in cls.<framework_fields_accessor>.items():
-            fields.append(
-                ContractField(
-                    name=field_name,
-                    type=<resolve_type(field_obj)>,
-                    is_required=<bool>,
-                    is_nullable=<bool>,
-                )
+            fields[field_name] = ContractField(
+                type=<resolve_type(field_obj)>,
+                is_required=<bool>,
+                is_nullable=<bool>,
             )
 
         return ContractSchema(
@@ -48,8 +45,7 @@ class MyFrameworkParser(SchemaParser):
             role=meta.role.value,
             repository=self._repository,
             class_name=cls.__name__,
-            unknown=UnknownFieldBehaviour.FORBID,
-            fields=fields,
+            payload=ContractField("object", fields=fields, unknown=UnknownFieldBehaviour.FORBID),
         )
 ```
 

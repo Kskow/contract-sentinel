@@ -26,16 +26,19 @@ if TYPE_CHECKING:
 
 
 class MyNewRule(Rule):
-    def check(self, producer: ContractField, consumer: ContractField) -> list[Violation]:
+    def check(
+        self, field_path: str, producer: ContractField, consumer: ContractField
+    ) -> list[Violation]:
+        # field_path is built by the engine, e.g. "address.city", "tags[]" or "scores{}".
         # ... your logic
         return [
             Violation(
                 rule=RuleName.MY_NEW_RULE,
                 severity="CRITICAL",          # "CRITICAL" or "WARNING"
-                field_path=producer.name,
+                field_path=field_path,
                 producer={...},               # only the fields relevant to this rule
                 consumer={...},
-                message=f"Field '{producer.name}' ...",
+                message=f"Field '{field_path}' ...",
             )
         ]
 
@@ -131,7 +134,7 @@ class TestMyNewRule:
         producer = create_field(...)
         consumer = create_field(...)
 
-        violations = MyNewRule().check(producer, consumer)
+        violations = MyNewRule().check("field", producer, consumer)
 
         assert len(violations) == 1
         assert violations[0].to_dict() == {

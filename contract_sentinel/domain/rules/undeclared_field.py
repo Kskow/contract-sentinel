@@ -24,12 +24,11 @@ class UndeclaredFieldRule:
     """
 
     def check(
-        self, producer: ContractField, unknown: UnknownFieldBehaviour | None
+        self, field_path: str, producer: ContractField, unknown: UnknownFieldBehaviour | None
     ) -> list[Violation]:
         if unknown != UnknownFieldBehaviour.FORBID:
             return []
 
-        field_path = producer.name
         return [
             Violation(
                 rule=RuleName.UNDECLARED_FIELD,

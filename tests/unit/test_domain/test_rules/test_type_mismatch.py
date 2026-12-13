@@ -9,7 +9,7 @@ class TestTypeMismatchRule:
         producer = create_field(type="string")
         consumer = create_field(type="integer")
 
-        violations = TypeMismatchRule().check(producer, consumer)
+        violations = TypeMismatchRule().check("field", producer, consumer)
 
         assert len(violations) == 1
         assert violations[0].to_dict() == {
@@ -24,13 +24,13 @@ class TestTypeMismatchRule:
     def test_returns_empty_when_types_match(self) -> None:
         f = create_field(type="string")
 
-        assert TypeMismatchRule().check(f, f) == []
+        assert TypeMismatchRule().check("field", f, f) == []
 
     def test_returns_empty_when_both_are_objects(self) -> None:
         # Object-level type match; sub-field differences handled by NestedFieldRule.
         f = create_field(type="object")
 
-        assert TypeMismatchRule().check(f, f) == []
+        assert TypeMismatchRule().check("field", f, f) == []
 
     def test_suggest_fix_returns_type_change_instructions(self) -> None:
         violation = create_violation(

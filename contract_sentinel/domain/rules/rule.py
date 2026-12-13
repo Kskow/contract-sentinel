@@ -29,7 +29,9 @@ class Rule(ABC):
     """
 
     @abstractmethod
-    def check(self, producer: ContractField, consumer: ContractField) -> list[Violation]: ...
+    def check(
+        self, field_path: str, producer: ContractField, consumer: ContractField
+    ) -> list[Violation]: ...
 
     def suggest_fix(self, violation: Violation) -> FixSuggestion | None:
         return None

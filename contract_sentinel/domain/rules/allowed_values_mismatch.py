@@ -16,11 +16,12 @@ class AllowedValuesMismatchRule(Rule):
     Consumer-driven: a producer restriction the consumer doesn't declare is ignored.
     """
 
-    def check(self, producer: ContractField, consumer: ContractField) -> list[Violation]:
+    def check(
+        self, field_path: str, producer: ContractField, consumer: ContractField
+    ) -> list[Violation]:
         if consumer.allowed_values is None:
             return []
 
-        field_path = producer.name
         if producer.allowed_values is None:
             return [
                 Violation(

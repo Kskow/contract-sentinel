@@ -237,8 +237,8 @@ class TestPublishContracts:
         store.put_file.assert_not_called()
 
     def test_updates_contract_when_content_hash_has_changed(self) -> None:
-        current_schema = create_schema(fields=[create_field("id", "string")])
-        stored_schema = create_schema(fields=[create_field("id", "integer")])
+        current_schema = create_schema(fields={"id": create_field("string")})
+        stored_schema = create_schema(fields={"id": create_field("integer")})
         store = _store(exists=True, stored_schema=stored_schema)
 
         result = publish_contracts(

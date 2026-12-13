@@ -8,10 +8,10 @@ from tests.unit.helpers import create_field, create_violation
 
 class TestAllowedValuesMismatchRule:
     def test_returns_violation_when_producer_emits_unaccepted_values(self) -> None:
-        producer = create_field("status", allowed_values=["active", "inactive", "deleted"])
-        consumer = create_field("status", allowed_values=["active", "inactive"])
+        producer = create_field(allowed_values=["active", "inactive", "deleted"])
+        consumer = create_field(allowed_values=["active", "inactive"])
 
-        violations = AllowedValuesMismatchRule().check(producer, consumer)
+        violations = AllowedValuesMismatchRule().check("status", producer, consumer)
 
         assert len(violations) == 1
         assert violations[0].to_dict() == {
@@ -27,21 +27,21 @@ class TestAllowedValuesMismatchRule:
         }
 
     def test_returns_empty_when_producer_values_are_subset_of_consumer(self) -> None:
-        producer = create_field("status", allowed_values=["active", "inactive"])
-        consumer = create_field("status", allowed_values=["active", "inactive", "pending"])
+        producer = create_field(allowed_values=["active", "inactive"])
+        consumer = create_field(allowed_values=["active", "inactive", "pending"])
 
-        assert AllowedValuesMismatchRule().check(producer, consumer) == []
+        assert AllowedValuesMismatchRule().check("status", producer, consumer) == []
 
     def test_returns_empty_when_values_are_equal(self) -> None:
-        field = create_field("status", allowed_values=["active", "inactive"])
+        field = create_field(allowed_values=["active", "inactive"])
 
-        assert AllowedValuesMismatchRule().check(field, field) == []
+        assert AllowedValuesMismatchRule().check("status", field, field) == []
 
     def test_returns_violation_when_producer_unconstrained_but_consumer_constrained(self) -> None:
-        producer = create_field("status")
-        consumer = create_field("status", allowed_values=["active"])
+        producer = create_field()
+        consumer = create_field(allowed_values=["active"])
 
-        violations = AllowedValuesMismatchRule().check(producer, consumer)
+        violations = AllowedValuesMismatchRule().check("status", producer, consumer)
 
         assert len(violations) == 1
         assert violations[0].to_dict() == {
@@ -58,10 +58,10 @@ class TestAllowedValuesMismatchRule:
         }
 
     def test_handles_unhashable_allowed_values(self) -> None:
-        producer = create_field("config", "object", allowed_values=[{"mode": "a"}, {"mode": "b"}])
-        consumer = create_field("config", "object", allowed_values=[{"mode": "a"}])
+        producer = create_field("object", allowed_values=[{"mode": "a"}, {"mode": "b"}])
+        consumer = create_field("object", allowed_values=[{"mode": "a"}])
 
-        violations = AllowedValuesMismatchRule().check(producer, consumer)
+        violations = AllowedValuesMismatchRule().check("config", producer, consumer)
 
         assert violations[0].message == (
             "Field 'config' Producer can emit [{'mode': 'b'}]"
@@ -69,10 +69,10 @@ class TestAllowedValuesMismatchRule:
         )
 
     def test_returns_empty_when_consumer_has_no_allowed_values(self) -> None:
-        producer = create_field("status", allowed_values=["active"])
-        consumer = create_field("status")
+        producer = create_field(allowed_values=["active"])
+        consumer = create_field()
 
-        assert AllowedValuesMismatchRule().check(producer, consumer) == []
+        assert AllowedValuesMismatchRule().check("status", producer, consumer) == []
 
     def test_suggest_fix_when_producer_unconstrained(self) -> None:
         violation = create_violation(

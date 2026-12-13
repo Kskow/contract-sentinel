@@ -1,25 +1,10 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any, NamedTuple
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from contract_sentinel.domain.schema import (
-        ContractField,
-        ContractSchema,
-        UnknownFieldBehaviour,
-    )
-
-
-class ResolvedFieldType(NamedTuple):
-    """The type-dependent part of a ContractField; see ContractField for each attribute."""
-
-    type: str
-    allowed_values: list[Any] | None = None
-    fields: list[ContractField] | None = None
-    unknown: UnknownFieldBehaviour | None = None
-    items: ContractField | None = None
-    values: ContractField | None = None
+    from contract_sentinel.domain.schema import ContractSchema
 
 
 class SchemaParser(ABC):

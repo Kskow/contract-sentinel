@@ -27,7 +27,9 @@ class StructureMismatchRule(Rule):
     property against the consumer's map value instead.
     """
 
-    def check(self, producer: ContractField, consumer: ContractField) -> list[Violation]:
+    def check(
+        self, field_path: str, producer: ContractField, consumer: ContractField
+    ) -> list[Violation]:
         if producer.type != "object" or consumer.type != "object":
             return []
         producer_shape = _shape(producer)
@@ -35,7 +37,6 @@ class StructureMismatchRule(Rule):
         if _SHAPE_STRICTNESS[producer_shape] >= _SHAPE_STRICTNESS[consumer_shape]:
             return []
 
-        field_path = producer.name
         return [
             Violation(
                 rule=RuleName.STRUCTURE_MISMATCH,

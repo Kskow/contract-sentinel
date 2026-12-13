@@ -7,9 +7,11 @@ from tests.unit.helpers import create_field, create_violation
 
 class TestUndeclaredFieldRule:
     def test_returns_violation_when_consumer_forbids_unknowns(self) -> None:
-        producer_field = create_field(name="extra", type="string")
+        producer_field = create_field("string")
 
-        violations = UndeclaredFieldRule().check(producer_field, UnknownFieldBehaviour.FORBID)
+        violations = UndeclaredFieldRule().check(
+            "extra", producer_field, UnknownFieldBehaviour.FORBID
+        )
 
         assert len(violations) == 1
         assert violations[0].to_dict() == {
@@ -25,19 +27,23 @@ class TestUndeclaredFieldRule:
         }
 
     def test_returns_empty_when_consumer_ignores_unknowns(self) -> None:
-        producer_field = create_field(name="extra", type="string")
+        producer_field = create_field("string")
 
-        assert UndeclaredFieldRule().check(producer_field, UnknownFieldBehaviour.IGNORE) == []
+        assert (
+            UndeclaredFieldRule().check("extra", producer_field, UnknownFieldBehaviour.IGNORE) == []
+        )
 
     def test_returns_empty_when_consumer_allows_unknowns(self) -> None:
-        producer_field = create_field(name="extra", type="string")
+        producer_field = create_field("string")
 
-        assert UndeclaredFieldRule().check(producer_field, UnknownFieldBehaviour.ALLOW) == []
+        assert (
+            UndeclaredFieldRule().check("extra", producer_field, UnknownFieldBehaviour.ALLOW) == []
+        )
 
     def test_returns_empty_when_unknown_is_none(self) -> None:
-        producer_field = create_field(name="extra", type="string")
+        producer_field = create_field("string")
 
-        assert UndeclaredFieldRule().check(producer_field, None) == []
+        assert UndeclaredFieldRule().check("extra", producer_field, None) == []
 
     def test_suggest_fix_returns_undeclared_field_instructions(self) -> None:
         violation = create_violation(RuleName.UNDECLARED_FIELD, field_path="extra_field")
