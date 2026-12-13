@@ -1,17 +1,22 @@
-class UnsupportedFrameworkError(Exception):
+class SentinelError(Exception):
+    """Base for errors the CLI reports as a one-line message instead of a traceback."""
+
+
+class UnsupportedFrameworkError(SentinelError):
     pass
 
 
-class UnsupportedStorageError(Exception):
+class UnsupportedStorageError(SentinelError):
     pass
 
 
-class UnsupportedContractFormatError(Exception):
+class UnsupportedContractFormatError(SentinelError):
     """Raised when a stored contract was written in a different format version."""
 
 
-class MissingDependencyError(Exception):
+class MissingDependencyError(SentinelError):
     """Raised when an optional extra is required but not installed."""
 
-    def __init__(self, message: str) -> None:
-        super().__init__(message)
+
+class SchemaImportError(SentinelError):
+    """Raised when scanned files cannot be imported, so the scan would be incomplete."""

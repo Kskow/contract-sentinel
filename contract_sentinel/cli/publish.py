@@ -2,19 +2,18 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 
 from contract_sentinel.config import Config
+from contract_sentinel.domain.errors import SentinelError
 from contract_sentinel.domain.loader import load_marked_classes
 from contract_sentinel.factory import get_parser, get_store
-from contract_sentinel.services.publish import (
-    PublishReport,
-)
-from contract_sentinel.services.publish import (
-    publish_contracts as service_publish_contracts,
-)
+from contract_sentinel.services.publish import publish_contracts as service_publish_contracts
+
+if TYPE_CHECKING:
+    from contract_sentinel.services.publish import PublishReport
 
 
 def publish_contracts(
@@ -29,62 +28,55 @@ def publish_contracts(
 ) -> None:
     """Publish local schemas to the contract store."""
     config = Config()
-    store = get_store(config)
-
-    scan_path = path.resolve()
-
     # Insert cwd so that project-relative imports inside schema files resolve correctly.
-    cwd_str = str(Path.cwd())
-    if cwd_str not in sys.path:
-        sys.path.insert(0, cwd_str)
+    cwd = str(Path.cwd())
+    if cwd not in sys.path:
+        sys.path.insert(0, cwd)
 
     def loader() -> list[type]:
-        return load_marked_classes(scan_path, exclude=config.exclude)
+        return load_marked_classes(path.resolve(), exclude=config.exclude)
 
-    report = service_publish_contracts(store, get_parser, loader, config)
-
+    try:
+        store = get_store(config)
+        report = service_publish_contracts(store, get_parser, loader, config.name)
+    except SentinelError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
     _print_publish_report(report, verbose=verbose)
+    if report.failed:
+        raise typer.Exit(code=1)
 
 
 def _print_publish_report(report: PublishReport, *, verbose: bool = False) -> None:
     """Print a PublishReport to stdout in a human-readable format."""
-    header = "\nContract Publish Summary\n"
-    header = typer.style(header, fg=typer.colors.CYAN)
-    typer.echo(header)
-
-    typer.echo(f"  Published: {len(report.published)}")
-    typer.echo(f"  Updated:   {len(report.updated)}")
-    typer.echo(f"  Unchanged: {len(report.unchanged)}")
-    typer.echo(f"  Pruned:    {len(report.pruned)}")
-    typer.echo(f"  Failed:    {len(report.failed)}")
-
-    if report.published:
-        typer.echo(typer.style("\n  Published schemas:", fg=typer.colors.GREEN))
-        for key in report.published:
-            typer.echo(f"    ✓ {key}")
-
-    if report.updated:
-        typer.echo(typer.style("\n  Updated schemas:", fg=typer.colors.YELLOW))
-        for key in report.updated:
-            typer.echo(f"    ↻ {key}")
-
-    if report.pruned:
-        label = typer.style(
-            "\n  Pruned schemas (class renamed or removed):", fg=typer.colors.YELLOW
-        )
-        typer.echo(label)
-        for key in report.pruned:
-            typer.echo(f"    ~ {key}")
+    lines = [
+        "",
+        typer.style("Contract Publish Summary", fg=typer.colors.CYAN),
+        "",
+        f"  Published: {len(report.published)}",
+        f"  Updated:   {len(report.updated)}",
+        f"  Unchanged: {len(report.unchanged)}",
+        f"  Pruned:    {len(report.pruned)}",
+        f"  Failed:    {len(report.failed)}",
+    ]
+    for title, colour, icon, keys in (
+        ("Published schemas:", typer.colors.GREEN, "✓", report.published),
+        ("Updated schemas:", typer.colors.YELLOW, "↻", report.updated),
+        ("Pruned schemas (class renamed or removed):", typer.colors.YELLOW, "~", report.pruned),
+    ):
+        if keys:
+            lines += ["", typer.style(f"  {title}", fg=colour)]
+            lines += [f"    {icon} {key}" for key in keys]
 
     if report.failed:
-        typer.echo(typer.style("\n  Failed operations:", fg=typer.colors.RED))
+        lines += ["", typer.style("  Failed operations:", fg=typer.colors.RED)]
         for failure in report.failed:
-            typer.echo(f"    ✗ [{failure.operation}] {failure.key}")
-            typer.echo(f"      Reason: {failure.reason}")
+            lines.append(f"    ✗ [{failure.operation}] {failure.key}")
+            lines.append(f"      Reason: {failure.reason}")
 
     if verbose and report.unchanged:
-        typer.echo(typer.style("\n  Unchanged schemas (skipped):", fg=typer.colors.BRIGHT_BLACK))
-        for key in report.unchanged:
-            typer.echo(f"    - {key}")
+        lines += ["", typer.style("  Unchanged schemas (skipped):", fg=typer.colors.BRIGHT_BLACK)]
+        lines += [f"    - {key}" for key in report.unchanged]
 
-    typer.echo("")
+    lines.append("")
+    typer.echo("\n".join(lines))

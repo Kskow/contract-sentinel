@@ -17,7 +17,6 @@ if TYPE_CHECKING:
 
     from contract_sentinel.adapters.contract_store import ContractStore
     from contract_sentinel.adapters.schema_parsers.parser import SchemaParser
-    from contract_sentinel.config import Config
     from contract_sentinel.domain.framework import Framework
     from contract_sentinel.domain.schema import ContractSchema
 
@@ -73,7 +72,7 @@ def publish_contracts(
     store: ContractStore,
     parser: Callable[[Framework, str], SchemaParser],
     loader: Callable[[], list[type]],
-    config: Config,
+    repository: str,
 ) -> PublishReport:
     """Publish local schemas to the store in three distinct phases.
 
@@ -92,10 +91,11 @@ def publish_contracts(
     failures, meaning the local scan is trusted as complete.  Any store key
     that (a) belongs to this repository and (b) was not produced by the
     current scan is deleted — it represents a class that was renamed or
-    removed.  Pruning is scoped strictly to ``{repository}_*.json`` filenames
-    so it never touches contracts owned by other repositories.
+    removed.  Pruning is scoped strictly to keys whose repository segment
+    (``<topic>/<role>/<repository>/<class>.json``) matches, so it never touches
+    contracts owned by other repositories.
     """
-    contracts, failures = _parse_all(loader, parser, config)
+    contracts, failures = _parse_all(loader, parser, repository)
     if failures:
         for f in failures:
             logger.warning("Parse failed for %s: %s", f.key, f.reason)
@@ -104,7 +104,7 @@ def publish_contracts(
     report = _write_all(store, contracts)
 
     if not report.failed:
-        pruned, prune_failures = _prune_stale(store, report, config.name)
+        pruned, prune_failures = _prune_stale(store, report, repository)
         report.pruned = pruned
         report.failed.extend(prune_failures)
 
@@ -114,14 +114,14 @@ def publish_contracts(
 def _parse_all(
     loader: Callable[[], list[type]],
     parser: Callable[[Framework, str], SchemaParser],
-    config: Config,
+    repository: str,
 ) -> tuple[list[ContractSchema], list[FailedOperation]]:
     """Parse every discovered class; collect all errors rather than failing fast."""
     contracts: list[ContractSchema] = []
     failures: list[FailedOperation] = []
     for cls in loader():
         try:
-            contracts.append(parser(detect_framework(cls), config.name).parse(cls))
+            contracts.append(parser(detect_framework(cls), repository).parse(cls))
         except Exception as exc:
             failures.append(
                 FailedOperation(operation=OperationKind.PUBLISH, key=cls.__name__, reason=str(exc))

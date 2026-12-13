@@ -75,12 +75,6 @@ def _failing_parser(*side_effects: ContractSchema | Exception) -> MagicMock:
     return MagicMock(return_value=parser_instance)
 
 
-def _config(name: str = "test-repo") -> MagicMock:
-    cfg = MagicMock()
-    cfg.name = name
-    return cfg
-
-
 class TestFailedOperationToDict:
     def test_serialises_operation_key_and_reason(self) -> None:
         f = FailedOperation(
@@ -178,7 +172,7 @@ class TestPublishContracts:
             store=store,
             parser=_parser(create_schema()),
             loader=lambda: [],
-            config=_config(),
+            repository="test-repo",
         )
 
         assert result.to_dict() == _empty_report()
@@ -192,7 +186,7 @@ class TestPublishContracts:
             store=store,
             parser=_parser(schema),
             loader=lambda: [_MarshmallowClass],
-            config=_config(),
+            repository="test-repo",
         )
 
         assert result.to_dict() == {
@@ -211,7 +205,7 @@ class TestPublishContracts:
             store=store,
             parser=_parser(create_schema()),
             loader=lambda: [_MarshmallowClass],
-            config=_config(),
+            repository="test-repo",
         )
 
         store.get_file.assert_not_called()
@@ -224,7 +218,7 @@ class TestPublishContracts:
             store=store,
             parser=_parser(schema),
             loader=lambda: [_MarshmallowClass],
-            config=_config(),
+            repository="test-repo",
         )
 
         assert result.to_dict() == {
@@ -245,7 +239,7 @@ class TestPublishContracts:
             store=store,
             parser=_parser(current_schema),
             loader=lambda: [_MarshmallowClass],
-            config=_config(),
+            repository="test-repo",
         )
 
         assert result.to_dict() == {
@@ -272,7 +266,7 @@ class TestPublishContracts:
             store=store,
             parser=_parser(new_schema, unchanged_schema),
             loader=lambda: [_MarshmallowClass, _OtherMarshmallowClass],
-            config=_config(),
+            repository="test-repo",
         )
 
         assert result.to_dict() == {
@@ -293,7 +287,7 @@ class TestPublishContracts:
             store=store,
             parser=_parser(s1, s2),
             loader=lambda: [_MarshmallowClass, _OtherMarshmallowClass],
-            config=_config(),
+            repository="test-repo",
         )
 
         store.put_file.assert_has_calls(
@@ -304,7 +298,7 @@ class TestPublishContracts:
             any_order=False,
         )
 
-    def test_parser_receives_detected_framework_and_config_name(self) -> None:
+    def test_parser_receives_detected_framework_and_repository_name(self) -> None:
         schema = create_schema()
         parser = _parser(schema)
 
@@ -312,7 +306,7 @@ class TestPublishContracts:
             store=_store(exists=False),
             parser=parser,
             loader=lambda: [_MarshmallowClass],
-            config=_config(name="my-service"),
+            repository="my-service",
         )
 
         assert parser.call_count == 1
@@ -327,7 +321,7 @@ class TestPublishContracts:
             store=store,
             parser=_parser(schema),
             loader=lambda: [_MarshmallowClass],
-            config=_config(),
+            repository="test-repo",
         )
 
         assert result.to_dict() == {
@@ -347,7 +341,7 @@ class TestPublishContracts:
             store=store,
             parser=_failing_parser(ValueError("unsupported field type")),
             loader=lambda: [_MarshmallowClass],
-            config=_config(),
+            repository="test-repo",
         )
 
         assert result.to_dict() == {
@@ -373,7 +367,7 @@ class TestPublishContracts:
             store=store,
             parser=_failing_parser(good_schema, ValueError("broken schema")),
             loader=lambda: [_MarshmallowClass, _OtherMarshmallowClass],
-            config=_config(),
+            repository="test-repo",
         )
 
         assert result.to_dict() == {
@@ -394,7 +388,7 @@ class TestPublishContracts:
             store=store,
             parser=_failing_parser(ValueError("error A"), ValueError("error B")),
             loader=lambda: [_MarshmallowClass, _OtherMarshmallowClass],
-            config=_config(),
+            repository="test-repo",
         )
 
         assert result.to_dict() == {
@@ -423,7 +417,7 @@ class TestPublishContracts:
             store=store,
             parser=_parser(failing_schema, good_schema),
             loader=lambda: [_MarshmallowClass, _OtherMarshmallowClass],
-            config=_config(),
+            repository="test-repo",
         )
 
         assert result.to_dict() == {
@@ -449,7 +443,7 @@ class TestPublishContracts:
             store=store,
             parser=_parser(schema),
             loader=lambda: [_MarshmallowClass],
-            config=_config(),
+            repository="test-repo",
         )
 
         assert result.pruned == [stale_key]
@@ -470,7 +464,7 @@ class TestPublishContracts:
             store=store,
             parser=_parser(schema),
             loader=lambda: [_MarshmallowClass],
-            config=_config(),
+            repository="test-repo",
         )
 
         assert result.pruned == [stale_key]
@@ -489,7 +483,7 @@ class TestPublishContracts:
             store=store,
             parser=_parser(schema),
             loader=lambda: [_MarshmallowClass],
-            config=_config(),
+            repository="test-repo",
         )
 
         assert result.pruned == []
@@ -509,7 +503,7 @@ class TestPublishContracts:
             store=store,
             parser=_parser(schema),
             loader=lambda: [_MarshmallowClass],
-            config=_config(),
+            repository="test-repo",
         )
 
         assert result.pruned == []
@@ -529,7 +523,7 @@ class TestPublishContracts:
             store=store,
             parser=_parser(schema),
             loader=lambda: [_MarshmallowClass],
-            config=_config(),
+            repository="test-repo",
         )
 
         assert result.pruned == []
@@ -546,7 +540,7 @@ class TestPublishContracts:
             store=store,
             parser=_failing_parser(ValueError("broken")),
             loader=lambda: [_MarshmallowClass],
-            config=_config(),
+            repository="test-repo",
         )
 
         assert result.pruned == []

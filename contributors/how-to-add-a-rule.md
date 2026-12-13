@@ -89,33 +89,32 @@ Use `create_field()` from `tests/helpers.py`. Group cases in a single class.
 
 | Case | What to assert |
 |---|---|
-| Violation fires when condition is met | `violation is not None`; assert the full `to_dict()` snapshot |
+| Violation fires when condition is met | Compare against the full `Violation(...)`, fix texts included |
 | No violation when condition is not met | `violation is None` |
-| Fix instructions | `violation.producer_fix` / `violation.consumer_fix` (CRITICAL only) |
 
 ```python
 from contract_sentinel.domain.rules.my_new import check_my_new
-from tests.unit.helpers import create_field
+from contract_sentinel.domain.rules.rule import RuleName
+from contract_sentinel.domain.rules.violation import Severity, Violation
+from tests.helpers import create_field
 
 
 class TestCheckMyNew:
     def test_returns_violation_when_condition_is_met(self) -> None:
         violation = check_my_new("field", create_field(...), create_field(...))
 
-        assert violation is not None
-        assert violation.to_dict() == {
-            "rule": "MY_NEW_RULE",
-            "severity": "CRITICAL",
-            "field_path": "field",
-            "producer": {...},
-            "consumer": {...},
-            "message": "...",
-        }
+        assert violation == Violation(
+            rule=RuleName.MY_NEW_RULE,
+            severity=Severity.CRITICAL,
+            field_path="field",
+            producer={...},
+            consumer={...},
+            message="...",
+            producer_fix="...",
+            consumer_fix="...",
+        )
 
     def test_returns_none_when_no_violation(self) -> None:
-        ...
-
-    def test_violation_carries_fix_for_each_side(self) -> None:
         ...
 ```
 
