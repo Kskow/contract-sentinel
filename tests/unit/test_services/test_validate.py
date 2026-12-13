@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import json
 from typing import TYPE_CHECKING
-from unittest.mock import MagicMock
 
 import marshmallow
 
@@ -71,7 +70,7 @@ def _validate_local(store: ContractStore, *local_schemas: ContractSchema) -> Val
     def loader() -> list[type]:
         return classes
 
-    return validate_local_contracts(store, get_parser, loader, MagicMock())
+    return validate_local_contracts(store, get_parser, loader, "test-repo")
 
 
 def _pairs(report: ValidationReport) -> list[tuple[str, str | None, str | None]]:

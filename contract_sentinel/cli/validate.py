@@ -56,7 +56,8 @@ def validate_local_contracts(
         return load_marked_classes(path.resolve(), exclude=config.exclude)
 
     try:
-        report = service_validate_local_contracts(get_store(config), get_parser, loader, config)
+        store = get_store(config)
+        report = service_validate_local_contracts(store, get_parser, loader, config.name)
     except SentinelError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc

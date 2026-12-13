@@ -43,7 +43,7 @@ def publish_contracts(
         return load_marked_classes(scan_path, exclude=config.exclude)
 
     try:
-        report = service_publish_contracts(store, get_parser, loader, config)
+        report = service_publish_contracts(store, get_parser, loader, config.name)
     except SentinelError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc
