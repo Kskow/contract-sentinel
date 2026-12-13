@@ -54,15 +54,15 @@ def _validate_group(
     """Validate a whole group of producers and consumers for topic.
 
     If one side is missing, returns a single PairViolations carrying the counterpart
-    warning (absent side set to None) and skips pairwise checks. Otherwise returns one
-    PairViolations per producer x consumer combination.
+    warning (present side's ids joined, absent side set to None) and skips pairwise checks.
+    Otherwise returns one PairViolations per producer x consumer combination.
     """
     counterpart_violation = check_counterpart_mismatch(producers, consumers)
     if counterpart_violation is not None:
         return [
             PairViolations(
-                producer_id=_schema_id(producers[0]) if producers else None,
-                consumer_id=_schema_id(consumers[0]) if consumers else None,
+                producer_id=", ".join(map(_schema_id, producers)) or None,
+                consumer_id=", ".join(map(_schema_id, consumers)) or None,
                 violations=[counterpart_violation],
             )
         ]

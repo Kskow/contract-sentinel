@@ -10,6 +10,8 @@ A parser turns a framework's schema class into a `ContractSchema`. It lives in
 ```python
 from __future__ import annotations
 
+import my_framework  # an optional extra: factory.py imports this module lazily
+
 from contract_sentinel.adapters.schema_parsers.parser import SchemaParser
 from contract_sentinel.domain.participant import get_contract_meta
 from contract_sentinel.domain.schema import (
@@ -22,8 +24,6 @@ from contract_sentinel.domain.schema import (
 
 class MyFrameworkParser(SchemaParser):
     def __init__(self, repository: str) -> None:
-        import my_framework  # lazy: the framework is an optional extra
-
         self._repository = repository
 
     def parse(self, cls: type) -> ContractSchema:
@@ -49,8 +49,8 @@ class MyFrameworkParser(SchemaParser):
 ```
 
 Producers list only fields they send, consumers only fields they read. Nested objects use `fields`,
-arrays `items`, maps `values`. Skip a field with no JSON type, logging a warning, rather than
-guessing. `MarshmallowParser` is the full example.
+arrays `items`, maps `values`. Give a field with no JSON type `FieldType.ANY`, logging a warning,
+rather than guessing or dropping it. `MarshmallowParser` is the full example.
 
 ## 2. Register it
 

@@ -11,8 +11,8 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
     from pathlib import Path
 
+from contract_sentinel.adapters.class_loader import load_marked_classes
 from contract_sentinel.domain.errors import SchemaImportError
-from contract_sentinel.domain.loader import load_marked_classes
 
 
 @pytest.fixture(autouse=True)

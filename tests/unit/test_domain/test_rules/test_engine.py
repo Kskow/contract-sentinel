@@ -90,6 +90,12 @@ class TestValidateContract:
         assert [violation.rule for violation in pair.violations] == [RuleName.COUNTERPART_MISMATCH]
         rule.assert_not_called()
 
+    def test_names_every_schema_of_the_present_side_in_the_counterpart_warning(self) -> None:
+        report = validate_contract([_producer(repository="p1"), _producer(repository="p2")])
+
+        [pair] = report.pairs
+        assert (pair.producer_id, pair.consumer_id) == ("p1/OrderSchema, p2/OrderSchema", None)
+
     def test_calls_every_rule_with_the_path_of_each_field_both_sides_declare(self) -> None:
         rules = [MagicMock(return_value=None), MagicMock(return_value=None)]
         producer_fields = {"id": create_field(), "name": create_field()}

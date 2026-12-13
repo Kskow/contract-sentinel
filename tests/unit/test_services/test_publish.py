@@ -2,13 +2,9 @@ from __future__ import annotations
 
 import json
 from typing import TYPE_CHECKING
-from unittest.mock import MagicMock, call, create_autospec
 
-import marshmallow
 import pytest
 
-from contract_sentinel.adapters.contract_store import ContractStore
-from contract_sentinel.adapters.schema_parsers.parser import SchemaParser
 from contract_sentinel.domain.errors import NoContractsFoundError
 from contract_sentinel.domain.schema import FieldType
 from contract_sentinel.services.publish import (
@@ -17,573 +13,203 @@ from contract_sentinel.services.publish import (
     PublishReport,
     publish_contracts,
 )
-from tests.helpers import create_field, create_schema
+from tests.helpers import InMemoryStore, create_field, create_schema
 
 if TYPE_CHECKING:
     from contract_sentinel.domain.schema import ContractSchema
 
 
-class _MarshmallowClass(marshmallow.Schema):
-    """Minimal class recognised by detect_framework as Marshmallow."""
+class _First:
+    pass
 
 
-class _OtherMarshmallowClass(marshmallow.Schema):
-    """Another minimal class."""
+class _Second:
+    pass
 
 
-def _canonical(schema: ContractSchema) -> str:
-    """Return the exact JSON string that publish_contracts would write."""
-    return json.dumps(schema.to_dict(), sort_keys=True)
+_CLASSES = [_First, _Second]
 
 
-def _empty_report() -> dict[str, object]:
-    return {"published": [], "updated": [], "unchanged": [], "pruned": [], "failed": []}
+def _publish(
+    store: InMemoryStore, *results: ContractSchema | Exception, allow_empty: bool = False
+) -> PublishReport:
+    """Publish one class per result: the schema it parses to, or the error parsing raises."""
+    classes = _CLASSES[: len(results)]
+    by_class = dict(zip(classes, results, strict=True))
+
+    def parse(cls: type) -> ContractSchema:
+        if isinstance(result := by_class[cls], Exception):
+            raise result
+        return result
+
+    return publish_contracts(store, parse, lambda: classes, "test-repo", allow_empty=allow_empty)
 
 
-def _store(
+def _report(
     *,
-    stored_schema: ContractSchema | None = None,
-    put_file_error: Exception | None = None,
-    store_keys: list[str] | None = None,
-    delete_file_error: Exception | None = None,
-) -> MagicMock:
-    store = create_autospec(ContractStore)
-    store.get_file.return_value = _canonical(stored_schema) if stored_schema else None
-    if put_file_error is not None:
-        store.put_file.side_effect = put_file_error
-    store.list_files.return_value = store_keys or []
-    if delete_file_error is not None:
-        store.delete_file.side_effect = delete_file_error
-    return store
+    published: list[str] | None = None,
+    updated: list[str] | None = None,
+    unchanged: list[str] | None = None,
+    pruned: list[str] | None = None,
+    failed: list[FailedOperation] | None = None,
+) -> PublishReport:
+    return PublishReport(
+        published=published or [],
+        updated=updated or [],
+        unchanged=unchanged or [],
+        pruned=pruned or [],
+        failed=failed or [],
+    )
 
 
-def _parser(schema: ContractSchema, *extra: ContractSchema) -> MagicMock:
-    parser_instance = create_autospec(SchemaParser)
-    if not extra:
-        parser_instance.parse.return_value = schema
-    else:
-        schemas = [schema, *extra]
-        classes = [_MarshmallowClass, _OtherMarshmallowClass]
-        schema_map = dict(zip(classes, schemas, strict=False))
-        parser_instance.parse.side_effect = lambda cls: schema_map[cls]
-    return MagicMock(return_value=parser_instance)
-
-
-def _failing_parser(*side_effects: ContractSchema | Exception) -> MagicMock:
-    parser_instance = create_autospec(SchemaParser)
-    parser_instance.parse.side_effect = list(side_effects)
-    return MagicMock(return_value=parser_instance)
-
-
-class TestFailedOperationToDict:
-    def test_serialises_operation_key_and_reason(self) -> None:
-        f = FailedOperation(
-            operation=OperationKind.PUBLISH,
-            key="orders/producer/svc/Schema.json",
-            reason="connection refused",
-        )
-
-        assert f.to_dict() == {
-            "operation": "publish",
-            "key": "orders/producer/svc/Schema.json",
-            "reason": "connection refused",
-        }
-
-    def test_prune_operation_serialises_correctly(self) -> None:
-        f = FailedOperation(
-            operation=OperationKind.PRUNE,
-            key="orders/producer/svc/OldSchema.json",
-            reason="access denied",
-        )
-
-        assert f.to_dict() == {
-            "operation": "prune",
-            "key": "orders/producer/svc/OldSchema.json",
-            "reason": "access denied",
-        }
-
-
-class TestPublishReportToDict:
-    def test_serialises_counts_and_empty_failures(self) -> None:
-        report = PublishReport(
-            published=["a", "b"], updated=["c"], unchanged=["d", "e", "f"], pruned=[], failed=[]
-        )
-
-        assert report.to_dict() == {
-            "published": ["a", "b"],
-            "updated": ["c"],
-            "unchanged": ["d", "e", "f"],
-            "pruned": [],
-            "failed": [],
-        }
-
-    def test_serialises_pruned_keys(self) -> None:
-        report = PublishReport(
-            published=[],
-            updated=[],
-            unchanged=[],
-            pruned=["orders/producer/svc/OldSchema.json"],
-            failed=[],
-        )
-
-        assert report.to_dict()["pruned"] == ["orders/producer/svc/OldSchema.json"]
-
-    def test_serialises_failures_with_operationcreate_field(self) -> None:
-        report = PublishReport(
-            published=[],
-            updated=[],
-            unchanged=[],
-            pruned=[],
-            failed=[
-                FailedOperation(
-                    operation=OperationKind.PUBLISH,
-                    key="orders/producer/svc/Schema.json",
-                    reason="timeout",
-                )
-            ],
-        )
-
-        assert report.to_dict() == {
-            "published": [],
-            "updated": [],
-            "unchanged": [],
-            "pruned": [],
-            "failed": [
-                {
-                    "operation": "publish",
-                    "key": "orders/producer/svc/Schema.json",
-                    "reason": "timeout",
-                }
-            ],
-        }
-
-    def test_zero_counts(self) -> None:
-        assert (
-            PublishReport(published=[], updated=[], unchanged=[], pruned=[], failed=[]).to_dict()
-            == _empty_report()
-        )
+def _stored(store: InMemoryStore, schema: ContractSchema) -> dict[str, object] | None:
+    content = store.get_file(schema.to_store_key())
+    return json.loads(content) if content is not None else None
 
 
 class TestPublishContracts:
-    def test_raises_and_prunes_nothing_when_no_classes_are_found(self) -> None:
-        store = _store(store_keys=[create_schema().to_store_key()])
+    def test_publishes_a_new_contract(self) -> None:
+        schema = create_schema()
+        store = InMemoryStore()
 
-        with pytest.raises(NoContractsFoundError, match="pass --allow-empty"):
-            publish_contracts(
-                store=store,
-                parser=_parser(create_schema()),
-                loader=lambda: [],
-                repository="test-repo",
-            )
+        assert _publish(store, schema) == _report(published=[schema.to_store_key()])
+        assert _stored(store, schema) == schema.to_dict()
 
-        store.put_file.assert_not_called()
-        store.delete_file.assert_not_called()
+    def test_skips_a_contract_whose_stored_content_is_identical(self) -> None:
+        schema = create_schema()
+        store = InMemoryStore()
+        _publish(store, schema)
 
-    def test_prunes_every_contract_of_the_repository_when_empty_is_allowed(self) -> None:
-        own_key = create_schema().to_store_key()
-        other_key = create_schema(repository="other-repo").to_store_key()
-        store = _store(store_keys=[own_key, other_key])
+        assert _publish(store, schema) == _report(unchanged=[schema.to_store_key()])
 
-        result = publish_contracts(
-            store=store,
-            parser=_parser(create_schema()),
-            loader=lambda: [],
-            repository="test-repo",
-            allow_empty=True,
+    def test_rewrites_a_contract_whose_content_changed(self) -> None:
+        stored = create_schema({"id": create_field(FieldType.INTEGER)})
+        current = create_schema({"id": create_field(FieldType.STRING)})
+        store = InMemoryStore(stored)
+
+        assert _publish(store, current) == _report(updated=[current.to_store_key()])
+        assert _stored(store, current) == current.to_dict()
+
+    def test_reports_each_contract_under_its_own_outcome(self) -> None:
+        new = create_schema(topic="orders")
+        unchanged = create_schema(topic="payments")
+        store = InMemoryStore()
+        _publish(store, unchanged)
+
+        assert _publish(store, new, unchanged) == _report(
+            published=[new.to_store_key()], unchanged=[unchanged.to_store_key()]
         )
 
-        assert result.to_dict() == {**_empty_report(), "pruned": [own_key]}
-        store.delete_file.assert_called_once_with(own_key)
+
+class TestPublishContractsParsePhase:
+    def test_raises_and_changes_nothing_when_no_classes_are_found(self) -> None:
+        store = InMemoryStore(create_schema())
+
+        with pytest.raises(NoContractsFoundError, match="pass --allow-empty"):
+            _publish(store)
+
+        assert list(store.files) == [create_schema().to_store_key()]
+
+    def test_prunes_every_contract_of_the_repository_when_empty_is_allowed(self) -> None:
+        own = create_schema()
+        other = create_schema(repository="other-repo")
+        store = InMemoryStore(own, other)
+
+        assert _publish(store, allow_empty=True) == _report(pruned=[own.to_store_key()])
+        assert list(store.files) == [other.to_store_key()]
+
+    def test_collects_every_parse_error_and_writes_nothing(self) -> None:
+        store = InMemoryStore()
+
+        report = _publish(store, ValueError("unsupported field"), ValueError("broken schema"))
+
+        assert report == _report(
+            failed=[
+                FailedOperation(OperationKind.PUBLISH, "_First", "unsupported field"),
+                FailedOperation(OperationKind.PUBLISH, "_Second", "broken schema"),
+            ]
+        )
+        assert store.files == {}
+
+    def test_a_parse_error_also_skips_pruning(self) -> None:
+        stale = create_schema(class_name="OldSchema")
+        store = InMemoryStore(stale)
+
+        _publish(store, create_schema(), ValueError("broken schema"))
+
+        assert list(store.files) == [stale.to_store_key()]
 
     def test_fails_without_writing_when_two_classes_map_to_one_key(self) -> None:
         schema = create_schema()
-        store = _store()
+        store = InMemoryStore()
 
-        result = publish_contracts(
-            store=store,
-            parser=_failing_parser(schema, schema),
-            loader=lambda: [_MarshmallowClass, _OtherMarshmallowClass],
-            repository="test-repo",
+        assert _publish(store, schema, schema) == _report(
+            failed=[
+                FailedOperation(
+                    OperationKind.PUBLISH,
+                    schema.to_store_key(),
+                    f"{__name__}._First and {__name__}._Second both publish this contract;"
+                    " rename one of them.",
+                )
+            ]
         )
+        assert store.files == {}
 
-        assert result.to_dict() == {
-            **_empty_report(),
-            "failed": [
-                {
-                    "operation": "publish",
-                    "key": schema.to_store_key(),
-                    "reason": (
-                        f"{__name__}._MarshmallowClass and {__name__}._OtherMarshmallowClass"
-                        " both publish this contract; rename one of them."
-                    ),
-                }
+
+class TestPublishContractsWritePhase:
+    def test_records_a_write_error_and_keeps_writing_the_rest(self) -> None:
+        failing = create_schema(topic="orders")
+        written = create_schema(topic="payments")
+        store = InMemoryStore()
+        store.errors[failing.to_store_key()] = OSError("S3 unavailable")
+
+        assert _publish(store, failing, written) == _report(
+            published=[written.to_store_key()],
+            failed=[
+                FailedOperation(OperationKind.PUBLISH, failing.to_store_key(), "S3 unavailable")
             ],
-        }
-        store.put_file.assert_not_called()
-
-    def test_publishes_new_contract_when_key_does_not_exist(self) -> None:
-        schema = create_schema()
-        store = _store()
-
-        result = publish_contracts(
-            store=store,
-            parser=_parser(schema),
-            loader=lambda: [_MarshmallowClass],
-            repository="test-repo",
         )
 
-        assert result.to_dict() == {
-            "published": [schema.to_store_key()],
-            "updated": [],
-            "unchanged": [],
-            "pruned": [],
-            "failed": [],
-        }
-        store.put_file.assert_called_once_with(schema.to_store_key(), _canonical(schema))
+    def test_a_write_error_skips_pruning(self) -> None:
+        stale = create_schema(class_name="OldSchema")
+        failing = create_schema()
+        store = InMemoryStore(stale)
+        store.errors[failing.to_store_key()] = OSError("S3 unavailable")
 
-    def test_marks_contract_as_unchanged_when_stored_content_matches(self) -> None:
-        schema = create_schema()
-        store = _store(stored_schema=schema)
+        assert _publish(store, failing).pruned == []
+        assert stale.to_store_key() in store.files
 
-        result = publish_contracts(
-            store=store,
-            parser=_parser(schema),
-            loader=lambda: [_MarshmallowClass],
-            repository="test-repo",
+
+class TestPublishContractsPrunePhase:
+    @pytest.mark.parametrize("topic", ["orders", "orders/created"])
+    def test_prunes_the_contract_of_a_renamed_class(self, topic: str) -> None:
+        stale = create_schema(topic=topic, class_name="OrderSchema")
+        current = create_schema(topic=topic, class_name="OrderSchemaV2")
+        store = InMemoryStore(stale)
+
+        assert _publish(store, current) == _report(
+            published=[current.to_store_key()], pruned=[stale.to_store_key()]
         )
+        assert list(store.files) == [current.to_store_key()]
 
-        assert result.to_dict() == {
-            "published": [],
-            "updated": [],
-            "unchanged": [schema.to_store_key()],
-            "pruned": [],
-            "failed": [],
-        }
-        store.put_file.assert_not_called()
+    def test_keeps_contracts_of_other_repositories_and_objects_that_are_not_contracts(
+        self,
+    ) -> None:
+        other = create_schema(repository="other-repo")
+        store = InMemoryStore(other)
+        foreign = ["orders/producer/test-repo/notes.md", "test-repo/OrderSchema.json"]
+        store.files.update(dict.fromkeys(foreign, "x"))
 
-    def test_updates_contract_when_stored_content_differs(self) -> None:
-        current_schema = create_schema(fields={"id": create_field(FieldType.STRING)})
-        stored_schema = create_schema(fields={"id": create_field(FieldType.INTEGER)})
-        store = _store(stored_schema=stored_schema)
+        assert _publish(store, create_schema(class_name="Current")).pruned == []
+        assert {other.to_store_key(), *foreign} <= set(store.files)
 
-        result = publish_contracts(
-            store=store,
-            parser=_parser(current_schema),
-            loader=lambda: [_MarshmallowClass],
-            repository="test-repo",
-        )
+    def test_records_a_prune_error(self) -> None:
+        stale = create_schema(class_name="OldSchema")
+        store = InMemoryStore(stale)
+        store.errors[stale.to_store_key()] = OSError("access denied")
 
-        assert result.to_dict() == {
-            "published": [],
-            "updated": [current_schema.to_store_key()],
-            "unchanged": [],
-            "pruned": [],
-            "failed": [],
-        }
-        store.put_file.assert_called_once_with(
-            current_schema.to_store_key(), _canonical(current_schema)
-        )
+        report = _publish(store, create_schema())
 
-    def test_counts_are_independent_across_multiple_schemas(self) -> None:
-        new_schema = create_schema(topic="orders")
-        unchanged_schema = create_schema(topic="payments")
-
-        store = create_autospec(ContractStore)
-        store.get_file.side_effect = lambda key: (
-            _canonical(unchanged_schema) if "payments" in key else None
-        )
-        store.list_files.return_value = []
-
-        result = publish_contracts(
-            store=store,
-            parser=_parser(new_schema, unchanged_schema),
-            loader=lambda: [_MarshmallowClass, _OtherMarshmallowClass],
-            repository="test-repo",
-        )
-
-        assert result.to_dict() == {
-            "published": [new_schema.to_store_key()],
-            "updated": [],
-            "unchanged": [unchanged_schema.to_store_key()],
-            "pruned": [],
-            "failed": [],
-        }
-
-    def test_put_file_called_for_each_writtencreate_schema(self) -> None:
-        s1 = create_schema(topic="orders")
-        s2 = create_schema(topic="payments")
-
-        store = _store()
-
-        publish_contracts(
-            store=store,
-            parser=_parser(s1, s2),
-            loader=lambda: [_MarshmallowClass, _OtherMarshmallowClass],
-            repository="test-repo",
-        )
-
-        store.put_file.assert_has_calls(
-            [
-                call(s1.to_store_key(), _canonical(s1)),
-                call(s2.to_store_key(), _canonical(s2)),
-            ],
-            any_order=False,
-        )
-
-    def test_parser_receives_detected_framework_and_repository_name(self) -> None:
-        schema = create_schema()
-        parser = _parser(schema)
-
-        publish_contracts(
-            store=_store(),
-            parser=parser,
-            loader=lambda: [_MarshmallowClass],
-            repository="my-service",
-        )
-
-        assert parser.call_count == 1
-        _framework, repo_name = parser.call_args.args
-        assert repo_name == "my-service"
-
-    def test_write_phase_failure_stored_with_s3_key_and_publish_operation(self) -> None:
-        schema = create_schema()
-        store = _store(put_file_error=RuntimeError("S3 unavailable"))
-
-        result = publish_contracts(
-            store=store,
-            parser=_parser(schema),
-            loader=lambda: [_MarshmallowClass],
-            repository="test-repo",
-        )
-
-        assert result.to_dict() == {
-            "published": [],
-            "updated": [],
-            "unchanged": [],
-            "pruned": [],
-            "failed": [
-                {"operation": "publish", "key": schema.to_store_key(), "reason": "S3 unavailable"}
-            ],
-        }
-
-    def test_parse_failure_uses_class_name_as_identifier(self) -> None:
-        store = _store()
-
-        result = publish_contracts(
-            store=store,
-            parser=_failing_parser(ValueError("unsupported field type")),
-            loader=lambda: [_MarshmallowClass],
-            repository="test-repo",
-        )
-
-        assert result.to_dict() == {
-            "published": [],
-            "updated": [],
-            "unchanged": [],
-            "pruned": [],
-            "failed": [
-                {
-                    "operation": "publish",
-                    "key": "_MarshmallowClass",
-                    "reason": "unsupported field type",
-                }
-            ],
-        }
-        store.put_file.assert_not_called()
-
-    def test_parse_failure_aborts_write_phase(self) -> None:
-        store = _store()
-        good_schema = create_schema(topic="orders")
-
-        result = publish_contracts(
-            store=store,
-            parser=_failing_parser(good_schema, ValueError("broken schema")),
-            loader=lambda: [_MarshmallowClass, _OtherMarshmallowClass],
-            repository="test-repo",
-        )
-
-        assert result.to_dict() == {
-            "published": [],
-            "updated": [],
-            "unchanged": [],
-            "pruned": [],
-            "failed": [
-                {"operation": "publish", "key": "_OtherMarshmallowClass", "reason": "broken schema"}
-            ],
-        }
-        store.put_file.assert_not_called()
-
-    def test_all_parse_errors_collected_before_aborting(self) -> None:
-        store = _store()
-
-        result = publish_contracts(
-            store=store,
-            parser=_failing_parser(ValueError("error A"), ValueError("error B")),
-            loader=lambda: [_MarshmallowClass, _OtherMarshmallowClass],
-            repository="test-repo",
-        )
-
-        assert result.to_dict() == {
-            "published": [],
-            "updated": [],
-            "unchanged": [],
-            "pruned": [],
-            "failed": [
-                {"operation": "publish", "key": "_MarshmallowClass", "reason": "error A"},
-                {"operation": "publish", "key": "_OtherMarshmallowClass", "reason": "error B"},
-            ],
-        }
-        store.put_file.assert_not_called()
-
-    def test_write_phase_continues_after_s3_error(self) -> None:
-        failing_schema = create_schema(topic="orders")
-        good_schema = create_schema(topic="payments")
-
-        def _put_side_effect(key: str, _content: str) -> None:
-            if "orders" in key:
-                raise RuntimeError("timeout")
-
-        store = _store()
-        store.put_file.side_effect = _put_side_effect
-        result = publish_contracts(
-            store=store,
-            parser=_parser(failing_schema, good_schema),
-            loader=lambda: [_MarshmallowClass, _OtherMarshmallowClass],
-            repository="test-repo",
-        )
-
-        assert result.to_dict() == {
-            "published": [good_schema.to_store_key()],
-            "updated": [],
-            "unchanged": [],
-            "pruned": [],
-            "failed": [
-                {"operation": "publish", "key": failing_schema.to_store_key(), "reason": "timeout"}
-            ],
-        }
-
-    def test_removes_stale_key_for_renamed_class(self) -> None:
-        schema = create_schema(class_name="OrderSchemaV2")
-        stale_key = create_schema(class_name="OrderSchema").to_store_key()
-
-        store = _store(
-            store_keys=[schema.to_store_key(), stale_key],
-        )
-
-        result = publish_contracts(
-            store=store,
-            parser=_parser(schema),
-            loader=lambda: [_MarshmallowClass],
-            repository="test-repo",
-        )
-
-        assert result.pruned == [stale_key]
-        store.delete_file.assert_called_once_with(stale_key)
-
-    def test_removes_stale_key_when_topic_contains_slashes(self) -> None:
-        # rsplit("/", 3) must correctly identify repository ownership even when
-        # the topic itself contains slashes.
-        schema = create_schema(topic="orders/created", class_name="OrderSchemaV2")
-        stale_key = create_schema(topic="orders/created", class_name="OrderSchema").to_store_key()
-
-        store = _store(
-            store_keys=[schema.to_store_key(), stale_key],
-        )
-
-        result = publish_contracts(
-            store=store,
-            parser=_parser(schema),
-            loader=lambda: [_MarshmallowClass],
-            repository="test-repo",
-        )
-
-        assert result.pruned == [stale_key]
-        store.delete_file.assert_called_once_with(stale_key)
-
-    def test_does_not_prune_objects_that_are_not_contracts(self) -> None:
-        schema = create_schema()
-        foreign_keys = ["orders/producer/test-repo/notes.md", "test-repo/OrderSchema.json"]
-        store = _store(store_keys=[schema.to_store_key(), *foreign_keys])
-
-        result = publish_contracts(
-            store=store,
-            parser=_parser(schema),
-            loader=lambda: [_MarshmallowClass],
-            repository="test-repo",
-        )
-
-        assert result.pruned == []
-        store.delete_file.assert_not_called()
-
-    def test_does_not_prune_keys_owned_by_other_repositories(self) -> None:
-        schema = create_schema()
-        other_repo_key = create_schema(repository="other-repo").to_store_key()
-
-        store = _store(
-            store_keys=[schema.to_store_key(), other_repo_key],
-        )
-
-        result = publish_contracts(
-            store=store,
-            parser=_parser(schema),
-            loader=lambda: [_MarshmallowClass],
-            repository="test-repo",
-        )
-
-        assert result.pruned == []
-        store.delete_file.assert_not_called()
-
-    def test_prune_phase_is_skipped_when_write_phase_has_failures(self) -> None:
-        schema = create_schema()
-        stale_key = create_schema(class_name="OldOrderSchema").to_store_key()
-
-        store = _store(
-            put_file_error=RuntimeError("S3 unavailable"),
-            store_keys=[stale_key],
-        )
-
-        result = publish_contracts(
-            store=store,
-            parser=_parser(schema),
-            loader=lambda: [_MarshmallowClass],
-            repository="test-repo",
-        )
-
-        assert result.pruned == []
-        store.delete_file.assert_not_called()
-
-    def test_prune_failure_appears_in_failed_list_with_prune_operation(self) -> None:
-        schema = create_schema(class_name="OrderSchemaV2")
-        stale_key = create_schema(class_name="OrderSchema").to_store_key()
-
-        store = _store(
-            store_keys=[schema.to_store_key(), stale_key],
-            delete_file_error=RuntimeError("permission denied"),
-        )
-
-        result = publish_contracts(
-            store=store,
-            parser=_parser(schema),
-            loader=lambda: [_MarshmallowClass],
-            repository="test-repo",
-        )
-
-        assert result.pruned == []
-        assert len(result.failed) == 1
-        assert result.failed[0].operation == OperationKind.PRUNE
-        assert result.failed[0].key == stale_key
-        assert result.failed[0].reason == "permission denied"
-
-    def test_prune_phase_is_skipped_when_parse_phase_has_failures(self) -> None:
-        stale_key = create_schema(class_name="OldOrderSchema").to_store_key()
-        store = _store(store_keys=[stale_key])
-
-        result = publish_contracts(
-            store=store,
-            parser=_failing_parser(ValueError("broken")),
-            loader=lambda: [_MarshmallowClass],
-            repository="test-repo",
-        )
-
-        assert result.pruned == []
-        store.delete_file.assert_not_called()
+        assert report.failed == [
+            FailedOperation(OperationKind.PRUNE, stale.to_store_key(), "access denied")
+        ]

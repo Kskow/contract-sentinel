@@ -22,7 +22,8 @@ Contracts are stored as `<s3_prefix>/<topic>/<role>/<repository>/<Class>.json`.
 
 Every `.py` file under `--path` is imported, so install your project's dependencies wherever
 `sentinel` runs. A file that fails to import stops the command, so a partial scan never passes or
-prunes.
+prunes. The current directory and `--path` are put on `sys.path`, so schema files can import
+your modules relative to either.
 
 ### AWS credentials
 
@@ -46,13 +47,14 @@ SSO. `AWS_DEFAULT_REGION` and `AWS_ENDPOINT_URL` work as usual. Never put creden
 | Flag | Commands | Effect |
 |---|---|---|
 | `--path` | `publish-contracts`, `validate-local-contracts` | Directory to scan (default `.`) |
-| `--verbose` | all | Also list unchanged / passing contracts |
+| `--verbose` | all | Also list unchanged / passing contracts without warnings |
 | `--how-to-fix` | `validate-*` | Add copy-paste fixes for each failing pair |
 | `--markdown` | `validate-*` | Format the report for a PR comment |
 | `--dry-run` | `validate-*` | Report, but always exit 0 |
 | `--allow-empty` | `publish-contracts`, `validate-local-contracts` | Accept a scan with no `@contract` classes; publishing then removes all of this repository's contracts |
 
-Exit code `1` means a breaking change, a failed publish, or an error; otherwise `0`. Warnings don't fail.
+Exit code `1` means a breaking change, a failed publish, or an error; otherwise `0`. Warnings don't fail,
+but they are always listed. `sentinel --version` prints the installed version.
 
 ## What gets compared
 
@@ -90,5 +92,5 @@ Objects in the bucket that are not contract keys are ignored; a contract key hol
 contract stops the command with an error naming it.
 
 **Upgrading:** contracts carry a `format_version`. Each release reads the current format and the one
-before it, so repositories can upgrade one at a time; validation names any contract in an older
-format. Republish it with `sentinel publish-contracts`.
+before it, so repositories can upgrade one at a time. A contract in an older format is skipped with
+an `UNSUPPORTED_FORMAT` warning; republish it with `sentinel publish-contracts`.

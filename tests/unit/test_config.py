@@ -141,7 +141,7 @@ class TestConfigLoadRejectsAnInvalidSentinelTable:
                 "Unknown key(s) in [tool.sentinel]: s3_buckt."
                 " Valid keys: exclude, repository, s3_bucket, s3_prefix, store.",
             ),
-            ("repository = 1", "[tool.sentinel] repository must be a string."),
+            ("repository = 1", "[tool.sentinel] repository must be a string, got int."),
             ('exclude = "gen/"', "[tool.sentinel] exclude must be a list of strings."),
             (
                 'exclude = ["(gen"]',

@@ -1,17 +1,14 @@
 from __future__ import annotations
 
-import sys
-from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
 import typer
 
+from contract_sentinel.cli.common import ScanPath, Verbose, class_loader, reports_errors
 from contract_sentinel.config import Config
-from contract_sentinel.domain.errors import SentinelError
-from contract_sentinel.domain.loader import load_marked_classes
 from contract_sentinel.domain.report import ValidationStatus
-from contract_sentinel.factory import get_parser, get_store
+from contract_sentinel.factory import get_class_parser, get_store
 from contract_sentinel.services.validate import (
     validate_local_contracts as service_validate_local_contracts,
 )
@@ -23,9 +20,6 @@ if TYPE_CHECKING:
     from contract_sentinel.domain.report import PairViolations, ValidationReport
 
 DryRun = Annotated[bool, typer.Option("--dry-run", help="Print the report but always exit 0.")]
-Verbose = Annotated[
-    bool, typer.Option("--verbose", help="Show all contracts, including passed ones.")
-]
 HowToFix = Annotated[
     bool,
     typer.Option("--how-to-fix", help="Show copy-paste fix suggestions for each failing pair."),
@@ -36,11 +30,9 @@ Markdown = Annotated[
 ]
 
 
+@reports_errors
 def validate_local_contracts(
-    path: Annotated[
-        Path,
-        typer.Option("--path", help="Directory to scan for @contract classes."),
-    ] = Path("."),
+    path: ScanPath = Path("."),
     dry_run: DryRun = False,
     verbose: Verbose = False,
     how_to_fix: HowToFix = False,
@@ -51,27 +43,21 @@ def validate_local_contracts(
     ] = False,
 ) -> None:
     """Validate local schemas against their published counterparts."""
-    # Insert cwd so that project-relative imports inside schema files resolve correctly.
-    cwd = str(Path.cwd())
-    if cwd not in sys.path:
-        sys.path.insert(0, cwd)
-
-    try:
-        config = Config.load()
-        repository = config.require_repository()
-        loader = partial(load_marked_classes, path.resolve(), exclude=config.exclude)
-        store = get_store(config)
-        report = service_validate_local_contracts(
-            store, get_parser, loader, repository, allow_empty=allow_empty
-        )
-    except SentinelError as exc:
-        typer.echo(f"Error: {exc}", err=True)
-        raise typer.Exit(code=1) from exc
+    config = Config.load()
+    repository = config.require_repository()
+    report = service_validate_local_contracts(
+        get_store(config),
+        get_class_parser(repository),
+        class_loader(path, config),
+        repository,
+        allow_empty=allow_empty,
+    )
     if not report.contracts:
         typer.echo(f"No @contract classes found under {path.resolve()}.", err=True)
     _print_and_exit(report, repository, dry_run, verbose, how_to_fix, markdown)
 
 
+@reports_errors
 def validate_published_contracts(
     dry_run: DryRun = False,
     verbose: Verbose = False,
@@ -79,11 +65,7 @@ def validate_published_contracts(
     markdown: Markdown = False,
 ) -> None:
     """Validate all published contracts against each other."""
-    try:
-        report = service_validate_published_contracts(get_store(Config.load()))
-    except SentinelError as exc:
-        typer.echo(f"Error: {exc}", err=True)
-        raise typer.Exit(code=1) from exc
+    report = service_validate_published_contracts(get_store(Config.load()))
     if not report.contracts:
         typer.echo("No published contracts found in the store.", err=True)
     _print_and_exit(report, None, dry_run, verbose, how_to_fix, markdown)
@@ -113,7 +95,8 @@ def print_validation_report(
     lines = ["", header, ""]
 
     for contract in report.contracts:
-        if not verbose and contract.status == ValidationStatus.PASSED:
+        # Without --verbose, a passed contract still shows when it carries warnings.
+        if not verbose and not any(pair.violations for pair in contract.pairs):
             continue
 
         icon = "✗" if contract.status == ValidationStatus.FAILED else "✓"

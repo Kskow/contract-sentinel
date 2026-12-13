@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 from collections import defaultdict
@@ -10,25 +11,25 @@ from contract_sentinel.domain.errors import (
     NoContractsFoundError,
     SchemaParseError,
     SentinelError,
+    UnsupportedContractFormatError,
 )
-from contract_sentinel.domain.framework import detect_framework
-from contract_sentinel.domain.report import ValidationReport
+from contract_sentinel.domain.participant import Role
+from contract_sentinel.domain.report import ContractReport, PairViolations, ValidationReport
 from contract_sentinel.domain.rules.engine import validate_contract
+from contract_sentinel.domain.rules.unsupported_format import unsupported_format_violation
 from contract_sentinel.domain.schema import ContractKey, ContractSchema
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Iterable, Iterator
 
     from contract_sentinel.adapters.contract_store import ContractStore
-    from contract_sentinel.adapters.schema_parsers.parser import SchemaParser
-    from contract_sentinel.domain.framework import Framework
 
 logger = logging.getLogger(__name__)
 
 
 def validate_local_contracts(
     store: ContractStore,
-    parser: Callable[[Framework, str], SchemaParser],
+    parse: Callable[[type], ContractSchema],
     loader: Callable[[], list[type]],
     repository: str,
     *,
@@ -45,36 +46,69 @@ def validate_local_contracts(
         raise NoContractsFoundError(
             "No @contract classes found under --path. Check --path, or pass --allow-empty."
         )
-    local_schemas = [_parse(parser, cls, repository) for cls in classes]
+    local_schemas = [_parse(parse, cls) for cls in classes]
     topics = {schema.topic for schema in local_schemas}
-    published = [
-        _load(store, key)
-        for key in _contract_keys(store)
-        if key.topic in topics and key.repository != repository
-    ]
-    pool = [schema for schema in published if schema is not None] + local_schemas
-    reports = [validate_contract([local, *_counterparts(local, pool)]) for local in local_schemas]
+    keys = _contract_keys(store)
+    published = _read_published(
+        store, (key for key in keys if key.topic in topics and key.repository != repository)
+    )
+    pool = published.schemas + local_schemas
+    reports: list[ContractReport] = []
+    for local in local_schemas:
+        report = validate_contract([local, *_counterparts(local, pool)])
+        report.pairs += published.skipped.get(local.topic, [])
+        reports.append(report)
     return ValidationReport(contracts=reports)
+
+
+def validate_published_contracts(store: ContractStore) -> ValidationReport:
+    """Validate all contracts already published to the store against each other."""
+    published = _read_published(store, _contract_keys(store))
+    by_topic: dict[str, list[ContractSchema]] = defaultdict(list)
+    for schema in published.schemas:
+        by_topic[schema.topic].append(schema)
+    reports: list[ContractReport] = []
+    for topic in dict.fromkeys([*by_topic, *published.skipped]):
+        pairs = validate_contract(by_topic[topic]).pairs if by_topic[topic] else []
+        reports.append(ContractReport(topic, pairs + published.skipped.get(topic, [])))
+    return ValidationReport(contracts=reports)
+
+
+@dataclasses.dataclass
+class _Published:
+    """Readable published contracts, and a warning pair per topic for each unreadable one."""
+
+    schemas: list[ContractSchema] = dataclasses.field(default_factory=list)
+    skipped: dict[str, list[PairViolations]] = dataclasses.field(default_factory=dict)
+
+
+def _read_published(store: ContractStore, keys: Iterable[ContractKey]) -> _Published:
+    published = _Published()
+    for key in keys:
+        try:
+            schema = _load(store, key)
+        except UnsupportedContractFormatError as exc:
+            schema_id = f"{key.repository}/{key.class_name}"
+            is_producer = key.role is Role.PRODUCER
+            pair = PairViolations(
+                producer_id=schema_id if is_producer else None,
+                consumer_id=None if is_producer else schema_id,
+                violations=[unsupported_format_violation(str(exc))],
+            )
+            published.skipped.setdefault(key.topic, []).append(pair)
+            continue
+        if schema is not None:
+            published.schemas.append(schema)
+    return published
 
 
 def _counterparts(local: ContractSchema, pool: list[ContractSchema]) -> list[ContractSchema]:
     return [schema for schema in pool if schema.topic == local.topic and schema.role != local.role]
 
 
-def validate_published_contracts(store: ContractStore) -> ValidationReport:
-    """Validate all contracts already published to the store against each other."""
-    by_topic: dict[str, list[ContractSchema]] = defaultdict(list)
-    for key in _contract_keys(store):
-        if (schema := _load(store, key)) is not None:
-            by_topic[schema.topic].append(schema)
-    return ValidationReport(contracts=[validate_contract(schemas) for schemas in by_topic.values()])
-
-
-def _parse(
-    parser: Callable[[Framework, str], SchemaParser], cls: type, repository: str
-) -> ContractSchema:
+def _parse(parse: Callable[[type], ContractSchema], cls: type) -> ContractSchema:
     try:
-        return parser(detect_framework(cls), repository).parse(cls)
+        return parse(cls)
     except SentinelError:
         raise
     except Exception as exc:

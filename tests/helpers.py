@@ -1,18 +1,44 @@
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING
 
+from contract_sentinel.adapters.contract_store import ContractStore
 from contract_sentinel.domain.participant import Role
 from contract_sentinel.domain.rules.violation import Severity, Violation
-from contract_sentinel.domain.schema import FieldType
-
-if TYPE_CHECKING:
-    from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.schema import (
     ContractField,
     ContractSchema,
+    FieldType,
     UnknownFieldBehaviour,
 )
+
+if TYPE_CHECKING:
+    from contract_sentinel.domain.rules.rule import RuleName
+
+
+class InMemoryStore(ContractStore):
+    """A ContractStore over a dict. A key in ``errors`` makes writing or deleting it raise."""
+
+    def __init__(self, *schemas: ContractSchema) -> None:
+        self.files = {schema.to_store_key(): json.dumps(schema.to_dict()) for schema in schemas}
+        self.errors: dict[str, Exception] = {}
+
+    def get_file(self, key: str) -> str | None:
+        return self.files.get(key)
+
+    def put_file(self, key: str, content: str) -> None:
+        if key in self.errors:
+            raise self.errors[key]
+        self.files[key] = content
+
+    def list_files(self, prefix: str) -> list[str]:
+        return [key for key in self.files if key.startswith(prefix)]
+
+    def delete_file(self, key: str) -> None:
+        if key in self.errors:
+            raise self.errors[key]
+        self.files.pop(key, None)
 
 
 def create_violation(

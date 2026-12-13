@@ -120,7 +120,9 @@ def _validate_sentinel_table(table: dict[str, Any]) -> None:
         )
     for key, value in table.items():
         if key != "exclude" and not isinstance(value, str):
-            raise ConfigurationError(f"[tool.sentinel] {key} must be a string.")
+            raise ConfigurationError(
+                f"[tool.sentinel] {key} must be a string, got {type(value).__name__}."
+            )
 
     exclude = table.get("exclude", [])
     if not isinstance(exclude, list) or not all(isinstance(pattern, str) for pattern in exclude):

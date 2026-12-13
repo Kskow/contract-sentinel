@@ -7,7 +7,6 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from contract_sentinel.domain.errors import NoContractsFoundError
-from contract_sentinel.domain.framework import detect_framework
 from contract_sentinel.domain.schema import ContractKey
 
 logger = logging.getLogger(__name__)
@@ -17,8 +16,6 @@ if TYPE_CHECKING:
     from typing import Any
 
     from contract_sentinel.adapters.contract_store import ContractStore
-    from contract_sentinel.adapters.schema_parsers.parser import SchemaParser
-    from contract_sentinel.domain.framework import Framework
     from contract_sentinel.domain.schema import ContractSchema
 
 
@@ -71,7 +68,7 @@ class PublishReport:
 
 def publish_contracts(
     store: ContractStore,
-    parser: Callable[[Framework, str], SchemaParser],
+    parse: Callable[[type], ContractSchema],
     loader: Callable[[], list[type]],
     repository: str,
     *,
@@ -100,7 +97,7 @@ def publish_contracts(
     (``<topic>/<role>/<repository>/<class>.json``) matches, so it never touches
     contracts owned by other repositories.
     """
-    contracts, failures = _parse_all(loader, parser, repository)
+    contracts, failures = _parse_all(loader, parse)
     if failures:
         for f in failures:
             logger.warning("Parse failed for %s: %s", f.key, f.reason)
@@ -123,8 +120,7 @@ def publish_contracts(
 
 def _parse_all(
     loader: Callable[[], list[type]],
-    parser: Callable[[Framework, str], SchemaParser],
-    repository: str,
+    parse: Callable[[type], ContractSchema],
 ) -> tuple[list[ContractSchema], list[FailedOperation]]:
     """Parse every discovered class; collect all errors rather than failing fast."""
     contracts: list[ContractSchema] = []
@@ -132,7 +128,7 @@ def _parse_all(
     owners: dict[str, type] = {}
     for cls in loader():
         try:
-            schema = parser(detect_framework(cls), repository).parse(cls)
+            schema = parse(cls)
         except Exception as exc:
             failures.append(
                 FailedOperation(operation=OperationKind.PUBLISH, key=cls.__name__, reason=str(exc))

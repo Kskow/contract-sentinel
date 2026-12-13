@@ -1,31 +1,23 @@
 from __future__ import annotations
 
-import sys
-from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
 import typer
 
+from contract_sentinel.cli.common import ScanPath, Verbose, class_loader, reports_errors
 from contract_sentinel.config import Config
-from contract_sentinel.domain.errors import SentinelError
-from contract_sentinel.domain.loader import load_marked_classes
-from contract_sentinel.factory import get_parser, get_store
+from contract_sentinel.factory import get_class_parser, get_store
 from contract_sentinel.services.publish import publish_contracts as service_publish_contracts
 
 if TYPE_CHECKING:
     from contract_sentinel.services.publish import PublishReport
 
 
+@reports_errors
 def publish_contracts(
-    path: Annotated[
-        Path,
-        typer.Option("--path", help="Directory to scan for @contract classes."),
-    ] = Path("."),
-    verbose: Annotated[
-        bool,
-        typer.Option("--verbose", help="Show all schemas, including unchanged ones."),
-    ] = False,
+    path: ScanPath = Path("."),
+    verbose: Verbose = False,
     allow_empty: Annotated[
         bool,
         typer.Option(
@@ -36,22 +28,15 @@ def publish_contracts(
     ] = False,
 ) -> None:
     """Publish local schemas to the contract store."""
-    # Insert cwd so that project-relative imports inside schema files resolve correctly.
-    cwd = str(Path.cwd())
-    if cwd not in sys.path:
-        sys.path.insert(0, cwd)
-
-    try:
-        config = Config.load()
-        repository = config.require_repository()
-        loader = partial(load_marked_classes, path.resolve(), exclude=config.exclude)
-        store = get_store(config)
-        report = service_publish_contracts(
-            store, get_parser, loader, repository, allow_empty=allow_empty
-        )
-    except SentinelError as exc:
-        typer.echo(f"Error: {exc}", err=True)
-        raise typer.Exit(code=1) from exc
+    config = Config.load()
+    repository = config.require_repository()
+    report = service_publish_contracts(
+        get_store(config),
+        get_class_parser(repository),
+        class_loader(path, config),
+        repository,
+        allow_empty=allow_empty,
+    )
     _print_publish_report(report, verbose=verbose)
     if report.failed:
         raise typer.Exit(code=1)
