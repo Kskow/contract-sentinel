@@ -7,6 +7,7 @@ from typing import Annotated
 import typer
 
 from contract_sentinel.config import Config
+from contract_sentinel.domain.errors import SentinelError
 from contract_sentinel.domain.loader import load_marked_classes
 from contract_sentinel.factory import get_parser, get_store
 from contract_sentinel.services.publish import (
@@ -41,7 +42,11 @@ def publish_contracts(
     def loader() -> list[type]:
         return load_marked_classes(scan_path, exclude=config.exclude)
 
-    report = service_publish_contracts(store, get_parser, loader, config)
+    try:
+        report = service_publish_contracts(store, get_parser, loader, config)
+    except SentinelError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
 
     _print_publish_report(report, verbose=verbose)
 

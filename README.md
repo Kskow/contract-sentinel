@@ -56,6 +56,13 @@ Alternatively, all three can be set as environment variables using the `SENTINEL
 
 AWS credentials are the only values that must be supplied separately (as CI secrets) since they must never appear in version-controlled files.
 
+Every `.py` file under `--path` is imported to find `@contract` classes. A file that cannot be imported stops the command, so a partial scan never passes validation or prunes published contracts. Skip directories that should not be scanned with `exclude`, a list of regexes matched against directory paths relative to `--path` (virtualenvs, `__pycache__`, `node_modules`, `.git` and similar are skipped by default):
+
+```toml
+[tool.sentinel]
+exclude = ["(^|/)scripts/"]
+```
+
 ### 2. Mark your schemas
 
 Decorate your Marshmallow schemas with `@contract`, declaring the topic name and whether this service is the producer or consumer of that schema:

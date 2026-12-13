@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 import re
 from typing import TYPE_CHECKING
 
@@ -9,6 +8,7 @@ import pytest
 if TYPE_CHECKING:
     from pathlib import Path
 
+from contract_sentinel.domain.errors import SchemaImportError
 from contract_sentinel.domain.loader import load_marked_classes
 
 
@@ -87,28 +87,20 @@ class TestLoadMarkedClasses:
         assert len(result) == 1
         assert result[0].__name__ == "OrderConsumerSchema"
 
-    def test_skips_file_with_syntax_error_and_logs_warning(
-        self, tmp_path: Path, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        (tmp_path / "bad.py").write_text("this is not: valid ::: python !!!")
-        (tmp_path / "good.py").write_text(
-            "from contract_sentinel.domain.participant import Role, contract\n"
-            "\n"
-            "@contract(topic='payments', role=Role.PRODUCER)\n"
-            "class PaymentSchema:\n"
-            "    pass\n"
+    def test_raises_listing_every_file_that_cannot_be_imported(self, tmp_path: Path) -> None:
+        (tmp_path / "bad_syntax.py").write_text("this is not: valid ::: python !!!")
+        (tmp_path / "missing_dependency.py").write_text("import not_installed_package\n")
+        (tmp_path / "good.py").write_text("class Fine:\n    pass\n")
+
+        with pytest.raises(SchemaImportError) as exc_info:
+            load_marked_classes(tmp_path)
+
+        lines = str(exc_info.value).splitlines()
+        assert lines[0] == "Could not import 2 file(s); fix them or add them to `exclude`:"
+        assert lines[1].startswith("  bad_syntax.py: SyntaxError: ")
+        assert lines[2] == (
+            "  missing_dependency.py: ModuleNotFoundError: No module named 'not_installed_package'"
         )
-
-        with caplog.at_level(logging.WARNING, logger="contract_sentinel.domain.loader"):
-            result = load_marked_classes(tmp_path)
-
-        assert len(result) == 1
-        assert result[0].__name__ == "PaymentSchema"
-        assert (
-            "contract_sentinel.domain.loader",
-            logging.WARNING,
-            f"Could not import '{tmp_path / 'bad.py'}' after all retries — skipping.",
-        ) in caplog.record_tuples
 
     def test_cross_file_import_resolves_when_dependency_is_alphabetically_first(
         self, tmp_path: Path

@@ -157,6 +157,27 @@ class TestPublishContracts:
 
         assert not s3_store.file_exists("orders/producer/test-repo/BrokenSchema.json")
 
+    def test_import_failure_aborts_without_pruning_published_contracts(
+        self,
+        tmp_path: Path,
+        s3_store: S3ContractStore,
+        cli_env: dict[str, str],
+    ) -> None:
+        schema_file = tmp_path / "schema.py"
+        schema_file.write_text(_PRODUCER_SRC)
+        runner = CliRunner()
+        runner.invoke(app, ["publish-contracts", "--path", str(tmp_path)], env=cli_env)
+
+        schema_file.write_text("import not_installed_package\n" + _PRODUCER_SRC)
+        result = runner.invoke(app, ["publish-contracts", "--path", str(tmp_path)], env=cli_env)
+
+        assert result.exit_code == 1
+        assert result.output == (
+            "Error: Could not import 1 file(s); fix them or add them to `exclude`:\n"
+            "  schema.py: ModuleNotFoundError: No module named 'not_installed_package'\n"
+        )
+        assert s3_store.file_exists("orders/producer/test-repo/OrderSchema.json")
+
     def test_verbose_flag_reveals_unchanged_schemas(
         self,
         tmp_path: Path,

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Annotated
 import typer
 
 from contract_sentinel.config import Config
-from contract_sentinel.domain.errors import UnsupportedContractFormatError
+from contract_sentinel.domain.errors import SentinelError
 from contract_sentinel.domain.loader import load_marked_classes
 from contract_sentinel.domain.report import ValidationStatus
 from contract_sentinel.factory import get_parser, get_store
@@ -57,7 +57,7 @@ def validate_local_contracts(
 
     try:
         report = service_validate_local_contracts(get_store(config), get_parser, loader, config)
-    except UnsupportedContractFormatError as exc:
+    except SentinelError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc
     _print_and_exit(report, config.name, dry_run, verbose, how_to_fix, markdown)
@@ -72,7 +72,7 @@ def validate_published_contracts(
     """Validate all published contracts against each other."""
     try:
         report = service_validate_published_contracts(get_store(Config()))
-    except UnsupportedContractFormatError as exc:
+    except SentinelError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc
     _print_and_exit(report, None, dry_run, verbose, how_to_fix, markdown)
