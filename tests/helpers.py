@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import json
 from typing import TYPE_CHECKING
 
@@ -86,27 +87,8 @@ def create_field(
     )
 
 
-def create_element(
-    type: FieldType = FieldType.STRING,
-    *,
-    is_nullable: bool = False,
-    allowed_values: list | None = None,
-    fields: dict[str, ContractField] | None = None,
-    unknown: UnknownFieldBehaviour | None = None,
-    items: ContractField | None = None,
-    values: ContractField | None = None,
-) -> ContractField:
-    """An array item or map value: like a property, but never required."""
-    return create_field(
-        type,
-        is_required=False,
-        is_nullable=is_nullable,
-        allowed_values=allowed_values,
-        fields=fields,
-        unknown=unknown,
-        items=items,
-        values=values,
-    )
+# An array item or map value: like a property, but never required.
+create_element = functools.partial(create_field, is_required=False)
 
 
 def create_schema(

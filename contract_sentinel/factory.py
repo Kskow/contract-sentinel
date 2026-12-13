@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 from typing import TYPE_CHECKING
 
 from contract_sentinel.config import StoreBackend
@@ -24,15 +25,12 @@ def get_class_parser(repository: str) -> Callable[[type], ContractSchema]:
 
     One parser is built per framework on first use and reused for later classes.
     """
-    parsers: dict[Framework, SchemaParser] = {}
 
-    def parse(cls: type) -> ContractSchema:
-        framework = detect_framework(cls)
-        if framework not in parsers:
-            parsers[framework] = get_parser(framework, repository)
-        return parsers[framework].parse(cls)
+    @functools.cache
+    def parser_for(framework: Framework) -> SchemaParser:
+        return get_parser(framework, repository)
 
-    return parse
+    return lambda cls: parser_for(detect_framework(cls)).parse(cls)
 
 
 def get_parser(framework: Framework, repository: str) -> SchemaParser:

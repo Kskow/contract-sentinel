@@ -33,14 +33,12 @@ MATCHED_FIELD_RULES: list[MatchedFieldRule] = [
 ]
 
 
-def validate_contract(schemas: list[ContractSchema]) -> ContractReport:
-    """Validate a flat list of schemas for one topic and return a ContractReport.
+def validate_contract(topic: str, schemas: list[ContractSchema]) -> ContractReport:
+    """Validate the schemas published on *topic* against each other.
 
-    All schemas must belong to the same topic — callers are responsible for
-    grouping by topic before calling. The topic is extracted from the first schema.
-    Role-splitting is handled here rather than at the call site.
+    Callers group schemas by topic; role-splitting is handled here. No schemas gives a report
+    with no pairs.
     """
-    topic = schemas[0].topic
     producers = [schema for schema in schemas if schema.role is Role.PRODUCER]
     consumers = [schema for schema in schemas if schema.role is Role.CONSUMER]
     pairs = _validate_group(producers, consumers)

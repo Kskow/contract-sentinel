@@ -45,23 +45,6 @@ def _publish(
     return publish_contracts(store, parse, lambda: classes, "test-repo", allow_empty=allow_empty)
 
 
-def _report(
-    *,
-    published: list[str] | None = None,
-    updated: list[str] | None = None,
-    unchanged: list[str] | None = None,
-    pruned: list[str] | None = None,
-    failed: list[FailedOperation] | None = None,
-) -> PublishReport:
-    return PublishReport(
-        published=published or [],
-        updated=updated or [],
-        unchanged=unchanged or [],
-        pruned=pruned or [],
-        failed=failed or [],
-    )
-
-
 def _stored(store: InMemoryStore, schema: ContractSchema) -> dict[str, object] | None:
     content = store.get_file(schema.to_store_key())
     return json.loads(content) if content is not None else None
@@ -72,7 +55,7 @@ class TestPublishContracts:
         schema = create_schema()
         store = InMemoryStore()
 
-        assert _publish(store, schema) == _report(published=[schema.to_store_key()])
+        assert _publish(store, schema) == PublishReport(published=[schema.to_store_key()])
         assert _stored(store, schema) == schema.to_dict()
 
     def test_skips_a_contract_whose_stored_content_is_identical(self) -> None:
@@ -80,14 +63,14 @@ class TestPublishContracts:
         store = InMemoryStore()
         _publish(store, schema)
 
-        assert _publish(store, schema) == _report(unchanged=[schema.to_store_key()])
+        assert _publish(store, schema) == PublishReport(unchanged=[schema.to_store_key()])
 
     def test_rewrites_a_contract_whose_content_changed(self) -> None:
         stored = create_schema({"id": create_field(FieldType.INTEGER)})
         current = create_schema({"id": create_field(FieldType.STRING)})
         store = InMemoryStore(stored)
 
-        assert _publish(store, current) == _report(updated=[current.to_store_key()])
+        assert _publish(store, current) == PublishReport(updated=[current.to_store_key()])
         assert _stored(store, current) == current.to_dict()
 
     def test_reports_each_contract_under_its_own_outcome(self) -> None:
@@ -96,7 +79,7 @@ class TestPublishContracts:
         store = InMemoryStore()
         _publish(store, unchanged)
 
-        assert _publish(store, new, unchanged) == _report(
+        assert _publish(store, new, unchanged) == PublishReport(
             published=[new.to_store_key()], unchanged=[unchanged.to_store_key()]
         )
 
@@ -115,7 +98,7 @@ class TestPublishContractsParsePhase:
         other = create_schema(repository="other-repo")
         store = InMemoryStore(own, other)
 
-        assert _publish(store, allow_empty=True) == _report(pruned=[own.to_store_key()])
+        assert _publish(store, allow_empty=True) == PublishReport(pruned=[own.to_store_key()])
         assert list(store.files) == [other.to_store_key()]
 
     def test_collects_every_parse_error_and_writes_nothing(self) -> None:
@@ -123,7 +106,7 @@ class TestPublishContractsParsePhase:
 
         report = _publish(store, ValueError("unsupported field"), ValueError("broken schema"))
 
-        assert report == _report(
+        assert report == PublishReport(
             failed=[
                 FailedOperation(OperationKind.PUBLISH, "_First", "unsupported field"),
                 FailedOperation(OperationKind.PUBLISH, "_Second", "broken schema"),
@@ -143,7 +126,7 @@ class TestPublishContractsParsePhase:
         schema = create_schema()
         store = InMemoryStore()
 
-        assert _publish(store, schema, schema) == _report(
+        assert _publish(store, schema, schema) == PublishReport(
             failed=[
                 FailedOperation(
                     OperationKind.PUBLISH,
@@ -163,7 +146,7 @@ class TestPublishContractsWritePhase:
         store = InMemoryStore()
         store.errors[failing.to_store_key()] = OSError("S3 unavailable")
 
-        assert _publish(store, failing, written) == _report(
+        assert _publish(store, failing, written) == PublishReport(
             published=[written.to_store_key()],
             failed=[
                 FailedOperation(OperationKind.PUBLISH, failing.to_store_key(), "S3 unavailable")
@@ -187,7 +170,7 @@ class TestPublishContractsPrunePhase:
         current = create_schema(topic=topic, class_name="OrderSchemaV2")
         store = InMemoryStore(stale)
 
-        assert _publish(store, current) == _report(
+        assert _publish(store, current) == PublishReport(
             published=[current.to_store_key()], pruned=[stale.to_store_key()]
         )
         assert list(store.files) == [current.to_store_key()]

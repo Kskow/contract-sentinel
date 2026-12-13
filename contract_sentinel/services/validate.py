@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import dataclasses
 import json
 import logging
 from collections import defaultdict
@@ -10,7 +9,6 @@ from contract_sentinel.domain.errors import (
     InvalidContractError,
     NoContractsFoundError,
     SchemaParseError,
-    SentinelError,
     UnsupportedContractFormatError,
 )
 from contract_sentinel.domain.participant import Role
@@ -49,41 +47,39 @@ def validate_local_contracts(
     local_schemas = [_parse(parse, cls) for cls in classes]
     topics = {schema.topic for schema in local_schemas}
     keys = _contract_keys(store)
-    published = _read_published(
+    published, skipped = _read_published(
         store, (key for key in keys if key.topic in topics and key.repository != repository)
     )
-    pool = published.schemas + local_schemas
+    pool = published + local_schemas
     reports: list[ContractReport] = []
     for local in local_schemas:
-        report = validate_contract([local, *_counterparts(local, pool)])
-        report.pairs += published.skipped.get(local.topic, [])
+        counterparts = [s for s in pool if s.topic == local.topic and s.role != local.role]
+        report = validate_contract(local.topic, [local, *counterparts])
+        report.pairs += skipped.get(local.topic, [])
         reports.append(report)
     return ValidationReport(contracts=reports)
 
 
 def validate_published_contracts(store: ContractStore) -> ValidationReport:
     """Validate all contracts already published to the store against each other."""
-    published = _read_published(store, _contract_keys(store))
+    published, skipped = _read_published(store, _contract_keys(store))
     by_topic: dict[str, list[ContractSchema]] = defaultdict(list)
-    for schema in published.schemas:
+    for schema in published:
         by_topic[schema.topic].append(schema)
     reports: list[ContractReport] = []
-    for topic in dict.fromkeys([*by_topic, *published.skipped]):
-        pairs = validate_contract(by_topic[topic]).pairs if by_topic[topic] else []
-        reports.append(ContractReport(topic, pairs + published.skipped.get(topic, [])))
+    for topic in dict.fromkeys([*by_topic, *skipped]):
+        report = validate_contract(topic, by_topic[topic])
+        report.pairs += skipped.get(topic, [])
+        reports.append(report)
     return ValidationReport(contracts=reports)
 
 
-@dataclasses.dataclass
-class _Published:
-    """Readable published contracts, and a warning pair per topic for each unreadable one."""
-
-    schemas: list[ContractSchema] = dataclasses.field(default_factory=list)
-    skipped: dict[str, list[PairViolations]] = dataclasses.field(default_factory=dict)
-
-
-def _read_published(store: ContractStore, keys: Iterable[ContractKey]) -> _Published:
-    published = _Published()
+def _read_published(
+    store: ContractStore, keys: Iterable[ContractKey]
+) -> tuple[list[ContractSchema], dict[str, list[PairViolations]]]:
+    """Return the readable contracts, and per topic a warning pair for each unreadable one."""
+    schemas: list[ContractSchema] = []
+    skipped: dict[str, list[PairViolations]] = defaultdict(list)
     for key in keys:
         try:
             schema = _load(store, key)
@@ -95,22 +91,16 @@ def _read_published(store: ContractStore, keys: Iterable[ContractKey]) -> _Publi
                 consumer_id=None if is_producer else schema_id,
                 violations=[unsupported_format_violation(str(exc))],
             )
-            published.skipped.setdefault(key.topic, []).append(pair)
+            skipped[key.topic].append(pair)
             continue
         if schema is not None:
-            published.schemas.append(schema)
-    return published
-
-
-def _counterparts(local: ContractSchema, pool: list[ContractSchema]) -> list[ContractSchema]:
-    return [schema for schema in pool if schema.topic == local.topic and schema.role != local.role]
+            schemas.append(schema)
+    return schemas, skipped
 
 
 def _parse(parse: Callable[[type], ContractSchema], cls: type) -> ContractSchema:
     try:
         return parse(cls)
-    except SentinelError:
-        raise
     except Exception as exc:
         raise SchemaParseError(
             f"Could not parse {cls.__module__}.{cls.__qualname__}: {type(exc).__name__}: {exc}"
@@ -133,8 +123,6 @@ def _load(store: ContractStore, key: ContractKey) -> ContractSchema | None:
         return None
     try:
         return ContractSchema.from_dict(json.loads(content))
-    except SentinelError:
-        raise
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         raise InvalidContractError(
             f"Stored contract {key} is not valid: {type(exc).__name__}: {exc}."

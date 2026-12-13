@@ -50,7 +50,7 @@ def _rules_and_paths(
     consumer_unknown: UnknownFieldBehaviour = UnknownFieldBehaviour.FORBID,
 ) -> list[tuple[RuleName, str]]:
     report = validate_contract(
-        [_producer(producer_fields), _consumer(consumer_fields, unknown=consumer_unknown)]
+        "orders", [_producer(producer_fields), _consumer(consumer_fields, unknown=consumer_unknown)]
     )
     return [(violation.rule, violation.field_path) for violation in report.pairs[0].violations]
 
@@ -58,11 +58,12 @@ def _rules_and_paths(
 class TestValidateContract:
     def test_pairs_every_producer_with_every_consumer(self) -> None:
         report = validate_contract(
+            "orders",
             [
                 _producer(repository="p1"),
                 _consumer(repository="c1"),
                 _consumer(repository="c2"),
-            ]
+            ],
         )
 
         assert [(pair.producer_id, pair.consumer_id) for pair in report.pairs] == [
@@ -83,7 +84,7 @@ class TestValidateContract:
         rule = MagicMock(return_value=None)
 
         with patch(_RULES_PATH, [rule]):
-            report = validate_contract([schema])
+            report = validate_contract("orders", [schema])
 
         [pair] = report.pairs
         assert (pair.producer_id, pair.consumer_id) == (producer_id, consumer_id)
@@ -91,10 +92,17 @@ class TestValidateContract:
         rule.assert_not_called()
 
     def test_names_every_schema_of_the_present_side_in_the_counterpart_warning(self) -> None:
-        report = validate_contract([_producer(repository="p1"), _producer(repository="p2")])
+        producers = [_producer(repository="p1"), _producer(repository="p2")]
+
+        report = validate_contract("orders", producers)
 
         [pair] = report.pairs
         assert (pair.producer_id, pair.consumer_id) == ("p1/OrderSchema, p2/OrderSchema", None)
+
+    def test_returns_a_report_with_no_pairs_for_no_schemas(self) -> None:
+        report = validate_contract("orders", [])
+
+        assert (report.topic, report.pairs) == ("orders", [])
 
     def test_calls_every_rule_with_the_path_of_each_field_both_sides_declare(self) -> None:
         rules = [MagicMock(return_value=None), MagicMock(return_value=None)]
@@ -102,7 +110,7 @@ class TestValidateContract:
         consumer_fields = {"id": create_field(), "name": create_field()}
 
         with patch(_RULES_PATH, rules):
-            validate_contract([_producer(producer_fields), _consumer(consumer_fields)])
+            validate_contract("orders", [_producer(producer_fields), _consumer(consumer_fields)])
 
         for rule in rules:
             assert rule.call_args_list == [
@@ -116,7 +124,7 @@ class TestValidateContract:
         consumer = _consumer({"read": create_field(is_required=False)}, UnknownFieldBehaviour.ALLOW)
 
         with patch(_RULES_PATH, [rule]):
-            validate_contract([producer, consumer])
+            validate_contract("orders", [producer, consumer])
 
         rule.assert_not_called()
 
@@ -125,7 +133,7 @@ class TestValidateContract:
         fields = {"id": create_field(), "email": create_field(), "name": create_field()}
 
         with patch(_RULES_PATH, [rule]):
-            report = validate_contract([_producer(fields), _consumer(fields)])
+            report = validate_contract("orders", [_producer(fields), _consumer(fields)])
 
         assert report.pairs[0].violations == [_violation("id"), _violation("name")]
 
