@@ -9,7 +9,7 @@ from contract_sentinel.domain.rules.engine import validate_contract
 from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.violation import Severity, Violation
 from contract_sentinel.domain.schema import ContractField, ContractSchema, UnknownFieldBehaviour
-from tests.unit.helpers import create_element, create_field, create_schema
+from tests.helpers import create_element, create_field, create_schema
 
 _RULES_PATH = "contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES"
 

@@ -7,7 +7,7 @@ from contract_sentinel.domain.schema import (
     ContractSchema,
     UnknownFieldBehaviour,
 )
-from tests.unit.helpers import create_element, create_field, create_schema
+from tests.helpers import create_element, create_field, create_schema
 
 
 class TestContractField:

@@ -3,7 +3,7 @@ import pytest
 from contract_sentinel.domain.rules.requirement_mismatch import check_requirement_mismatch
 from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.violation import Severity, Violation
-from tests.unit.helpers import create_field
+from tests.helpers import create_field
 
 
 class TestRequirementMismatch:

@@ -14,7 +14,7 @@ from contract_sentinel.services.publish import (
     PublishReport,
     publish_contracts,
 )
-from tests.unit.helpers import create_field, create_schema
+from tests.helpers import create_field, create_schema
 
 if TYPE_CHECKING:
     from contract_sentinel.domain.schema import ContractSchema

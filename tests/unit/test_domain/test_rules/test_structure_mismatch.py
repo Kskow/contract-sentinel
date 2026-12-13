@@ -4,7 +4,7 @@ from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.structure_mismatch import check_structure_mismatch
 from contract_sentinel.domain.rules.violation import Severity, Violation
 from contract_sentinel.domain.schema import ContractField
-from tests.unit.helpers import create_element, create_field
+from tests.helpers import create_element, create_field
 
 _OPEN_MAP = create_field("object")
 _TYPED_MAP = create_field("object", values=create_element("integer"))

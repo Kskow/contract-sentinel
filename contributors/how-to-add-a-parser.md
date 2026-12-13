@@ -114,9 +114,9 @@ all = [
 
 ## 5. Write Integration Tests
 
-**File:** `tests/integration/test_adapters/test_<framework>_parser.py`
+**File:** `tests/unit/test_adapters/test_schema_parsers/test_<framework>.py`
 
-Test against a real schema class — no mocking. Follow the pattern in `tests/integration/test_adapters/test_schema_parser.py`.
+Test against a real schema class — no mocking. Follow the pattern in `tests/unit/test_adapters/test_schema_parsers/test_marshmallow.py`.
 
 ```python
 from contract_sentinel.adapters.schema_parsers.my_framework import MyFrameworkParser
@@ -141,5 +141,5 @@ class TestMyFrameworkParser:
 - [ ] `contract_sentinel/domain/framework.py` — new `Framework` member added; `detect_framework` updated
 - [ ] `contract_sentinel/factory.py` — `case Framework.MY_FRAMEWORK:` branch added with lazy import and `MissingDependencyError`
 - [ ] `pyproject.toml` — new optional dependency group added; package included in `all`
-- [ ] `tests/integration/test_adapters/test_<framework>_parser.py` — integration tests against a real schema class
+- [ ] `tests/unit/test_adapters/test_schema_parsers/test_<framework>.py` — tests against a real schema class
 - [ ] `just check` passes

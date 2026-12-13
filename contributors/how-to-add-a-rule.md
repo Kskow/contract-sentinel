@@ -85,7 +85,7 @@ Fix suggestions need no registration — `--how-to-fix` reads `producer_fix` / `
 
 **File:** `tests/unit/test_domain/test_rules/test_<rule_name>.py`
 
-Use `create_field()` from `tests/unit/helpers.py`. Group cases in a single class.
+Use `create_field()` from `tests/helpers.py`. Group cases in a single class.
 
 | Case | What to assert |
 |---|---|

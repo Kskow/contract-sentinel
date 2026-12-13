@@ -11,7 +11,7 @@ from contract_sentinel.domain.report import (
 )
 from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.violation import Severity
-from tests.unit.helpers import create_violation
+from tests.helpers import create_violation
 
 _CRITICAL_VIOLATION = create_violation(
     RuleName.TYPE_MISMATCH,

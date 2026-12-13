@@ -11,7 +11,7 @@ from contract_sentinel.services.validate import (
     validate_local_contracts,
     validate_published_contracts,
 )
-from tests.unit.helpers import create_field, create_schema
+from tests.helpers import create_field, create_schema
 
 if TYPE_CHECKING:
     import pytest

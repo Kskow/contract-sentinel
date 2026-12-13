@@ -4,7 +4,7 @@ from contract_sentinel.domain.participant import Role
 from contract_sentinel.domain.rules.counterpart_mismatch import check_counterpart_mismatch
 from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.violation import Severity, Violation
-from tests.unit.helpers import create_schema
+from tests.helpers import create_schema
 
 
 def _warning(message: str) -> Violation:
