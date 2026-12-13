@@ -17,7 +17,7 @@ from contract_sentinel.factory import get_parser, get_store
 
 
 def _config(*, s3_bucket: str | None = "test-bucket", s3_path: str = "contract_tests") -> Config:
-    return Config(name="my-service", s3_bucket=s3_bucket, s3_path=s3_path)
+    return Config(repository="my-service", s3_bucket=s3_bucket, s3_path=s3_path)
 
 
 class TestGetParser:

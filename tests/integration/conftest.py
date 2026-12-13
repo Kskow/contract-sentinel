@@ -51,7 +51,7 @@ def cli_env(s3_bucket: str) -> dict[str, str]:
     without touching the real environment.
     """
     return {
-        "SENTINEL_NAME": "test-repo",
+        "SENTINEL_REPOSITORY": "test-repo",
         "SENTINEL_S3_PATH": "contract_tests",
         "SENTINEL_S3_BUCKET": s3_bucket,
     }

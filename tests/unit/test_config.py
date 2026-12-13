@@ -10,7 +10,12 @@ from contract_sentinel.domain.errors import ConfigurationError
 if TYPE_CHECKING:
     from pathlib import Path
 
-_SENTINEL_ENV_VARS = ("SENTINEL_NAME", "SENTINEL_S3_BUCKET", "SENTINEL_S3_PATH", "SENTINEL_STORE")
+_SENTINEL_ENV_VARS = (
+    "SENTINEL_REPOSITORY",
+    "SENTINEL_S3_BUCKET",
+    "SENTINEL_S3_PATH",
+    "SENTINEL_STORE",
+)
 
 
 @pytest.fixture()
@@ -32,11 +37,12 @@ class TestConfigLoad:
 
     def test_reads_every_setting_from_pyproject_toml(self, project: Path) -> None:
         _write_pyproject(
-            project, 'name = "svc"\ns3_bucket = "bucket"\ns3_path = "path"\nexclude = ["gen/"]'
+            project,
+            'repository = "svc"\ns3_bucket = "bucket"\ns3_path = "path"\nexclude = ["gen/"]',
         )
 
         assert Config.load() == Config(
-            name="svc",
+            repository="svc",
             s3_bucket="bucket",
             s3_path="path",
             exclude=[*DEFAULT_EXCLUDE_PATTERNS, "gen/"],
@@ -45,50 +51,50 @@ class TestConfigLoad:
     def test_reads_every_setting_from_env_vars(
         self, project: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        monkeypatch.setenv("SENTINEL_NAME", "svc")
+        monkeypatch.setenv("SENTINEL_REPOSITORY", "svc")
         monkeypatch.setenv("SENTINEL_S3_BUCKET", "bucket")
         monkeypatch.setenv("SENTINEL_S3_PATH", "path")
 
-        assert Config.load() == Config(name="svc", s3_bucket="bucket", s3_path="path")
+        assert Config.load() == Config(repository="svc", s3_bucket="bucket", s3_path="path")
 
     def test_env_vars_take_precedence_over_pyproject_toml(
         self, project: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _write_pyproject(project, 'name = "toml"\ns3_bucket = "toml"\ns3_path = "toml"')
-        monkeypatch.setenv("SENTINEL_NAME", "env")
+        _write_pyproject(project, 'repository = "toml"\ns3_bucket = "toml"\ns3_path = "toml"')
+        monkeypatch.setenv("SENTINEL_REPOSITORY", "env")
         monkeypatch.setenv("SENTINEL_S3_BUCKET", "env")
         monkeypatch.setenv("SENTINEL_S3_PATH", "env")
 
-        assert Config.load() == Config(name="env", s3_bucket="env", s3_path="env")
+        assert Config.load() == Config(repository="env", s3_bucket="env", s3_path="env")
 
     def test_an_empty_env_var_falls_back_to_pyproject_toml(
         self, project: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _write_pyproject(project, 'name = "toml"')
-        monkeypatch.setenv("SENTINEL_NAME", "")
+        _write_pyproject(project, 'repository = "toml"')
+        monkeypatch.setenv("SENTINEL_REPOSITORY", "")
 
-        assert Config.load().name == "toml"
+        assert Config.load().repository == "toml"
 
     def test_finds_pyproject_toml_in_a_parent_directory(
         self, project: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _write_pyproject(project, 'name = "root"')
+        _write_pyproject(project, 'repository = "root"')
         subdirectory = project / "src" / "app"
         subdirectory.mkdir(parents=True)
         monkeypatch.chdir(subdirectory)
 
-        assert Config.load().name == "root"
+        assert Config.load().repository == "root"
 
     def test_skips_a_nearer_pyproject_toml_without_a_sentinel_table(
         self, project: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        _write_pyproject(project, 'name = "root"')
+        _write_pyproject(project, 'repository = "root"')
         package = project / "packages" / "lib"
         package.mkdir(parents=True)
         (package / "pyproject.toml").write_text('[project]\nname = "lib"\n')
         monkeypatch.chdir(package)
 
-        assert Config.load().name == "root"
+        assert Config.load().repository == "root"
 
     @pytest.mark.parametrize(("s3_path", "expected"), [("/a/b/", "a/b"), ("/", "contract_tests")])
     def test_s3_path_is_stripped_of_slashes(
@@ -133,9 +139,9 @@ class TestConfigLoadRejectsAnInvalidSentinelTable:
             (
                 's3_buckt = "bucket"',
                 "Unknown key(s) in [tool.sentinel]: s3_buckt."
-                " Valid keys: exclude, name, s3_bucket, s3_path, store.",
+                " Valid keys: exclude, repository, s3_bucket, s3_path, store.",
             ),
-            ("name = 1", "[tool.sentinel] name must be a string."),
+            ("repository = 1", "[tool.sentinel] repository must be a string."),
             ('exclude = "gen/"', "[tool.sentinel] exclude must be a list of strings."),
             (
                 'exclude = ["(gen"]',
@@ -159,10 +165,10 @@ class TestConfigLoadRejectsAnInvalidSentinelTable:
             Config.load()
 
 
-class TestRequireName:
-    def test_returns_the_configured_name(self) -> None:
-        assert Config(name="svc").require_name() == "svc"
+class TestRequireRepository:
+    def test_returns_the_configured_repository(self) -> None:
+        assert Config(repository="svc").require_repository() == "svc"
 
-    def test_raises_when_no_name_is_configured(self) -> None:
-        with pytest.raises(ConfigurationError, match="set 'name' in \\[tool\\.sentinel\\]"):
-            Config().require_name()
+    def test_raises_when_no_repository_is_configured(self) -> None:
+        with pytest.raises(ConfigurationError, match="set 'repository' in \\[tool\\.sentinel\\]"):
+            Config().require_repository()

@@ -29,7 +29,7 @@ class StoreBackend(StrEnum):
 
 
 class _SentinelTomlConfig(TypedDict, total=False):
-    name: str
+    repository: str
     s3_bucket: str
     s3_path: str
     store: str
@@ -44,7 +44,7 @@ class Config:
     any ``contract_sentinel`` module never reads the environment. Tests construct it directly.
     """
 
-    name: str | None = None
+    repository: str | None = None
     s3_bucket: str | None = None
     s3_path: str = "contract_tests"
     store: StoreBackend = StoreBackend.S3
@@ -60,7 +60,7 @@ class Config:
         toml = _read_sentinel_pyproject()
         env = os.environ
         return cls(
-            name=env.get("SENTINEL_NAME") or toml.get("name") or None,
+            repository=env.get("SENTINEL_REPOSITORY") or toml.get("repository") or None,
             s3_bucket=env.get("SENTINEL_S3_BUCKET") or toml.get("s3_bucket") or None,
             # Stripped so "contracts/" and "contracts" share one prefix instead of splitting it.
             s3_path=(env.get("SENTINEL_S3_PATH") or toml.get("s3_path") or "").strip("/")
@@ -70,13 +70,14 @@ class Config:
             exclude=list(dict.fromkeys([*DEFAULT_EXCLUDE_PATTERNS, *toml.get("exclude", [])])),
         )
 
-    def require_name(self) -> str:
+    def require_repository(self) -> str:
         """Return the repository name; commands that scan local schemas need it."""
-        if not self.name:
+        if not self.repository:
             raise ConfigurationError(
-                "set 'name' in [tool.sentinel] in pyproject.toml or via the SENTINEL_NAME env var"
+                "set 'repository' in [tool.sentinel] in pyproject.toml or via the"
+                " SENTINEL_REPOSITORY env var"
             )
-        return self.name
+        return self.repository
 
 
 def _read_sentinel_pyproject() -> _SentinelTomlConfig:

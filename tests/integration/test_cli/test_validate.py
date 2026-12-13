@@ -244,8 +244,8 @@ class TestValidatePublished:
             "No published contracts found in the store.\n\nContract Validation — PASSED\n\n\n"
         )
 
-    def test_runs_without_a_configured_name(self, cli_env: dict[str, str]) -> None:
-        result = _run_published({**cli_env, "SENTINEL_NAME": ""})
+    def test_runs_without_a_configured_repository(self, cli_env: dict[str, str]) -> None:
+        result = _run_published({**cli_env, "SENTINEL_REPOSITORY": ""})
 
         assert result.exit_code == 0
 

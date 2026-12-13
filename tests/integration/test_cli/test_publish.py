@@ -236,15 +236,15 @@ class TestPublishContracts:
         assert s3_store.get_file("orders/producer/test-repo/OrderSchema.json") is None
         assert s3_store.get_file("orders/producer/test-repo/OrderSchemaV2.json") is not None
 
-    def test_exits_with_error_when_no_name_is_configured(
+    def test_exits_with_error_when_no_repository_is_configured(
         self, tmp_path: Path, cli_env: dict[str, str]
     ) -> None:
-        env = {**cli_env, "SENTINEL_NAME": ""}
+        env = {**cli_env, "SENTINEL_REPOSITORY": ""}
 
         result = CliRunner().invoke(app, ["publish-contracts", "--path", str(tmp_path)], env=env)
 
         assert result.exit_code == 1
         assert result.output == (
-            "Error: set 'name' in [tool.sentinel] in pyproject.toml or via the SENTINEL_NAME"
-            " env var\n"
+            "Error: set 'repository' in [tool.sentinel] in pyproject.toml or via the"
+            " SENTINEL_REPOSITORY env var\n"
         )
