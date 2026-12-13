@@ -45,6 +45,7 @@ class MyProviderContractStore(ContractStore):
 
 **Method contracts:**
 - `get_file` — must return `None` for a missing key; any other failure raises.
+- SDK failures (credentials, unknown bucket, denied request) — raise `ContractStoreError` from `contract_sentinel.domain.errors`, so the CLI prints a one-line error instead of a traceback.
 - `delete_file` — must be a **no-op** when the key does not exist; must not raise.
 - All keys passed to and returned from every method are **relative** — the store prepends any path prefix internally.
 

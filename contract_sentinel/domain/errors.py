@@ -20,3 +20,7 @@ class SchemaImportError(SentinelError):
 
 class ConfigurationError(SentinelError):
     """Raised when a required setting is missing or invalid."""
+
+
+class ContractStoreError(SentinelError):
+    """Raised when the contract store cannot be reached or refuses a request."""

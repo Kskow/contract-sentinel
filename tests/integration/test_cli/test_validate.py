@@ -249,6 +249,14 @@ class TestValidatePublished:
 
         assert result.exit_code == 0
 
+    def test_exits_with_error_when_the_bucket_does_not_exist(self, cli_env: dict[str, str]) -> None:
+        result = _run_published({**cli_env, "SENTINEL_S3_BUCKET": "no-such-bucket-for-sentinel"})
+
+        assert result.exit_code == 1
+        assert result.output.startswith(
+            "Error: S3 list of s3://no-such-bucket-for-sentinel/contract_tests/ failed: "
+        )
+
     def test_exits_with_error_when_a_stored_contract_has_another_format_version(
         self, s3_store: S3ContractStore, cli_env: dict[str, str]
     ) -> None:

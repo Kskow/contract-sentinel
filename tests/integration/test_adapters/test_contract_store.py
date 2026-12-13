@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import pytest
 
-if TYPE_CHECKING:
-    from contract_sentinel.adapters.contract_store import S3ContractStore
+from contract_sentinel.adapters.contract_store import S3ContractStore
+from contract_sentinel.domain.errors import ContractStoreError
 
 
 class TestS3ContractStore:
@@ -50,3 +50,14 @@ class TestS3ContractStore:
         s3_store.delete_file("orders/producer.json")
 
         assert s3_store.get_file("orders/producer.json") is None
+
+    def test_raises_contract_store_error_when_the_bucket_does_not_exist(self) -> None:
+        store = S3ContractStore(bucket="no-such-bucket-for-sentinel", path="contract_tests")
+
+        with pytest.raises(ContractStoreError) as exc_info:
+            store.list_files("")
+
+        assert str(exc_info.value).startswith(
+            "S3 list of s3://no-such-bucket-for-sentinel/contract_tests/ failed: "
+            "An error occurred (NoSuchBucket)"
+        )
