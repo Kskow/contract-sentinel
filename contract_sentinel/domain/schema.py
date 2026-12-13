@@ -7,12 +7,18 @@ from typing import Any
 from contract_sentinel.domain.errors import UnsupportedContractFormatError
 from contract_sentinel.domain.participant import Role
 
-# Bump whenever the stored JSON shape changes; contracts with another version are rejected.
-CONTRACT_FORMAT_VERSION = 2
+# Bump whenever the stored JSON shape changes. Older versions this one can still read are listed
+# in READABLE_FORMAT_VERSIONS, so repositories can upgrade one at a time.
+CONTRACT_FORMAT_VERSION = 3
+READABLE_FORMAT_VERSIONS = frozenset({2, 3})
 
 
 class FieldType(StrEnum):
-    """JSON type of a value on the wire."""
+    """JSON type of a value on the wire.
+
+    ANY marks a field whose type the parser cannot map (e.g. a custom field): it is still
+    checked for presence, requirement and nullability, but never for type.
+    """
 
     STRING = "string"
     INTEGER = "integer"
@@ -20,6 +26,7 @@ class FieldType(StrEnum):
     BOOLEAN = "boolean"
     ARRAY = "array"
     OBJECT = "object"
+    ANY = "any"
 
 
 class UnknownFieldBehaviour(StrEnum):
@@ -128,16 +135,17 @@ class ContractSchema:
         }
 
     def to_store_key(self) -> str:
-        """Return the canonical relative S3 key for this contract."""
-        return f"{self.topic}/{self.role}/{self.repository}/{self.class_name}.json"
+        """Return the canonical relative store key for this contract."""
+        return str(ContractKey(self.topic, self.role, self.repository, self.class_name))
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ContractSchema:
-        if (format_version := data.get("format_version")) != CONTRACT_FORMAT_VERSION:
+        if (format_version := data.get("format_version")) not in READABLE_FORMAT_VERSIONS:
+            readable = ", ".join(str(version) for version in sorted(READABLE_FORMAT_VERSIONS))
             raise UnsupportedContractFormatError(
                 f"Contract {data['topic']}/{data['role']}/{data['repository']}/"
                 f"{data['class_name']} uses format version {format_version}, but this version"
-                f" of contract-sentinel reads version {CONTRACT_FORMAT_VERSION}."
+                f" of contract-sentinel reads versions {readable}."
                 " Republish it with `sentinel publish-contracts`."
             )
         return cls(
@@ -147,3 +155,31 @@ class ContractSchema:
             class_name=data["class_name"],
             payload=ContractField.from_dict(data["payload"]),
         )
+
+
+@dataclasses.dataclass(frozen=True)
+class ContractKey:
+    """Where a contract lives in the store: ``<topic>/<role>/<repository>/<class_name>.json``.
+
+    The topic may itself contain slashes; the other parts may not.
+    """
+
+    topic: str
+    role: Role
+    repository: str
+    class_name: str
+
+    def __str__(self) -> str:
+        return f"{self.topic}/{self.role}/{self.repository}/{self.class_name}.json"
+
+    @classmethod
+    def parse(cls, key: str) -> ContractKey | None:
+        """Return the key's parts, or None when *key* is not a contract key."""
+        parts = key.rsplit("/", 3)
+        if len(parts) != 4 or not parts[3].endswith(".json") or not all(parts):
+            return None
+        topic, role, repository, file_name = parts
+        if role not in {member.value for member in Role}:
+            return None
+        class_name = file_name.removesuffix(".json")
+        return cls(topic, Role(role), repository, class_name) if class_name else None

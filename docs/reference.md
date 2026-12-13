@@ -14,7 +14,7 @@ the command with an error.
 | `s3_bucket` | `SENTINEL_S3_BUCKET` | — | Bucket shared by all repositories. Required. |
 | `s3_prefix` | `SENTINEL_S3_PREFIX` | `contract_tests` | Key prefix inside the bucket. |
 | `store` | `SENTINEL_STORE` | `s3` | Store backend (only `s3` today). |
-| `exclude` | — | virtualenvs, `__pycache__`, `.git`, … | Extra regexes for directories (relative to `--path`) not to scan. |
+| `exclude` | — | virtualenvs, caches, `.git`, top-level `build/` and `dist/`, … | Extra regexes for directories (relative to `--path`) not to scan. |
 
 Contracts are stored as `<s3_prefix>/<topic>/<role>/<repository>/<Class>.json`.
 
@@ -67,15 +67,17 @@ Contracts describe what crosses the wire: producers leave out `load_only` fields
   `DateTime(format="timestamp")` is `number`. A producer `integer` satisfies a consumer `number`.
 - Object shape — open map (`Dict()`), typed map (`Dict(values=…)`) or fixed object (`Nested`): the
   producer may not be looser than the consumer
-- Required and nullable
+- Required and nullable. A producer field with a `dump_default` counts as required: `dump()` always
+  sends it.
 - Allowed values from `OneOf` or `Enum` (names by default, values with `by_value=True`)
-- Unknown-field policy (`RAISE` / `EXCLUDE` / `INCLUDE`)
+- Unknown-field policy (`RAISE` / `EXCLUDE` / `INCLUDE`), including a `Nested(unknown=…)` override
 
 **Not compared:** other validators (`Length`, `Range`, `Regexp`, …), string formats, defaults, and
 schema hooks.
 
-**Skipped with a warning:** `Tuple`, `Method`, `Function`, `Raw`, `Constant`, `TimeDelta`, `Pluck`,
-custom fields, and `Enum(by_value=True)` with mixed value types.
+**Type `any`, with a warning:** `Tuple`, `Method`, `Function`, `Raw`, `Constant`, `TimeDelta`,
+`Pluck`, custom fields, and `Enum(by_value=True)` with mixed value types. Their presence, `required`
+and `allow_none` are compared; their type is not.
 
 **Inheritance:** inherited fields and `Meta` count, so a base schema needs no decorator. A subclass is
 a contract only if it is decorated itself.
@@ -83,5 +85,10 @@ a contract only if it is decorated itself.
 **Producers are trusted:** schemas are compared, not the messages sent. Marshmallow's `dump()` doesn't
 enforce `required`, `allow_none` or `OneOf`.
 
-**Upgrading:** contracts carry a `format_version`; validation names any contract in an older format.
-Republish it with `sentinel publish-contracts`.
+**Topics and keys:** a topic may contain `/` but no empty segment; `repository` may not contain `/`.
+Objects in the bucket that are not contract keys are ignored; a contract key holding an unreadable
+contract stops the command with an error naming it.
+
+**Upgrading:** contracts carry a `format_version`. Each release reads the current format and the one
+before it, so repositories can upgrade one at a time; validation names any contract in an older
+format. Republish it with `sentinel publish-contracts`.

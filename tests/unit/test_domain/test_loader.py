@@ -1,18 +1,52 @@
 from __future__ import annotations
 
+import json
 import re
+import sys
 from typing import TYPE_CHECKING
 
 import pytest
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
     from pathlib import Path
 
 from contract_sentinel.domain.errors import SchemaImportError
 from contract_sentinel.domain.loader import load_marked_classes
 
 
+@pytest.fixture(autouse=True)
+def restore_sys_modules() -> Iterator[None]:
+    """Drop the modules a test imported, so same-named files in later tests start clean."""
+    before = dict(sys.modules)
+    yield
+    sys.modules.clear()
+    sys.modules.update(before)
+
+
 class TestLoadMarkedClasses:
+    def test_does_not_replace_a_standard_library_module_of_the_same_name(
+        self, tmp_path: Path
+    ) -> None:
+        (tmp_path / "json.py").write_text(
+            "from contract_sentinel.domain.participant import Role, contract\n"
+            "\n"
+            "@contract(topic='orders', role=Role.PRODUCER)\n"
+            "class OrderSchema:\n"
+            "    pass\n"
+        )
+
+        result = load_marked_classes(tmp_path)
+
+        assert [cls.__name__ for cls in result] == ["OrderSchema"]
+        assert sys.modules["json"] is json
+
+    def test_reports_a_file_that_exits_on_import(self, tmp_path: Path) -> None:
+        (tmp_path / "setup.py").write_text("raise SystemExit(2)\n")
+
+        with pytest.raises(SchemaImportError, match=re.escape("setup.py: SystemExit: 2")):
+            load_marked_classes(tmp_path)
+
     def test_returns_class_decorated_with_contract(self, tmp_path: Path) -> None:
         (tmp_path / "schemas.py").write_text(
             "from contract_sentinel.domain.participant import Role, contract\n"

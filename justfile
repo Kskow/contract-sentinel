@@ -22,6 +22,10 @@ typecheck:
 test:
     docker compose run --rm app uv run pytest
 
+# Run the unit tests against Marshmallow 3 (the lockfile pins 4)
+test-ma3:
+    docker compose run --rm app uv run --with "marshmallow>=3.13,<4" pytest tests/unit
+
 # Run tests sequentially — use when debugging with --pdb
 test-seq:
     docker compose run --rm app uv run pytest -n0
@@ -37,7 +41,7 @@ fix:
 
 # Full quality gate — mirrors CI
 check:
-    docker compose run --rm app sh -c "uv run ruff check . && uv run ruff format --check . && uv run ty check && (uv run pytest; e=\$?; [ \$e -eq 0 ] || [ \$e -eq 5 ] || exit \$e)"
+    docker compose run --rm app sh -c "uv run ruff check . && uv run ruff format --check . && uv run ty check && (uv run pytest; e=\$?; [ \$e -eq 0 ] || [ \$e -eq 5 ] || exit \$e) && uv run --with 'marshmallow>=3.13,<4' pytest tests/unit"
 
 # ── Docker ────────────────────────────────────────────────────────────────────
 

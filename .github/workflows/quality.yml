@@ -55,3 +55,6 @@ jobs:
 
       - name: Test
         run: uv run pytest
+
+      - name: Test the parser on Marshmallow 3
+        run: uv run --with "marshmallow>=3.13,<4" pytest tests/unit

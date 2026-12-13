@@ -172,3 +172,7 @@ class TestRequireRepository:
     def test_raises_when_no_repository_is_configured(self) -> None:
         with pytest.raises(ConfigurationError, match="set 'repository' in \\[tool\\.sentinel\\]"):
             Config().require_repository()
+
+    def test_raises_when_the_repository_contains_a_slash(self) -> None:
+        with pytest.raises(ConfigurationError, match="must not contain '/'"):
+            Config(repository="team/svc").require_repository()

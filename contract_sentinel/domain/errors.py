@@ -28,3 +28,11 @@ class ContractStoreError(SentinelError):
 
 class NoContractsFoundError(SentinelError):
     """Raised when a scan finds no ``@contract`` classes and the command does not allow that."""
+
+
+class SchemaParseError(SentinelError):
+    """Raised when a ``@contract`` class cannot be turned into a contract."""
+
+
+class InvalidContractError(SentinelError):
+    """Raised when a stored contract cannot be read back."""

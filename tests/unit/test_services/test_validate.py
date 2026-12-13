@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import TYPE_CHECKING
 
 import marshmallow
@@ -8,7 +9,11 @@ import pytest
 
 from contract_sentinel.adapters.contract_store import ContractStore
 from contract_sentinel.adapters.schema_parsers.parser import SchemaParser
-from contract_sentinel.domain.errors import NoContractsFoundError
+from contract_sentinel.domain.errors import (
+    InvalidContractError,
+    NoContractsFoundError,
+    SchemaParseError,
+)
 from contract_sentinel.domain.participant import Role
 from contract_sentinel.domain.report import ValidationStatus
 from contract_sentinel.domain.schema import FieldType
@@ -147,6 +152,38 @@ class TestValidateLocalContracts:
 
         assert report.status == ValidationStatus.FAILED
 
+    def test_pairs_local_schemas_with_each_other_instead_of_their_published_copies(self) -> None:
+        # Published: the repository's old consumer, which the local change made compatible.
+        stale_consumer = _consumer(repository="test-repo", id_type=FieldType.INTEGER)
+        local_producer = _producer(repository="test-repo")
+        local_consumer = _consumer(repository="test-repo")
+
+        report = _validate_local(_InMemoryStore(stale_consumer), local_producer, local_consumer)
+
+        assert _pairs(report) == [
+            ("orders", "test-repo/OrderSchema", "test-repo/OrderSchema"),
+            ("orders", "test-repo/OrderSchema", "test-repo/OrderSchema"),
+        ]
+        assert report.status == ValidationStatus.PASSED
+
+    def test_raises_a_schema_parse_error_naming_the_class(self) -> None:
+        class _BrokenParser(SchemaParser):
+            def parse(self, cls: type) -> ContractSchema:
+                raise TypeError("__init__() missing 1 required positional argument: 'ctx'")
+
+        with pytest.raises(SchemaParseError) as exc_info:
+            validate_local_contracts(
+                _InMemoryStore(),
+                lambda framework, repository: _BrokenParser(),
+                lambda: [_FirstLocalClass],
+                "test-repo",
+            )
+
+        assert str(exc_info.value) == (
+            f"Could not parse {__name__}._FirstLocalClass: TypeError:"
+            " __init__() missing 1 required positional argument: 'ctx'"
+        )
+
 
 class TestValidatePublishedContracts:
     def test_returns_an_empty_report_when_the_store_is_empty(self) -> None:
@@ -166,6 +203,22 @@ class TestValidatePublishedContracts:
             ("orders", _PRODUCER_ID, _CONSUMER_ID),
             ("orders/created", _PRODUCER_ID, _CONSUMER_ID),
         ]
+
+    def test_ignores_objects_that_are_not_contracts(self) -> None:
+        store = _InMemoryStore(_producer(), _consumer())
+        store.files["README.txt"] = "not a contract"
+
+        assert _pairs(validate_published_contracts(store)) == [
+            ("orders", _PRODUCER_ID, _CONSUMER_ID)
+        ]
+
+    def test_raises_an_invalid_contract_error_naming_a_corrupt_contract(self) -> None:
+        store = _InMemoryStore()
+        store.files["orders/producer/svc/OrderSchema.json"] = "{not json"
+
+        key = "orders/producer/svc/OrderSchema.json"
+        with pytest.raises(InvalidContractError, match=re.escape(key)):
+            validate_published_contracts(store)
 
     def test_fails_when_published_contracts_are_incompatible(self) -> None:
         report = validate_published_contracts(

@@ -46,3 +46,15 @@ class TestTypeMismatch:
         consumer = create_field(consumer_type)
 
         assert check_type_mismatch("id", producer, consumer) is None
+
+    @pytest.mark.parametrize(
+        ("producer_type", "consumer_type"),
+        [(FieldType.ANY, FieldType.STRING), (FieldType.OBJECT, FieldType.ANY)],
+    )
+    def test_returns_none_when_either_side_is_untyped(
+        self, producer_type: FieldType, consumer_type: FieldType
+    ) -> None:
+        producer = create_field(producer_type)
+        consumer = create_field(consumer_type)
+
+        assert check_type_mismatch("id", producer, consumer) is None

@@ -4,6 +4,7 @@ from contract_sentinel.domain.errors import UnsupportedContractFormatError
 from contract_sentinel.domain.participant import Role
 from contract_sentinel.domain.schema import (
     ContractField,
+    ContractKey,
     ContractSchema,
     FieldType,
     UnknownFieldBehaviour,
@@ -78,7 +79,7 @@ class TestContractSchema:
         schema = create_schema({"id": create_field(FieldType.INTEGER)}, topic="orders.created")
 
         assert schema.to_dict() == {
-            "format_version": 2,
+            "format_version": 3,
             "topic": "orders.created",
             "role": "producer",
             "repository": "test-repo",
@@ -106,17 +107,22 @@ class TestContractSchema:
 
         assert ContractSchema.from_dict(schema.to_dict()) == schema
 
-    def test_from_dict_rejects_another_format_version(self) -> None:
-        data = {**create_schema().to_dict(), "format_version": 3}
+    def test_from_dict_rejects_an_unreadable_format_version(self) -> None:
+        data = {**create_schema().to_dict(), "format_version": 1}
 
         with pytest.raises(UnsupportedContractFormatError) as exc_info:
             ContractSchema.from_dict(data)
 
         assert str(exc_info.value) == (
-            "Contract orders/producer/test-repo/OrderSchema uses format version 3,"
-            " but this version of contract-sentinel reads version 2."
+            "Contract orders/producer/test-repo/OrderSchema uses format version 1,"
+            " but this version of contract-sentinel reads versions 2, 3."
             " Republish it with `sentinel publish-contracts`."
         )
+
+    def test_from_dict_reads_the_previous_format_version(self) -> None:
+        schema = create_schema({"id": create_field(FieldType.INTEGER)})
+
+        assert ContractSchema.from_dict({**schema.to_dict(), "format_version": 2}) == schema
 
     @pytest.mark.parametrize(
         ("topic", "role", "expected_key"),
@@ -132,3 +138,36 @@ class TestContractSchema:
         schema = create_schema(topic=topic, role=role, repository="svc")
 
         assert schema.to_store_key() == expected_key
+
+
+class TestContractKey:
+    @pytest.mark.parametrize(
+        ("key", "expected"),
+        [
+            (
+                "orders/producer/svc/OrderSchema.json",
+                ContractKey("orders", Role.PRODUCER, "svc", "OrderSchema"),
+            ),
+            (
+                "orders/created/consumer/svc/OrderSchema.json",
+                ContractKey("orders/created", Role.CONSUMER, "svc", "OrderSchema"),
+            ),
+        ],
+    )
+    def test_parse_splits_a_contract_key(self, key: str, expected: ContractKey) -> None:
+        assert ContractKey.parse(key) == expected
+        assert str(expected) == key
+
+    @pytest.mark.parametrize(
+        "key",
+        [
+            "readme.txt",
+            "producer/svc/OrderSchema.json",
+            "orders/producer/svc/OrderSchema.txt",
+            "orders/publisher/svc/OrderSchema.json",
+            "orders/producer//OrderSchema.json",
+            "orders/producer/svc/.json",
+        ],
+    )
+    def test_parse_returns_none_for_a_key_that_is_not_a_contract(self, key: str) -> None:
+        assert ContractKey.parse(key) is None

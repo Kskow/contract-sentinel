@@ -18,7 +18,12 @@ DEFAULT_EXCLUDE_PATTERNS: list[str] = [
     r"(^|/)node_modules/",
     r"(^|/)\.git/",
     r"(^|/)\.tox/",
+    r"(^|/)\.nox/",
+    r"(^|/)\.(mypy|pytest|ruff)_cache/",
     r"\.egg-info/",
+    # Build output at the top level holds copies of the sources.
+    r"^build/",
+    r"^dist/",
 ]
 
 
@@ -77,6 +82,9 @@ class Config:
                 "set 'repository' in [tool.sentinel] in pyproject.toml or via the"
                 " SENTINEL_REPOSITORY env var"
             )
+        # The repository is one segment of the store key, <topic>/<role>/<repository>/<class>.
+        if "/" in self.repository:
+            raise ConfigurationError(f"repository '{self.repository}' must not contain '/'")
         return self.repository
 
 

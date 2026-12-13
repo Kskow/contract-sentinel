@@ -500,6 +500,21 @@ class TestPublishContracts:
         assert result.pruned == [stale_key]
         store.delete_file.assert_called_once_with(stale_key)
 
+    def test_does_not_prune_objects_that_are_not_contracts(self) -> None:
+        schema = create_schema()
+        foreign_keys = ["orders/producer/test-repo/notes.md", "test-repo/OrderSchema.json"]
+        store = _store(store_keys=[schema.to_store_key(), *foreign_keys])
+
+        result = publish_contracts(
+            store=store,
+            parser=_parser(schema),
+            loader=lambda: [_MarshmallowClass],
+            repository="test-repo",
+        )
+
+        assert result.pruned == []
+        store.delete_file.assert_not_called()
+
     def test_does_not_prune_keys_owned_by_other_repositories(self) -> None:
         schema = create_schema()
         other_repo_key = create_schema(repository="other-repo").to_store_key()

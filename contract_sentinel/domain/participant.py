@@ -36,6 +36,9 @@ def contract[T](topic: str, role: Role) -> Callable[[type[T]], type[T]]:
         class OrderSchema(Schema):
             ...
     """
+    # The topic leads the store key; slashes inside it are fine, empty segments are not.
+    if not topic or "" in topic.split("/"):
+        raise ValueError(f"@contract topic {topic!r} must be non-empty and have no empty segments.")
     meta = ContractMeta(topic=topic, role=role)
 
     def decorator(cls: type[T]) -> type[T]:

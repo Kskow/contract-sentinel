@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from contract_sentinel.domain.errors import NoContractsFoundError
 from contract_sentinel.domain.framework import detect_framework
+from contract_sentinel.domain.schema import ContractKey
 
 logger = logging.getLogger(__name__)
 
@@ -208,8 +209,8 @@ def _prune_stale(
     pruned: list[str] = []
     failures: list[FailedOperation] = []
     for key in store.list_files(""):
-        parts = key.rsplit("/", 3)
-        if len(parts) == 4 and parts[2] == repository and key not in current_keys:
+        contract_key = ContractKey.parse(key)
+        if contract_key and contract_key.repository == repository and key not in current_keys:
             try:
                 store.delete_file(key)
                 logger.info("Pruned stale contract: %s", key)

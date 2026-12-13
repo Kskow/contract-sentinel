@@ -90,7 +90,7 @@ _FAILED_OUTPUT = (
 
 _FORMAT_VERSION_ERROR = (
     "Error: Contract orders/producer/orders-service/OrderProducerSchema uses format version 1,"
-    " but this version of contract-sentinel reads version 2."
+    " but this version of contract-sentinel reads versions 2, 3."
     " Republish it with `sentinel publish-contracts`.\n"
 )
 

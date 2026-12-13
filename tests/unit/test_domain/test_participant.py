@@ -1,7 +1,14 @@
+import pytest
+
 from contract_sentinel.domain.participant import ContractMeta, Role, contract, get_contract_meta
 
 
 class TestContract:
+    @pytest.mark.parametrize("topic", ["", "/orders", "orders/", "orders//created"])
+    def test_contract_rejects_a_topic_with_an_empty_segment(self, topic: str) -> None:
+        with pytest.raises(ValueError, match="must be non-empty"):
+            contract(topic=topic, role=Role.PRODUCER)
+
     def test_contract_attaches_metadata_correctly(self) -> None:
         topic = "orders.created"
         role = Role.PRODUCER

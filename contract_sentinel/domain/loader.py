@@ -4,14 +4,17 @@ import importlib.util
 import inspect
 import re
 import sys
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from contract_sentinel.domain.errors import SchemaImportError
 from contract_sentinel.domain.participant import get_contract_meta
 
 if TYPE_CHECKING:
-    from pathlib import Path
     from types import ModuleType
+
+# Prefix for scanned files whose module name is already taken by another module.
+_PRIVATE_PACKAGE = "_contract_sentinel_scan"
 
 
 def load_marked_classes(path: Path, exclude: list[str] | None = None) -> list[type]:
@@ -30,14 +33,15 @@ def load_marked_classes(path: Path, exclude: list[str] | None = None) -> list[ty
     """
     pending = _collect_py_files(path, exclude or [])
     successful_modules: list[ModuleType] = []
-    errors: dict[Path, Exception] = {}
+    errors: dict[Path, BaseException] = {}
 
     while pending:
         errors = {}
         for py_file in pending:
             try:
                 successful_modules.append(_import(py_file, root=path))
-            except Exception as exc:
+            # SystemExit too: a script such as setup.py may exit on import.
+            except (Exception, SystemExit) as exc:
                 errors[py_file] = exc
         if len(errors) == len(pending):
             break
@@ -70,7 +74,10 @@ def _collect_py_files(root: Path, exclude: list[str]) -> list[Path]:
     for dirpath, dirs, files in root.walk(top_down=True):
         if exclude_regex:
             dirs[:] = [
-                d for d in dirs if not exclude_regex.search(f"{(dirpath / d).relative_to(root)}/")
+                d
+                for d in dirs
+                # as_posix: patterns use "/" on every platform.
+                if not exclude_regex.search(f"{(dirpath / d).relative_to(root).as_posix()}/")
             ]
 
         result.extend(dirpath / f for f in files if f.endswith(".py"))
@@ -85,8 +92,14 @@ def _import(file: Path, root: Path) -> ModuleType:
     nested packages produce stable, non-colliding names (e.g. ``schemas.orders``).
     The module is registered in ``sys.modules`` before execution so that
     partially-initialised modules are visible to other files during the same pass.
+
+    When the name belongs to a module from another file, such as ``json.py`` shadowing the
+    standard library, *file* is imported under a private name instead of replacing it.
     """
     module_name = ".".join(file.relative_to(root).with_suffix("").parts)
+    existing = sys.modules.get(module_name)
+    if existing is not None and not _is_module_of(existing, file):
+        module_name = f"{_PRIVATE_PACKAGE}.{module_name}"
     spec = importlib.util.spec_from_file_location(module_name, file)
     if spec is None or spec.loader is None:
         raise ImportError(f"No module loader for {file}")
@@ -95,7 +108,12 @@ def _import(file: Path, root: Path) -> ModuleType:
     sys.modules[module_name] = module
     try:
         spec.loader.exec_module(module)
-    except Exception:
+    except BaseException:
         del sys.modules[module_name]
         raise
     return module
+
+
+def _is_module_of(module: ModuleType, file: Path) -> bool:
+    module_file = getattr(module, "__file__", None)
+    return module_file is not None and Path(module_file).resolve() == file.resolve()

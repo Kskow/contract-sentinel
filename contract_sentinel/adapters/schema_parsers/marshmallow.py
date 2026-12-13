@@ -36,7 +36,7 @@ class MarshmallowParser(SchemaParser):
     """SchemaParser backed by Marshmallow (3.x and 4.x).
 
     Fields without a core JSON type (Method, Function, Tuple, Raw, Constant, TimeDelta, Pluck,
-    custom fields) are skipped with a warning.
+    custom fields) are kept with type ANY, with a warning: presence is compared, type is not.
     """
 
     def __init__(self, repository: str) -> None:
@@ -101,27 +101,34 @@ class MarshmallowParser(SchemaParser):
             fields: dict[str, ContractField] = {}
             for name, field in wire_fields.items():
                 wire_name = field.data_key if field.data_key is not None else name
-                contract_field = self._build_field(field, role, is_required=field.required)
-                if contract_field is None:
-                    logger.warning(
-                        "Skipping unsupported field '%s' of type '%s'.",
-                        wire_name,
-                        type(field).__name__,
-                    )
-                else:
-                    fields[wire_name] = contract_field
+                fields[wire_name] = self._build_field(
+                    field, role, is_required=self._is_required(field, role)
+                )
         finally:
             self._schemas_in_progress.discard(schema_class)
         return ContractField(
             FieldType.OBJECT, fields=fields, unknown=self._unknown_policy(schema.unknown)
         )
 
+    def _is_required(self, field: mmf.Field, role: Role) -> bool:
+        # Marshmallow's dump() always sends a field with a dump_default, required or not.
+        if role is Role.PRODUCER and field.dump_default is not self._ma.missing:
+            return True
+        return field.required
+
     def _build_field(
         self, field: mmf.Field, role: Role, *, is_required: bool = False
-    ) -> ContractField | None:
+    ) -> ContractField:
         resolved = self._resolve_type(field, role)
         if resolved is None:
-            return None
+            # Still listed, so presence, requirement and nullability are compared; only the
+            # type is not.
+            logger.warning(
+                "Field '%s' of type '%s' has no JSON type; its type is not compared.",
+                field.name,
+                type(field).__name__,
+            )
+            resolved = ContractField(FieldType.ANY)
         # An explicit OneOf validator overrides the allowed values derived from an Enum.
         if (allowed_values := self._find_allowed_values(field.validators)) is None:
             allowed_values = resolved.allowed_values
@@ -160,25 +167,22 @@ class MarshmallowParser(SchemaParser):
         # `field.schema` builds the nested instance with the field's `only` / `exclude` applied.
         nested_schema = field.schema
         nested_object = self._parse_object(nested_schema, role)
+        # Nested(unknown=…) overrides the nested schema's own policy on load.
+        if field.unknown is not None and nested_object.fields is not None:
+            nested_object.unknown = self._unknown_policy(field.unknown)
         # Nested(many=True) and Nested(Schema(many=True)) have the same shape as List(Nested(...)).
         if field.many or nested_schema.many:
             return ContractField(FieldType.ARRAY, items=nested_object)
         return nested_object
 
-    def _resolve_list(self, field: mmf.List, role: Role) -> ContractField | None:
-        item = self._build_field(field.inner, role)
-        if item is None:
-            return None
-        return ContractField(FieldType.ARRAY, items=item)
+    def _resolve_list(self, field: mmf.List, role: Role) -> ContractField:
+        return ContractField(FieldType.ARRAY, items=self._build_field(field.inner, role))
 
-    def _resolve_mapping(self, field: mmf.Mapping, role: Role) -> ContractField | None:
+    def _resolve_mapping(self, field: mmf.Mapping, role: Role) -> ContractField:
         # Keys are ignored: they are always strings in JSON. Without value_field the map is open.
         if field.value_field is None:
             return ContractField(FieldType.OBJECT)
-        value = self._build_field(field.value_field, role)
-        if value is None:
-            return None
-        return ContractField(FieldType.OBJECT, values=value)
+        return ContractField(FieldType.OBJECT, values=self._build_field(field.value_field, role))
 
     def _resolve_enum(self, field: mmf.Enum) -> ContractField | None:
         # Marshmallow sends member names by default, member values only with by_value.
