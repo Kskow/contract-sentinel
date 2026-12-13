@@ -97,6 +97,39 @@ class TestConfigLoad:
         assert str(exc_info.value) == "Unrecognised store 'gcs'. Valid options: 's3'."
 
 
+class TestConfigLoadRejectsAnInvalidSentinelTable:
+    @pytest.mark.parametrize(
+        ("table", "message"),
+        [
+            (
+                's3_buckt = "bucket"',
+                "Unknown key(s) in [tool.sentinel]: s3_buckt."
+                " Valid keys: exclude, name, s3_bucket, s3_path, store.",
+            ),
+            ("name = 1", "[tool.sentinel] name must be a string."),
+            ('exclude = "gen/"', "[tool.sentinel] exclude must be a list of strings."),
+            (
+                'exclude = ["(gen"]',
+                "[tool.sentinel] exclude pattern '(gen' is not a valid regex:"
+                " missing ), unterminated subpattern at position 0.",
+            ),
+        ],
+    )
+    def test_raises_a_configuration_error(self, project: Path, table: str, message: str) -> None:
+        _write_pyproject(project, table)
+
+        with pytest.raises(ConfigurationError) as exc_info:
+            Config.load()
+
+        assert str(exc_info.value) == message
+
+    def test_raises_a_configuration_error_for_invalid_toml(self, project: Path) -> None:
+        (project / "pyproject.toml").write_text("[tool.sentinel\n")
+
+        with pytest.raises(ConfigurationError, match=r"pyproject\.toml is not valid TOML"):
+            Config.load()
+
+
 class TestRequireName:
     def test_returns_the_configured_name(self) -> None:
         assert Config(name="svc").require_name() == "svc"

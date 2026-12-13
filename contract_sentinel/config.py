@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import dataclasses
 import os
+import re
 import tomllib
 from enum import StrEnum
 from pathlib import Path
-from typing import TypedDict
+from typing import Any, TypedDict, cast
 
 from contract_sentinel.domain.errors import ConfigurationError
 
@@ -81,9 +82,38 @@ def _read_sentinel_pyproject() -> _SentinelTomlConfig:
     pyproject = Path.cwd() / "pyproject.toml"
     if not pyproject.exists():
         return _SentinelTomlConfig()
-    with pyproject.open("rb") as fh:
-        data = tomllib.load(fh)
-    return data.get("tool", {}).get("sentinel", {})
+    try:
+        with pyproject.open("rb") as fh:
+            data = tomllib.load(fh)
+    except tomllib.TOMLDecodeError as exc:
+        raise ConfigurationError(f"{pyproject} is not valid TOML: {exc}.") from None
+    table = data.get("tool", {}).get("sentinel", {})
+    _validate_sentinel_table(table)
+    return cast("_SentinelTomlConfig", table)
+
+
+def _validate_sentinel_table(table: dict[str, Any]) -> None:
+    """Reject what would otherwise be silently ignored or fail later with a traceback."""
+    valid_keys = sorted(_SentinelTomlConfig.__optional_keys__)
+    if unknown := sorted(set(table) - set(valid_keys)):
+        raise ConfigurationError(
+            f"Unknown key(s) in [tool.sentinel]: {', '.join(unknown)}."
+            f" Valid keys: {', '.join(valid_keys)}."
+        )
+    for key, value in table.items():
+        if key != "exclude" and not isinstance(value, str):
+            raise ConfigurationError(f"[tool.sentinel] {key} must be a string.")
+
+    exclude = table.get("exclude", [])
+    if not isinstance(exclude, list) or not all(isinstance(pattern, str) for pattern in exclude):
+        raise ConfigurationError("[tool.sentinel] exclude must be a list of strings.")
+    for pattern in exclude:
+        try:
+            re.compile(pattern)
+        except re.error as exc:
+            raise ConfigurationError(
+                f"[tool.sentinel] exclude pattern '{pattern}' is not a valid regex: {exc}."
+            ) from None
 
 
 def _parse_store(value: str) -> StoreBackend:
