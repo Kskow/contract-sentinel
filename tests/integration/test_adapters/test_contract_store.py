@@ -52,7 +52,7 @@ class TestS3ContractStore:
         assert s3_store.get_file("orders/producer.json") is None
 
     def test_raises_contract_store_error_when_the_bucket_does_not_exist(self) -> None:
-        store = S3ContractStore(bucket="no-such-bucket-for-sentinel", path="contract_tests")
+        store = S3ContractStore(bucket="no-such-bucket-for-sentinel", prefix="contract_tests")
 
         with pytest.raises(ContractStoreError) as exc_info:
             store.list_files("")

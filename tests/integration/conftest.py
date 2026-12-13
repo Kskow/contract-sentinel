@@ -52,7 +52,7 @@ def cli_env(s3_bucket: str) -> dict[str, str]:
     """
     return {
         "SENTINEL_REPOSITORY": "test-repo",
-        "SENTINEL_S3_PATH": "contract_tests",
+        "SENTINEL_S3_PREFIX": "contract_tests",
         "SENTINEL_S3_BUCKET": s3_bucket,
     }
 
@@ -60,4 +60,4 @@ def cli_env(s3_bucket: str) -> dict[str, str]:
 @pytest.fixture()
 def s3_store(s3_bucket: str) -> S3ContractStore:
     """S3ContractStore pointed at the test bucket on LocalStack."""
-    return S3ContractStore(bucket=s3_bucket, path="contract_tests")
+    return S3ContractStore(bucket=s3_bucket, prefix="contract_tests")

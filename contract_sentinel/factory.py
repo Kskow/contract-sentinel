@@ -48,7 +48,7 @@ def get_store(config: Config) -> ContractStore:
                     " SENTINEL_S3_BUCKET env var."
                 )
             try:
-                return S3ContractStore(bucket=config.s3_bucket, path=config.s3_path)
+                return S3ContractStore(bucket=config.s3_bucket, prefix=config.s3_prefix)
             except ImportError as exc:
                 raise MissingDependencyError(
                     "store 's3' requires the s3 extra.\n"

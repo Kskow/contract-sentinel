@@ -44,18 +44,18 @@ class S3ContractStore(ContractStore):
 
     boto3 is imported lazily inside ``__init__`` so this module loads safely
     without the s3 extra installed. All keys exposed to callers are relative —
-    the ``path`` prefix is prepended internally for every S3 operation.
+    the ``prefix`` is prepended internally for every S3 operation.
 
     Credentials, region and endpoint come from boto3's standard chain (environment
     variables such as ``AWS_ENDPOINT_URL``, shared config/profiles, SSO, or an IAM role).
     """
 
-    def __init__(self, bucket: str, path: str) -> None:
+    def __init__(self, bucket: str, prefix: str) -> None:
         import boto3
         from botocore.exceptions import BotoCoreError, ClientError
 
         self._bucket = bucket
-        self._path = path
+        self._prefix = prefix
         self._client: S3Client = boto3.client("s3")
         self._sdk_errors: tuple[type[Exception], ...] = (BotoCoreError, ClientError)
 
@@ -78,7 +78,7 @@ class S3ContractStore(ContractStore):
     def list_files(self, prefix: str) -> list[str]:
         paginator = self._client.get_paginator("list_objects_v2")
         # Strip the path prefix so callers always receive relative keys.
-        strip_len = len(self._path) + 1  # +1 for the "/" separator
+        strip_len = len(self._prefix) + 1  # +1 for the "/" separator
         with self._raise_store_errors("list", prefix):
             return [
                 obj["Key"][strip_len:]
@@ -91,7 +91,7 @@ class S3ContractStore(ContractStore):
             self._client.delete_object(Bucket=self._bucket, Key=self._full_key(key))
 
     def _full_key(self, key: str) -> str:
-        return f"{self._path}/{key}"
+        return f"{self._prefix}/{key}"
 
     @contextmanager
     def _raise_store_errors(self, operation: str, key: str) -> Generator[None]:

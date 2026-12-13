@@ -19,11 +19,11 @@ from contract_sentinel.adapters.contract_store import ContractStore
 
 
 class MyProviderContractStore(ContractStore):
-    def __init__(self, bucket: str, path: str, ...) -> None:
+    def __init__(self, bucket: str, prefix: str, ...) -> None:
         import my_provider_sdk   # lazy — only required when this store is used
 
         self._bucket = bucket
-        self._path = path
+        self._prefix = prefix
         self._client = my_provider_sdk.Client(...)
 
     def get_file(self, key: str) -> str | None:
@@ -70,7 +70,7 @@ def get_store(config: Config) -> ContractStore:
             try:
                 return MyProviderContractStore(
                     bucket=config.s3_bucket,
-                    path=config.s3_path,
+                    prefix=config.s3_prefix,
                     ...
                 )
             except ImportError as exc:

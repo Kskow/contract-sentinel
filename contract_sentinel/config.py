@@ -31,7 +31,7 @@ class StoreBackend(StrEnum):
 class _SentinelTomlConfig(TypedDict, total=False):
     repository: str
     s3_bucket: str
-    s3_path: str
+    s3_prefix: str
     store: str
     exclude: list[str]
 
@@ -46,7 +46,7 @@ class Config:
 
     repository: str | None = None
     s3_bucket: str | None = None
-    s3_path: str = "contract_tests"
+    s3_prefix: str = "contract_tests"
     store: StoreBackend = StoreBackend.S3
     exclude: list[str] = dataclasses.field(default_factory=lambda: list(DEFAULT_EXCLUDE_PATTERNS))
 
@@ -63,7 +63,7 @@ class Config:
             repository=env.get("SENTINEL_REPOSITORY") or toml.get("repository") or None,
             s3_bucket=env.get("SENTINEL_S3_BUCKET") or toml.get("s3_bucket") or None,
             # Stripped so "contracts/" and "contracts" share one prefix instead of splitting it.
-            s3_path=(env.get("SENTINEL_S3_PATH") or toml.get("s3_path") or "").strip("/")
+            s3_prefix=(env.get("SENTINEL_S3_PREFIX") or toml.get("s3_prefix") or "").strip("/")
             or "contract_tests",
             store=_parse_store(env.get("SENTINEL_STORE") or toml.get("store") or "s3"),
             # dict.fromkeys drops duplicates and keeps the defaults first.

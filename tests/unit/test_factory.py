@@ -16,8 +16,8 @@ from contract_sentinel.domain.framework import Framework
 from contract_sentinel.factory import get_parser, get_store
 
 
-def _config(*, s3_bucket: str | None = "test-bucket", s3_path: str = "contract_tests") -> Config:
-    return Config(repository="my-service", s3_bucket=s3_bucket, s3_path=s3_path)
+def _config(*, s3_bucket: str | None = "test-bucket", s3_prefix: str = "contract_tests") -> Config:
+    return Config(repository="my-service", s3_bucket=s3_bucket, s3_prefix=s3_prefix)
 
 
 class TestGetParser:
@@ -55,13 +55,13 @@ class TestGetParser:
 
 
 class TestGetStore:
-    def test_s3_store_is_wired_with_config_bucket_and_path(self) -> None:
-        store = get_store(_config(s3_bucket="contracts-bucket", s3_path="sentinel/v1"))
+    def test_s3_store_is_wired_with_config_bucket_and_prefix(self) -> None:
+        store = get_store(_config(s3_bucket="contracts-bucket", s3_prefix="sentinel/v1"))
 
         # Narrow the type so ty resolves private attributes on the concrete class.
         assert isinstance(store, S3ContractStore)
         assert store._bucket == "contracts-bucket"
-        assert store._path == "sentinel/v1"
+        assert store._prefix == "sentinel/v1"
 
     def test_s3_store_raises_when_no_bucket_is_configured(self) -> None:
         with pytest.raises(ConfigurationError, match="store 's3' requires a bucket"):

@@ -49,10 +49,10 @@ Add a `[tool.sentinel]` table to your `pyproject.toml`. Non-secret config lives 
 [tool.sentinel]
 repository = "my-service"    # owner of these contracts in the registry (part of every key)
 s3_bucket  = "my-contracts"  # S3 bucket where contracts are stored
-s3_path    = "contract_tests" # key prefix inside the bucket
+s3_prefix  = "contract_tests" # key prefix inside the bucket
 ```
 
-Alternatively, all three can be set as environment variables using the `SENTINEL_` prefix: `SENTINEL_REPOSITORY`, `SENTINEL_S3_BUCKET`, `SENTINEL_S3_PATH`. A non-empty environment variable takes precedence over `pyproject.toml`, so a CI job can override a committed value.
+Alternatively, all three can be set as environment variables using the `SENTINEL_` prefix: `SENTINEL_REPOSITORY`, `SENTINEL_S3_BUCKET`, `SENTINEL_S3_PREFIX`. A non-empty environment variable takes precedence over `pyproject.toml`, so a CI job can override a committed value.
 
 AWS credentials never go in `pyproject.toml`. They are resolved by boto3's standard chain: `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` CI secrets as in the examples below, an assumed IAM role (e.g. GitHub OIDC via `aws-actions/configure-aws-credentials`), a profile or SSO. `AWS_DEFAULT_REGION` and `AWS_ENDPOINT_URL` are honoured the same way.
 
