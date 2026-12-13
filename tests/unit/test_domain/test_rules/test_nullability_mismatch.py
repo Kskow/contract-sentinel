@@ -1,13 +1,13 @@
-from contract_sentinel.domain.rules.nullability_mismatch import NullabilityMismatchRule
+from contract_sentinel.domain.rules.nullability_mismatch import check_nullability_mismatch
 from tests.unit.helpers import create_field
 
 
-class TestNullabilityMismatchRule:
+class TestNullabilityMismatch:
     def test_returns_violation_when_producer_allows_none_consumer_does_not(self) -> None:
         producer = create_field(is_nullable=True)
         consumer = create_field(is_nullable=False)
 
-        violation = NullabilityMismatchRule().check("field", producer, consumer)
+        violation = check_nullability_mismatch("field", producer, consumer)
 
         assert violation is not None
         assert violation.to_dict() == {
@@ -22,22 +22,22 @@ class TestNullabilityMismatchRule:
     def test_returns_empty_when_both_allow_none(self) -> None:
         f = create_field(is_nullable=True)
 
-        assert NullabilityMismatchRule().check("field", f, f) is None
+        assert check_nullability_mismatch("field", f, f) is None
 
     def test_returns_empty_when_neither_allows_none(self) -> None:
         f = create_field(is_nullable=False)
 
-        assert NullabilityMismatchRule().check("field", f, f) is None
+        assert check_nullability_mismatch("field", f, f) is None
 
     def test_returns_empty_when_consumer_allows_none_but_producer_does_not(self) -> None:
         # Safe direction: consumer is more permissive.
         producer = create_field(is_nullable=False)
         consumer = create_field(is_nullable=True)
 
-        assert NullabilityMismatchRule().check("field", producer, consumer) is None
+        assert check_nullability_mismatch("field", producer, consumer) is None
 
     def test_violation_carries_fix_for_each_side(self) -> None:
-        violation = NullabilityMismatchRule().check(
+        violation = check_nullability_mismatch(
             "age", create_field(is_nullable=True), create_field(is_nullable=False)
         )
 

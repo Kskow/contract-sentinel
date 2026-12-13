@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from contract_sentinel.domain.rules.rule import Rule, RuleName
+from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.violation import Severity, Violation
 
 if TYPE_CHECKING:
@@ -17,7 +17,9 @@ _SHAPE_LABELS = {
 }
 
 
-class StructureMismatchRule(Rule):
+def check_structure_mismatch(
+    field_path: str, producer: ContractField, consumer: ContractField
+) -> Violation | None:
     """Fails when the producer's object is less constrained than the consumer's.
 
     An open map (``Dict()``) can send anything, a typed map (``Dict(values=…)``) only checks
@@ -25,30 +27,26 @@ class StructureMismatchRule(Rule):
     against a typed-map consumer is not a violation here — the engine checks each producer
     property against the consumer's map value instead.
     """
+    if producer.type != "object" or consumer.type != "object":
+        return None
+    producer_shape = _shape(producer)
+    consumer_shape = _shape(consumer)
+    if _SHAPE_STRICTNESS[producer_shape] >= _SHAPE_STRICTNESS[consumer_shape]:
+        return None
 
-    def check(
-        self, field_path: str, producer: ContractField, consumer: ContractField
-    ) -> Violation | None:
-        if producer.type != "object" or consumer.type != "object":
-            return None
-        producer_shape = _shape(producer)
-        consumer_shape = _shape(consumer)
-        if _SHAPE_STRICTNESS[producer_shape] >= _SHAPE_STRICTNESS[consumer_shape]:
-            return None
-
-        return Violation(
-            rule=RuleName.STRUCTURE_MISMATCH,
-            severity=Severity.CRITICAL,
-            field_path=field_path,
-            producer={"structure": producer_shape},
-            consumer={"structure": consumer_shape},
-            message=(
-                f"Field '{field_path}' is {_SHAPE_LABELS[producer_shape]} in Producer"
-                f" but Consumer expects {_SHAPE_LABELS[consumer_shape]}."
-            ),
-            producer_fix=f"Change field '{field_path}' to {_SHAPE_LABELS[consumer_shape]}.",
-            consumer_fix=f"Change field '{field_path}' to {_SHAPE_LABELS[producer_shape]}.",
-        )
+    return Violation(
+        rule=RuleName.STRUCTURE_MISMATCH,
+        severity=Severity.CRITICAL,
+        field_path=field_path,
+        producer={"structure": producer_shape},
+        consumer={"structure": consumer_shape},
+        message=(
+            f"Field '{field_path}' is {_SHAPE_LABELS[producer_shape]} in Producer"
+            f" but Consumer expects {_SHAPE_LABELS[consumer_shape]}."
+        ),
+        producer_fix=f"Change field '{field_path}' to {_SHAPE_LABELS[consumer_shape]}.",
+        consumer_fix=f"Change field '{field_path}' to {_SHAPE_LABELS[producer_shape]}.",
+    )
 
 
 def _shape(field: ContractField) -> str:

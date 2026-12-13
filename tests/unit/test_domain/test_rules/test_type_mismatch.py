@@ -1,14 +1,14 @@
 from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.rules.type_mismatch import TypeMismatchRule
+from contract_sentinel.domain.rules.type_mismatch import check_type_mismatch
 from tests.unit.helpers import create_field
 
 
-class TestTypeMismatchRule:
+class TestTypeMismatch:
     def test_returns_violation_when_types_differ(self) -> None:
         producer = create_field(type="string")
         consumer = create_field(type="integer")
 
-        violation = TypeMismatchRule().check("field", producer, consumer)
+        violation = check_type_mismatch("field", producer, consumer)
 
         assert violation is not None
         assert violation.to_dict() == {
@@ -23,13 +23,13 @@ class TestTypeMismatchRule:
     def test_returns_empty_when_types_match(self) -> None:
         f = create_field(type="string")
 
-        assert TypeMismatchRule().check("field", f, f) is None
+        assert check_type_mismatch("field", f, f) is None
 
     def test_returns_empty_when_producer_sends_integer_and_consumer_expects_number(self) -> None:
         producer = create_field(type="integer")
         consumer = create_field(type="number")
 
-        assert TypeMismatchRule().check("field", producer, consumer) is None
+        assert check_type_mismatch("field", producer, consumer) is None
 
     def test_returns_violation_when_producer_sends_number_and_consumer_expects_integer(
         self,
@@ -37,7 +37,7 @@ class TestTypeMismatchRule:
         producer = create_field(type="number")
         consumer = create_field(type="integer")
 
-        violation = TypeMismatchRule().check("field", producer, consumer)
+        violation = check_type_mismatch("field", producer, consumer)
 
         assert violation is not None
         assert violation.rule == RuleName.TYPE_MISMATCH
@@ -45,10 +45,10 @@ class TestTypeMismatchRule:
     def test_returns_empty_when_both_are_objects(self) -> None:
         f = create_field(type="object")
 
-        assert TypeMismatchRule().check("field", f, f) is None
+        assert check_type_mismatch("field", f, f) is None
 
     def test_violation_carries_fix_for_each_side(self) -> None:
-        violation = TypeMismatchRule().check(
+        violation = check_type_mismatch(
             "id", create_field(type="string"), create_field(type="integer")
         )
 

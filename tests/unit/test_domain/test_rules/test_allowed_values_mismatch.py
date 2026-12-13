@@ -1,15 +1,15 @@
 from __future__ import annotations
 
-from contract_sentinel.domain.rules.allowed_values_mismatch import AllowedValuesMismatchRule
+from contract_sentinel.domain.rules.allowed_values_mismatch import check_allowed_values_mismatch
 from tests.unit.helpers import create_field
 
 
-class TestAllowedValuesMismatchRule:
+class TestAllowedValuesMismatch:
     def test_returns_violation_when_producer_emits_unaccepted_values(self) -> None:
         producer = create_field(allowed_values=["active", "inactive", "deleted"])
         consumer = create_field(allowed_values=["active", "inactive"])
 
-        violation = AllowedValuesMismatchRule().check("status", producer, consumer)
+        violation = check_allowed_values_mismatch("status", producer, consumer)
 
         assert violation is not None
         assert violation.to_dict() == {
@@ -28,18 +28,18 @@ class TestAllowedValuesMismatchRule:
         producer = create_field(allowed_values=["active", "inactive"])
         consumer = create_field(allowed_values=["active", "inactive", "pending"])
 
-        assert AllowedValuesMismatchRule().check("status", producer, consumer) is None
+        assert check_allowed_values_mismatch("status", producer, consumer) is None
 
     def test_returns_empty_when_values_are_equal(self) -> None:
         field = create_field(allowed_values=["active", "inactive"])
 
-        assert AllowedValuesMismatchRule().check("status", field, field) is None
+        assert check_allowed_values_mismatch("status", field, field) is None
 
     def test_returns_violation_when_producer_unconstrained_but_consumer_constrained(self) -> None:
         producer = create_field()
         consumer = create_field(allowed_values=["active"])
 
-        violation = AllowedValuesMismatchRule().check("status", producer, consumer)
+        violation = check_allowed_values_mismatch("status", producer, consumer)
 
         assert violation is not None
         assert violation.to_dict() == {
@@ -59,7 +59,7 @@ class TestAllowedValuesMismatchRule:
         producer = create_field("object", allowed_values=[{"mode": "a"}, {"mode": "b"}])
         consumer = create_field("object", allowed_values=[{"mode": "a"}])
 
-        violation = AllowedValuesMismatchRule().check("config", producer, consumer)
+        violation = check_allowed_values_mismatch("config", producer, consumer)
 
         assert violation is not None
         assert violation.message == (
@@ -71,10 +71,10 @@ class TestAllowedValuesMismatchRule:
         producer = create_field(allowed_values=["active"])
         consumer = create_field()
 
-        assert AllowedValuesMismatchRule().check("status", producer, consumer) is None
+        assert check_allowed_values_mismatch("status", producer, consumer) is None
 
     def test_fix_when_producer_is_unconstrained(self) -> None:
-        violation = AllowedValuesMismatchRule().check(
+        violation = check_allowed_values_mismatch(
             "status", create_field(), create_field(allowed_values=["active", "inactive"])
         )
 
@@ -88,7 +88,7 @@ class TestAllowedValuesMismatchRule:
         )
 
     def test_fix_when_producer_emits_unaccepted_values(self) -> None:
-        violation = AllowedValuesMismatchRule().check(
+        violation = check_allowed_values_mismatch(
             "status",
             create_field(allowed_values=["active", "inactive", "deleted"]),
             create_field(allowed_values=["active", "inactive"]),

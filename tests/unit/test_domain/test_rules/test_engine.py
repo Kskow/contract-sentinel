@@ -38,9 +38,7 @@ def _consumer(
 
 
 def _mock_rule(return_value: Violation | None = None) -> MagicMock:
-    rule = MagicMock()
-    rule.check.return_value = return_value
-    return rule
+    return MagicMock(return_value=return_value)
 
 
 class TestValidateContract:
@@ -90,7 +88,7 @@ class TestValidateContract:
                 }
             ],
         }
-        assert rule.check.call_count == 0
+        assert rule.call_count == 0
 
     def test_returns_counterpart_violation_when_consumer_has_no_producer(self) -> None:
         rule = _mock_rule()
@@ -118,7 +116,7 @@ class TestValidateContract:
                 }
             ],
         }
-        assert rule.check.call_count == 0
+        assert rule.call_count == 0
 
     def test_runs_pairwise_validation_for_every_producer_consumer_combination(self) -> None:
         p1 = _producer({"id": create_field(type="string")}, repository="p1-repo")
@@ -129,7 +127,7 @@ class TestValidateContract:
         with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule]):
             validate_contract([p1, c1, c2])
 
-        assert rule.check.call_count == 2
+        assert rule.call_count == 2
 
     def test_every_rule_is_called_for_a_matched_field(self) -> None:
         rule_a = _mock_rule()
@@ -140,8 +138,8 @@ class TestValidateContract:
         with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule_a, rule_b]):
             validate_contract([_producer({"id": p_field}), _consumer({"id": c_field})])
 
-        rule_a.check.assert_called_once_with("id", p_field, c_field)
-        rule_b.check.assert_called_once_with("id", p_field, c_field)
+        rule_a.assert_called_once_with("id", p_field, c_field)
+        rule_b.assert_called_once_with("id", p_field, c_field)
 
     def test_every_rule_is_called_for_each_field_independently(self) -> None:
         rule = _mock_rule()
@@ -155,9 +153,9 @@ class TestValidateContract:
                 [_producer({"id": p_id, "name": p_name}), _consumer({"id": c_id, "name": c_name})]
             )
 
-        assert rule.check.call_count == 2
-        rule.check.assert_any_call("id", p_id, c_id)
-        rule.check.assert_any_call("name", p_name, c_name)
+        assert rule.call_count == 2
+        rule.assert_any_call("id", p_id, c_id)
+        rule.assert_any_call("name", p_name, c_name)
 
     def test_matched_field_rules_are_not_called_for_consumer_only_field(self) -> None:
         rule = _mock_rule()
@@ -166,7 +164,7 @@ class TestValidateContract:
         with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule]):
             validate_contract([_producer({}), _consumer({"extra": c_field})])
 
-        rule.check.assert_not_called()
+        rule.assert_not_called()
 
     def test_matched_field_rules_are_not_called_for_producer_only_field(self) -> None:
         rule = _mock_rule()
@@ -177,7 +175,7 @@ class TestValidateContract:
                 [_producer({"extra": p_field}), _consumer({}, unknown=UnknownFieldBehaviour.IGNORE)]
             )
 
-        rule.check.assert_not_called()
+        rule.assert_not_called()
 
     def test_fires_missing_field_when_consumer_requires_field_absent_from_producer(self) -> None:
         result = validate_contract(
@@ -216,7 +214,7 @@ class TestValidateContract:
         v1 = _violation("id")
         v2 = _violation("name")
         rule = _mock_rule()
-        rule.check.side_effect = [v1, v2]
+        rule.side_effect = [v1, v2]
 
         with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule]):
             result = validate_contract(

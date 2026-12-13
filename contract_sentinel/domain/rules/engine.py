@@ -5,30 +5,32 @@ from typing import TYPE_CHECKING
 
 from contract_sentinel.domain.participant import Role
 from contract_sentinel.domain.report import ContractReport, PairViolations
-from contract_sentinel.domain.rules.allowed_values_mismatch import AllowedValuesMismatchRule
-from contract_sentinel.domain.rules.counterpart_mismatch import CounterpartMismatchRule
-from contract_sentinel.domain.rules.missing_field import MissingFieldRule
-from contract_sentinel.domain.rules.nullability_mismatch import NullabilityMismatchRule
-from contract_sentinel.domain.rules.requirement_mismatch import RequirementMismatchRule
-from contract_sentinel.domain.rules.structure_mismatch import StructureMismatchRule
-from contract_sentinel.domain.rules.type_mismatch import TypeMismatchRule
-from contract_sentinel.domain.rules.undeclared_field import UndeclaredFieldRule
+from contract_sentinel.domain.rules.allowed_values_mismatch import check_allowed_values_mismatch
+from contract_sentinel.domain.rules.counterpart_mismatch import check_counterpart_mismatch
+from contract_sentinel.domain.rules.missing_field import check_missing_field
+from contract_sentinel.domain.rules.nullability_mismatch import check_nullability_mismatch
+from contract_sentinel.domain.rules.requirement_mismatch import check_requirement_mismatch
+from contract_sentinel.domain.rules.structure_mismatch import check_structure_mismatch
+from contract_sentinel.domain.rules.type_mismatch import check_type_mismatch
+from contract_sentinel.domain.rules.undeclared_field import check_undeclared_field
 
 if TYPE_CHECKING:
-    from contract_sentinel.domain.rules.rule import Rule
+    from collections.abc import Callable
+
     from contract_sentinel.domain.rules.violation import Violation
     from contract_sentinel.domain.schema import ContractField, ContractSchema
 
+    MatchedFieldRule = Callable[[str, ContractField, ContractField], Violation | None]
 
-MATCHED_FIELD_RULES: list[Rule] = [
-    TypeMismatchRule(),
-    RequirementMismatchRule(),
-    NullabilityMismatchRule(),
-    StructureMismatchRule(),
-    AllowedValuesMismatchRule(),
+
+# Rules for a field declared by both sides. One-sided fields are checked in _validate_properties.
+MATCHED_FIELD_RULES: list[MatchedFieldRule] = [
+    check_type_mismatch,
+    check_requirement_mismatch,
+    check_nullability_mismatch,
+    check_structure_mismatch,
+    check_allowed_values_mismatch,
 ]
-MISSING_FIELD_RULE = MissingFieldRule()
-UNDECLARED_FIELD_RULE = UndeclaredFieldRule()
 
 
 def validate_contract(schemas: list[ContractSchema]) -> ContractReport:
@@ -55,7 +57,7 @@ def _validate_group(
     warning (absent side set to None) and skips pairwise checks. Otherwise returns one
     PairViolations per producer x consumer combination.
     """
-    counterpart_violation = CounterpartMismatchRule().check(producers, consumers)
+    counterpart_violation = check_counterpart_mismatch(producers, consumers)
     if counterpart_violation is not None:
         return [
             PairViolations(
@@ -81,8 +83,8 @@ def _validate_properties(
     """Compare the properties of two fixed-schema objects.
 
     Violations are collected in three passes: properties declared by both sides (in producer
-    order), consumer-only properties (MissingFieldRule), then producer-only properties
-    (UndeclaredFieldRule against the consumer's unknown-field policy).
+    order), consumer-only properties (check_missing_field), then producer-only properties
+    (check_undeclared_field against the consumer's unknown-field policy).
     """
     producer_fields = producer.fields or {}
     consumer_fields = consumer.fields or {}
@@ -97,14 +99,14 @@ def _validate_properties(
     for name, consumer_field in consumer_fields.items():
         if name in producer_fields:
             continue
-        violation = MISSING_FIELD_RULE.check(_join(path, name), consumer_field)
+        violation = check_missing_field(_join(path, name), consumer_field)
         if violation is not None:
             violations.append(violation)
 
     for name in producer_fields:
         if name in consumer_fields:
             continue
-        violation = UNDECLARED_FIELD_RULE.check(_join(path, name), consumer.unknown)
+        violation = check_undeclared_field(_join(path, name), consumer.unknown)
         if violation is not None:
             violations.append(violation)
 
@@ -115,7 +117,7 @@ def _validate_field(path: str, producer: ContractField, consumer: ContractField)
     """Run the matched-field rules, then recurse into the structure both sides declare."""
     violations: list[Violation] = []
     for rule in MATCHED_FIELD_RULES:
-        if (violation := rule.check(path, producer, consumer)) is not None:
+        if (violation := rule(path, producer, consumer)) is not None:
             violations.append(violation)
 
     # A type mismatch is already reported; the sub-structures are not comparable.

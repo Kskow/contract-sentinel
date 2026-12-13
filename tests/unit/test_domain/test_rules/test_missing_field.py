@@ -1,12 +1,12 @@
-from contract_sentinel.domain.rules.missing_field import MissingFieldRule
+from contract_sentinel.domain.rules.missing_field import check_missing_field
 from tests.unit.helpers import create_field
 
 
-class TestMissingFieldRule:
+class TestMissingField:
     def test_returns_violation_when_consumer_requires_field_absent_from_producer(self) -> None:
         consumer = create_field()
 
-        violation = MissingFieldRule().check("field", consumer)
+        violation = check_missing_field("field", consumer)
 
         assert violation is not None
         assert violation.to_dict() == {
@@ -21,10 +21,10 @@ class TestMissingFieldRule:
     def test_returns_empty_when_consumer_is_not_required(self) -> None:
         consumer = create_field(is_required=False)
 
-        assert MissingFieldRule().check("field", consumer) is None
+        assert check_missing_field("field", consumer) is None
 
     def test_violation_carries_fix_for_each_side(self) -> None:
-        violation = MissingFieldRule().check("email", create_field(is_required=True))
+        violation = check_missing_field("email", create_field(is_required=True))
 
         assert violation is not None
         assert violation.producer_fix == "Add 'email' as a required field."

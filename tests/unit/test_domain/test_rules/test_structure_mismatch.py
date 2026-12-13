@@ -1,6 +1,6 @@
 import pytest
 
-from contract_sentinel.domain.rules.structure_mismatch import StructureMismatchRule
+from contract_sentinel.domain.rules.structure_mismatch import check_structure_mismatch
 from contract_sentinel.domain.schema import ContractField
 from tests.unit.helpers import create_element, create_field
 
@@ -17,11 +17,11 @@ def _fixed_schema() -> ContractField:
     return create_field("object", fields={"id": create_field()})
 
 
-class TestStructureMismatchRule:
+class TestStructureMismatch:
     def test_returns_violation_when_producer_is_open_map_and_consumer_has_fixed_schema(
         self,
     ) -> None:
-        violation = StructureMismatchRule().check("payload", _open_map(), _fixed_schema())
+        violation = check_structure_mismatch("payload", _open_map(), _fixed_schema())
 
         assert violation is not None
         assert violation.to_dict() == {
@@ -50,7 +50,7 @@ class TestStructureMismatchRule:
         producer_shape: str,
         consumer_shape: str,
     ) -> None:
-        violation = StructureMismatchRule().check("payload", producer, consumer)
+        violation = check_structure_mismatch("payload", producer, consumer)
 
         assert violation is not None
         assert violation.producer == {"structure": producer_shape}
@@ -70,16 +70,16 @@ class TestStructureMismatchRule:
     def test_returns_empty_when_producer_is_at_least_as_constrained_as_consumer(
         self, producer: ContractField, consumer: ContractField
     ) -> None:
-        assert StructureMismatchRule().check("payload", producer, consumer) is None
+        assert check_structure_mismatch("payload", producer, consumer) is None
 
     def test_returns_empty_when_types_are_not_both_object(self) -> None:
         producer = create_field("object")
         consumer = create_field("array", items=create_element())
 
-        assert StructureMismatchRule().check("payload", producer, consumer) is None
+        assert check_structure_mismatch("payload", producer, consumer) is None
 
     def test_violation_carries_fix_for_each_side(self) -> None:
-        violation = StructureMismatchRule().check("payload", _open_map(), _fixed_schema())
+        violation = check_structure_mismatch("payload", _open_map(), _fixed_schema())
 
         assert violation is not None
         assert violation.producer_fix == "Change field 'payload' to a fixed-schema object."

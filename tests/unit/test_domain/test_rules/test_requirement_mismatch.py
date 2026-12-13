@@ -1,13 +1,13 @@
-from contract_sentinel.domain.rules.requirement_mismatch import RequirementMismatchRule
+from contract_sentinel.domain.rules.requirement_mismatch import check_requirement_mismatch
 from tests.unit.helpers import create_field
 
 
-class TestRequirementMismatchRule:
+class TestRequirementMismatch:
     def test_returns_violation_when_producer_optional_consumer_required_no_default(self) -> None:
         producer = create_field(is_required=False)
         consumer = create_field(is_required=True)
 
-        violation = RequirementMismatchRule().check("field", producer, consumer)
+        violation = check_requirement_mismatch("field", producer, consumer)
 
         assert violation is not None
         assert violation.to_dict() == {
@@ -22,10 +22,10 @@ class TestRequirementMismatchRule:
     def test_returns_empty_when_both_required(self) -> None:
         f = create_field(is_required=True)
 
-        assert RequirementMismatchRule().check("field", f, f) is None
+        assert check_requirement_mismatch("field", f, f) is None
 
     def test_violation_carries_fix_for_each_side(self) -> None:
-        violation = RequirementMismatchRule().check(
+        violation = check_requirement_mismatch(
             "status", create_field(is_required=False), create_field(is_required=True)
         )
 

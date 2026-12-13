@@ -1,10 +1,10 @@
-from contract_sentinel.domain.rules.undeclared_field import UndeclaredFieldRule
+from contract_sentinel.domain.rules.undeclared_field import check_undeclared_field
 from contract_sentinel.domain.schema import UnknownFieldBehaviour
 
 
-class TestUndeclaredFieldRule:
+class TestUndeclaredField:
     def test_returns_violation_when_consumer_forbids_unknowns(self) -> None:
-        violation = UndeclaredFieldRule().check("extra", UnknownFieldBehaviour.FORBID)
+        violation = check_undeclared_field("extra", UnknownFieldBehaviour.FORBID)
 
         assert violation is not None
         assert violation.to_dict() == {
@@ -20,16 +20,16 @@ class TestUndeclaredFieldRule:
         }
 
     def test_returns_empty_when_consumer_ignores_unknowns(self) -> None:
-        assert UndeclaredFieldRule().check("extra", UnknownFieldBehaviour.IGNORE) is None
+        assert check_undeclared_field("extra", UnknownFieldBehaviour.IGNORE) is None
 
     def test_returns_empty_when_consumer_allows_unknowns(self) -> None:
-        assert UndeclaredFieldRule().check("extra", UnknownFieldBehaviour.ALLOW) is None
+        assert check_undeclared_field("extra", UnknownFieldBehaviour.ALLOW) is None
 
     def test_returns_empty_when_unknown_is_none(self) -> None:
-        assert UndeclaredFieldRule().check("extra", None) is None
+        assert check_undeclared_field("extra", None) is None
 
     def test_violation_carries_fix_for_each_side(self) -> None:
-        violation = UndeclaredFieldRule().check("extra_field", UnknownFieldBehaviour.FORBID)
+        violation = check_undeclared_field("extra_field", UnknownFieldBehaviour.FORBID)
 
         assert violation is not None
         assert violation.producer_fix == (
