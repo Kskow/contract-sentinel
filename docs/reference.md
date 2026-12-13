@@ -91,6 +91,6 @@ enforce `required`, `allow_none` or `OneOf`.
 Objects in the bucket that are not contract keys are ignored; a contract key holding an unreadable
 contract stops the command with an error naming it.
 
-**Upgrading:** contracts carry a `format_version`. Each release reads the current format and the one
-before it, so repositories can upgrade one at a time. A contract in an older format is skipped with
-an `UNSUPPORTED_FORMAT` warning; republish it with `sentinel publish-contracts`.
+**Upgrading:** contracts carry a `format_version`, and each release reads only its own. A contract in
+any other format is skipped with an `UNSUPPORTED_FORMAT` warning, so it does not block the other
+contracts; republish it with `sentinel publish-contracts`.

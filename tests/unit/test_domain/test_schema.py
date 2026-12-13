@@ -79,7 +79,7 @@ class TestContractSchema:
         schema = create_schema({"id": create_field(FieldType.INTEGER)}, topic="orders.created")
 
         assert schema.to_dict() == {
-            "format_version": 3,
+            "format_version": 1,
             "topic": "orders.created",
             "role": "producer",
             "repository": "test-repo",
@@ -108,21 +108,16 @@ class TestContractSchema:
         assert ContractSchema.from_dict(schema.to_dict()) == schema
 
     def test_from_dict_rejects_an_unreadable_format_version(self) -> None:
-        data = {**create_schema().to_dict(), "format_version": 1}
+        data = {**create_schema().to_dict(), "format_version": 2}
 
         with pytest.raises(UnsupportedContractFormatError) as exc_info:
             ContractSchema.from_dict(data)
 
         assert str(exc_info.value) == (
-            "Contract orders/producer/test-repo/OrderSchema uses format version 1,"
-            " but this version of contract-sentinel reads versions 2, 3."
+            "Contract orders/producer/test-repo/OrderSchema uses format version 2,"
+            " but this version of contract-sentinel reads only version 1."
             " Republish it with `sentinel publish-contracts`."
         )
-
-    def test_from_dict_reads_the_previous_format_version(self) -> None:
-        schema = create_schema({"id": create_field(FieldType.INTEGER)})
-
-        assert ContractSchema.from_dict({**schema.to_dict(), "format_version": 2}) == schema
 
     @pytest.mark.parametrize(
         ("topic", "role", "expected_key"),

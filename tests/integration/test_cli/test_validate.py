@@ -91,8 +91,8 @@ _FAILED_OUTPUT = (
 _FORMAT_VERSION_WARNING = (
     "       orders-service/OrderProducerSchema vs (none)\n"
     "         [WARNING] UNSUPPORTED_FORMAT\n"
-    "         Contract orders/producer/orders-service/OrderProducerSchema uses format version 1,"
-    " but this version of contract-sentinel reads versions 2, 3."
+    "         Contract orders/producer/orders-service/OrderProducerSchema uses format version 2,"
+    " but this version of contract-sentinel reads only version 1."
     " Republish it with `sentinel publish-contracts`.\n"
 )
 
@@ -201,7 +201,7 @@ class TestValidateLocal:
     def test_warns_and_passes_when_a_stored_contract_has_an_unreadable_format_version(
         self, tmp_path: Path, s3_store: S3ContractStore, cli_env: dict[str, str]
     ) -> None:
-        _seed_with_format_version(s3_store, _producer(), format_version=1)
+        _seed_with_format_version(s3_store, _producer(), format_version=2)
 
         result = _run_local(tmp_path, cli_env)
 
@@ -275,7 +275,7 @@ class TestValidatePublished:
         self, s3_store: S3ContractStore, cli_env: dict[str, str]
     ) -> None:
         _seed(s3_store, _consumer())
-        _seed_with_format_version(s3_store, _producer(), format_version=1)
+        _seed_with_format_version(s3_store, _producer(), format_version=2)
 
         result = _run_published(cli_env)
 
