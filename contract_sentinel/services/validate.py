@@ -39,8 +39,9 @@ def _validate_local_contract(store: ContractStore, local_schema: ContractSchema)
     opposite_role = Role.CONSUMER if local_schema.role is Role.PRODUCER else Role.PRODUCER
     counterparts: list[ContractSchema] = []
     for key in store.list_files(f"{local_schema.topic}/"):
-        # Keys are <topic>/<role>/<repository>/<class>.json and the topic may contain slashes.
-        if key.rsplit("/", 3)[1] == opposite_role.value:
+        # Keys are <topic>/<role>/<repository>/<class>.json; the prefix also matches nested topics.
+        topic, role, _, _ = key.rsplit("/", 3)
+        if topic == local_schema.topic and role == opposite_role.value:
             counterparts.append(_load(store, key))
     return validate_contract([local_schema, *counterparts])
 

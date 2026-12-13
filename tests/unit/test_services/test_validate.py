@@ -127,6 +127,13 @@ class TestValidateLocalContracts:
             ("payments", _PRODUCER_ID, None),
         ]
 
+    def test_ignores_counterparts_published_on_a_nested_topic(self) -> None:
+        store = _InMemoryStore(_consumer("orders"), _consumer("orders/created", "nested-repo"))
+
+        report = _validate_local(store, _producer("orders"))
+
+        assert _pairs(report) == [("orders", _PRODUCER_ID, _CONSUMER_ID)]
+
     def test_fails_when_a_published_counterpart_is_incompatible(self) -> None:
         report = _validate_local(_InMemoryStore(_consumer(id_type="integer")), _producer())
 
