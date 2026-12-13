@@ -20,9 +20,15 @@ def detect_framework(cls: type) -> Framework:
     Raises ``UnsupportedFrameworkError`` when the class cannot be matched to any
     known framework.
     """
-    if any(getattr(base, "__module__", "").startswith("marshmallow") for base in cls.__mro__):
+    if any(_is_from_package(base, "marshmallow") for base in cls.__mro__):
         return Framework.MARSHMALLOW
     raise UnsupportedFrameworkError(
         f"Cannot detect schema framework for '{cls.__name__}'. "
         f"Supported frameworks: {', '.join(Framework)}."
     )
+
+
+def _is_from_package(cls: type, package: str) -> bool:
+    # An exact package match, so a user module such as `marshmallow_helpers` does not count.
+    module = getattr(cls, "__module__", "")
+    return module == package or module.startswith(f"{package}.")
