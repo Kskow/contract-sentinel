@@ -22,10 +22,6 @@ typecheck:
 test:
     docker compose run --rm app uv run pytest
 
-# Run the unit tests against Marshmallow 3 (the lockfile pins 4)
-test-ma3:
-    docker compose run --rm app uv run --with "marshmallow>=3.13,<4" pytest tests/unit
-
 # Run tests sequentially — use when debugging with --pdb
 test-seq:
     docker compose run --rm app uv run pytest -n0
@@ -39,9 +35,17 @@ fix:
     docker compose run --rm app uv run ruff check --fix .
     docker compose run --rm app uv run ruff format .
 
-# Full quality gate — mirrors CI
+# Full quality gate — the same `ci` recipe GitHub Actions runs
 check:
-    docker compose run --rm app sh -c "uv run ruff check . && uv run ruff format --check . && uv run ty check && (uv run pytest; e=\$?; [ \$e -eq 0 ] || [ \$e -eq 5 ] || exit \$e) && uv run --with 'marshmallow>=3.13,<4' pytest tests/unit"
+    docker compose run --rm app just ci
+
+# The gate itself, run where the tools are installed (the app container or CI)
+ci:
+    uv run ruff check .
+    uv run ruff format --check .
+    uv run ty check
+    uv run pytest --cov=contract_sentinel --cov-report=term-missing --cov-fail-under=95
+    uv run --with "marshmallow>=3.13,<4" pytest tests/unit
 
 # ── Docker ────────────────────────────────────────────────────────────────────
 
@@ -57,10 +61,9 @@ docker-down:
 logs:
     docker compose logs -f
 
-# Stop all containers and wipe all images, volumes, and build cache
+# Remove this project's containers, volumes and locally built images
 docker-prune:
-    docker stop $(docker ps -a -q) || true
-    docker system prune --all --volumes --force
+    docker compose down --volumes --rmi local
 
 # Open an interactive shell inside a fresh app container
 docker-shell:

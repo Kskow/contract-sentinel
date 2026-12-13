@@ -5,10 +5,14 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_call:
 
 jobs:
   quality:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.12", "3.13"]
 
     services:
       localstack:
@@ -38,23 +42,15 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
         with:
-          uv-version: "0.6.6"
-          python-version: "3.12"
+          version: "0.13.15"
+          python-version: ${{ matrix.python-version }}
+
+      - name: Set up just
+        uses: extractions/setup-just@v2
 
       - name: Install dependencies
         run: uv sync --frozen
 
-      - name: Lint
-        run: uv run ruff check .
-
-      - name: Format check
-        run: uv run ruff format --check .
-
-      - name: Type check
-        run: uv run ty check
-
-      - name: Test
-        run: uv run pytest
-
-      - name: Test the parser on Marshmallow 3
-        run: uv run --with "marshmallow>=3.13,<4" pytest tests/unit
+      # Lint, format check, type check, tests with coverage, and the Marshmallow 3 run.
+      - name: Quality gate
+        run: just ci

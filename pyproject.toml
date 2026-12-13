@@ -12,6 +12,7 @@ classifiers = [
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Software Development :: Testing",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
@@ -73,5 +74,5 @@ ignore = []
 known-first-party = ["contract_sentinel"]
 
 [tool.ty.environment]
-# Strict type checking — no implicit Any, no untyped defs
+# ty's default rules: ty has no strict mode.
 python-version = "3.12"
