@@ -24,3 +24,7 @@ class ConfigurationError(SentinelError):
 
 class ContractStoreError(SentinelError):
     """Raised when the contract store cannot be reached or refuses a request."""
+
+
+class NoContractsFoundError(SentinelError):
+    """Raised when a scan finds no ``@contract`` classes and the command does not allow that."""

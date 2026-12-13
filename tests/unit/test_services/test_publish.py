@@ -5,9 +5,11 @@ from typing import TYPE_CHECKING
 from unittest.mock import MagicMock, call, create_autospec
 
 import marshmallow
+import pytest
 
 from contract_sentinel.adapters.contract_store import ContractStore
 from contract_sentinel.adapters.schema_parsers.parser import SchemaParser
+from contract_sentinel.domain.errors import NoContractsFoundError
 from contract_sentinel.domain.schema import FieldType
 from contract_sentinel.services.publish import (
     FailedOperation,
@@ -163,17 +165,60 @@ class TestPublishReportToDict:
 
 
 class TestPublishContracts:
-    def test_returns_empty_report_when_no_classes(self) -> None:
-        store = _store()
+    def test_raises_and_prunes_nothing_when_no_classes_are_found(self) -> None:
+        store = _store(store_keys=[create_schema().to_store_key()])
+
+        with pytest.raises(NoContractsFoundError, match="pass --allow-empty"):
+            publish_contracts(
+                store=store,
+                parser=_parser(create_schema()),
+                loader=lambda: [],
+                repository="test-repo",
+            )
+
+        store.put_file.assert_not_called()
+        store.delete_file.assert_not_called()
+
+    def test_prunes_every_contract_of_the_repository_when_empty_is_allowed(self) -> None:
+        own_key = create_schema().to_store_key()
+        other_key = create_schema(repository="other-repo").to_store_key()
+        store = _store(store_keys=[own_key, other_key])
 
         result = publish_contracts(
             store=store,
             parser=_parser(create_schema()),
             loader=lambda: [],
             repository="test-repo",
+            allow_empty=True,
         )
 
-        assert result.to_dict() == _empty_report()
+        assert result.to_dict() == {**_empty_report(), "pruned": [own_key]}
+        store.delete_file.assert_called_once_with(own_key)
+
+    def test_fails_without_writing_when_two_classes_map_to_one_key(self) -> None:
+        schema = create_schema()
+        store = _store()
+
+        result = publish_contracts(
+            store=store,
+            parser=_failing_parser(schema, schema),
+            loader=lambda: [_MarshmallowClass, _OtherMarshmallowClass],
+            repository="test-repo",
+        )
+
+        assert result.to_dict() == {
+            **_empty_report(),
+            "failed": [
+                {
+                    "operation": "publish",
+                    "key": schema.to_store_key(),
+                    "reason": (
+                        f"{__name__}._MarshmallowClass and {__name__}._OtherMarshmallowClass"
+                        " both publish this contract; rename one of them."
+                    ),
+                }
+            ],
+        }
         store.put_file.assert_not_called()
 
     def test_publishes_new_contract_when_key_does_not_exist(self) -> None:

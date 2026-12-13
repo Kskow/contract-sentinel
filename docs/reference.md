@@ -39,8 +39,8 @@ SSO. `AWS_DEFAULT_REGION` and `AWS_ENDPOINT_URL` work as usual. Never put creden
 
 | Command | What it does |
 |---|---|
-| `sentinel publish-contracts` | Writes your local contracts to the store, skipping unchanged ones, and prunes contracts whose class was renamed or removed. Writes nothing if any class fails to parse. |
-| `sentinel validate-local-contracts` | Compares your local schemas with their published counterparts. Use on PRs. |
+| `sentinel publish-contracts` | Writes your local contracts to the store, skipping unchanged ones, and prunes contracts whose class was renamed or removed. Writes nothing if any class fails to parse or two classes share a topic, role and class name. Fails if no `@contract` class is found, instead of pruning everything. |
+| `sentinel validate-local-contracts` | Compares your local schemas with their published counterparts. Use on PRs. Fails if no `@contract` class is found. |
 | `sentinel validate-published-contracts` | Compares every published contract with every other. Needs no `repository`. |
 
 | Flag | Commands | Effect |
@@ -50,6 +50,7 @@ SSO. `AWS_DEFAULT_REGION` and `AWS_ENDPOINT_URL` work as usual. Never put creden
 | `--how-to-fix` | `validate-*` | Add copy-paste fixes for each failing pair |
 | `--markdown` | `validate-*` | Format the report for a PR comment |
 | `--dry-run` | `validate-*` | Report, but always exit 0 |
+| `--allow-empty` | `publish-contracts`, `validate-local-contracts` | Accept a scan with no `@contract` classes; publishing then removes all of this repository's contracts |
 
 Exit code `1` means a breaking change, a failed publish, or an error; otherwise `0`. Warnings don't fail.
 

@@ -45,6 +45,10 @@ def validate_local_contracts(
     verbose: Verbose = False,
     how_to_fix: HowToFix = False,
     markdown: Markdown = False,
+    allow_empty: Annotated[
+        bool,
+        typer.Option("--allow-empty", help="Pass when no @contract classes are found."),
+    ] = False,
 ) -> None:
     """Validate local schemas against their published counterparts."""
     # Insert cwd so that project-relative imports inside schema files resolve correctly.
@@ -57,7 +61,9 @@ def validate_local_contracts(
         repository = config.require_repository()
         loader = partial(load_marked_classes, path.resolve(), exclude=config.exclude)
         store = get_store(config)
-        report = service_validate_local_contracts(store, get_parser, loader, repository)
+        report = service_validate_local_contracts(
+            store, get_parser, loader, repository, allow_empty=allow_empty
+        )
     except SentinelError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc

@@ -26,6 +26,14 @@ def publish_contracts(
         bool,
         typer.Option("--verbose", help="Show all schemas, including unchanged ones."),
     ] = False,
+    allow_empty: Annotated[
+        bool,
+        typer.Option(
+            "--allow-empty",
+            help="Publish even when no @contract classes are found, removing this"
+            " repository's published contracts.",
+        ),
+    ] = False,
 ) -> None:
     """Publish local schemas to the contract store."""
     # Insert cwd so that project-relative imports inside schema files resolve correctly.
@@ -38,7 +46,9 @@ def publish_contracts(
         repository = config.require_repository()
         loader = partial(load_marked_classes, path.resolve(), exclude=config.exclude)
         store = get_store(config)
-        report = service_publish_contracts(store, get_parser, loader, repository)
+        report = service_publish_contracts(
+            store, get_parser, loader, repository, allow_empty=allow_empty
+        )
     except SentinelError as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc

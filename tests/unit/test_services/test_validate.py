@@ -4,9 +4,11 @@ import json
 from typing import TYPE_CHECKING
 
 import marshmallow
+import pytest
 
 from contract_sentinel.adapters.contract_store import ContractStore
 from contract_sentinel.adapters.schema_parsers.parser import SchemaParser
+from contract_sentinel.domain.errors import NoContractsFoundError
 from contract_sentinel.domain.participant import Role
 from contract_sentinel.domain.report import ValidationStatus
 from contract_sentinel.domain.schema import FieldType
@@ -58,7 +60,9 @@ class _FakeParser(SchemaParser):
         return self.schemas_by_class[cls]
 
 
-def _validate_local(store: ContractStore, *local_schemas: ContractSchema) -> ValidationReport:
+def _validate_local(
+    store: ContractStore, *local_schemas: ContractSchema, allow_empty: bool = False
+) -> ValidationReport:
     classes = _LOCAL_CLASSES[: len(local_schemas)]
     parser = _FakeParser(dict(zip(classes, local_schemas, strict=True)))
 
@@ -68,7 +72,7 @@ def _validate_local(store: ContractStore, *local_schemas: ContractSchema) -> Val
     def loader() -> list[type]:
         return classes
 
-    return validate_local_contracts(store, get_parser, loader, "test-repo")
+    return validate_local_contracts(store, get_parser, loader, "test-repo", allow_empty=allow_empty)
 
 
 def _pairs(report: ValidationReport) -> list[tuple[str, str | None, str | None]]:
@@ -100,8 +104,12 @@ def _consumer(
 
 
 class TestValidateLocalContracts:
-    def test_returns_an_empty_report_when_there_are_no_local_classes(self) -> None:
-        assert _validate_local(_InMemoryStore(_producer())).contracts == []
+    def test_raises_when_there_are_no_local_classes(self) -> None:
+        with pytest.raises(NoContractsFoundError, match="pass --allow-empty"):
+            _validate_local(_InMemoryStore(_producer()))
+
+    def test_returns_an_empty_report_when_no_local_classes_are_allowed(self) -> None:
+        assert _validate_local(_InMemoryStore(_producer()), allow_empty=True).contracts == []
 
     def test_pairs_a_local_producer_with_published_consumers_only(self) -> None:
         store = _InMemoryStore(_consumer(), _producer(repository="other-producer-repo"))

@@ -236,6 +236,48 @@ class TestPublishContracts:
         assert s3_store.get_file("orders/producer/test-repo/OrderSchema.json") is None
         assert s3_store.get_file("orders/producer/test-repo/OrderSchemaV2.json") is not None
 
+    def test_empty_scan_fails_and_keeps_published_contracts(
+        self,
+        tmp_path: Path,
+        s3_store: S3ContractStore,
+        cli_env: dict[str, str],
+    ) -> None:
+        (tmp_path / "schemas").mkdir()
+        (tmp_path / "schemas" / "schema.py").write_text(_PRODUCER_SRC)
+        runner = CliRunner()
+        runner.invoke(app, ["publish-contracts", "--path", str(tmp_path)], env=cli_env)
+
+        empty_dir = tmp_path / "empty"
+        empty_dir.mkdir()
+        result = runner.invoke(app, ["publish-contracts", "--path", str(empty_dir)], env=cli_env)
+
+        assert result.exit_code == 1
+        assert result.output == (
+            "Error: No @contract classes found under --path, so publishing would remove every"
+            " contract 'test-repo' has published. Check --path, or pass --allow-empty to remove"
+            " them.\n"
+        )
+        assert s3_store.get_file("orders/producer/test-repo/OrderSchema.json") is not None
+
+    def test_allow_empty_removes_every_published_contract(
+        self,
+        tmp_path: Path,
+        s3_store: S3ContractStore,
+        cli_env: dict[str, str],
+    ) -> None:
+        schema_file = tmp_path / "schema.py"
+        schema_file.write_text(_PRODUCER_SRC)
+        runner = CliRunner()
+        runner.invoke(app, ["publish-contracts", "--path", str(tmp_path)], env=cli_env)
+
+        schema_file.unlink()
+        result = runner.invoke(
+            app, ["publish-contracts", "--path", str(tmp_path), "--allow-empty"], env=cli_env
+        )
+
+        assert result.exit_code == 0
+        assert s3_store.get_file("orders/producer/test-repo/OrderSchema.json") is None
+
     def test_exits_with_error_when_no_repository_is_configured(
         self, tmp_path: Path, cli_env: dict[str, str]
     ) -> None:

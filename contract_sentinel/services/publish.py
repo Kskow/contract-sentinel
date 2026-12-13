@@ -6,6 +6,7 @@ import logging
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
+from contract_sentinel.domain.errors import NoContractsFoundError
 from contract_sentinel.domain.framework import detect_framework
 
 logger = logging.getLogger(__name__)
@@ -72,13 +73,17 @@ def publish_contracts(
     parser: Callable[[Framework, str], SchemaParser],
     loader: Callable[[], list[type]],
     repository: str,
+    *,
+    allow_empty: bool = False,
 ) -> PublishReport:
     """Publish local schemas to the store in three distinct phases.
 
     Phase 1 — Parse: every class is parsed before anything is written.
-    If any class fails (unsupported framework, missing extra, broken schema),
-    all errors are collected and the function returns immediately without
-    touching the store.  This prevents a partial publish.
+    If any class fails (unsupported framework, missing extra, broken schema), or two
+    classes map to the same store key, all errors are collected and the function
+    returns immediately without touching the store.  This prevents a partial publish.
+    A scan that finds no classes raises ``NoContractsFoundError`` unless *allow_empty*,
+    since pruning would then delete every contract the repository has published.
 
     Phase 2 — Write: only reached when all classes parsed successfully.
     Each contract is compared against its stored content; the store is written
@@ -99,6 +104,11 @@ def publish_contracts(
         for f in failures:
             logger.warning("Parse failed for %s: %s", f.key, f.reason)
         return PublishReport(published=[], updated=[], unchanged=[], pruned=[], failed=failures)
+    if not contracts and not allow_empty:
+        raise NoContractsFoundError(
+            "No @contract classes found under --path, so publishing would remove every contract"
+            f" '{repository}' has published. Check --path, or pass --allow-empty to remove them."
+        )
 
     report = _write_all(store, contracts)
 
@@ -118,14 +128,35 @@ def _parse_all(
     """Parse every discovered class; collect all errors rather than failing fast."""
     contracts: list[ContractSchema] = []
     failures: list[FailedOperation] = []
+    owners: dict[str, type] = {}
     for cls in loader():
         try:
-            contracts.append(parser(detect_framework(cls), repository).parse(cls))
+            schema = parser(detect_framework(cls), repository).parse(cls)
         except Exception as exc:
             failures.append(
                 FailedOperation(operation=OperationKind.PUBLISH, key=cls.__name__, reason=str(exc))
             )
+            continue
+        key = schema.to_store_key()
+        # Two classes on one key would overwrite each other's contract in the store.
+        if (owner := owners.setdefault(key, cls)) is not cls:
+            failures.append(
+                FailedOperation(
+                    operation=OperationKind.PUBLISH,
+                    key=key,
+                    reason=(
+                        f"{_qualified_name(owner)} and {_qualified_name(cls)} both publish this"
+                        " contract; rename one of them."
+                    ),
+                )
+            )
+        else:
+            contracts.append(schema)
     return contracts, failures
+
+
+def _qualified_name(cls: type) -> str:
+    return f"{cls.__module__}.{cls.__qualname__}"
 
 
 def _write_all(

@@ -4,6 +4,7 @@ import json
 from collections import defaultdict
 from typing import TYPE_CHECKING
 
+from contract_sentinel.domain.errors import NoContractsFoundError
 from contract_sentinel.domain.framework import detect_framework
 from contract_sentinel.domain.participant import Role
 from contract_sentinel.domain.report import ValidationReport
@@ -24,10 +25,21 @@ def validate_local_contracts(
     parser: Callable[[Framework, str], SchemaParser],
     loader: Callable[[], list[type]],
     repository: str,
+    *,
+    allow_empty: bool = False,
 ) -> ValidationReport:
-    """Validate local schemas against their published counterparts on the store."""
+    """Validate local schemas against their published counterparts on the store.
+
+    A scan that finds no classes raises ``NoContractsFoundError`` unless *allow_empty*, so a
+    misconfigured ``--path`` fails CI instead of passing with nothing checked.
+    """
+    classes = loader()
+    if not classes and not allow_empty:
+        raise NoContractsFoundError(
+            "No @contract classes found under --path. Check --path, or pass --allow-empty."
+        )
     contracts: list[ContractReport] = []
-    for cls in loader():
+    for cls in classes:
         local_schema = parser(detect_framework(cls), repository).parse(cls)
         contracts.append(_validate_local_contract(store, local_schema))
     return ValidationReport(contracts=contracts)
