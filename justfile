@@ -35,9 +35,18 @@ fix:
     docker compose run --rm app uv run ruff check --fix .
     docker compose run --rm app uv run ruff format .
 
-# Full quality gate — mirrors CI
+# Full quality gate — the same `ci` recipe GitHub Actions runs
 check:
-    docker compose run --rm app sh -c "uv run ruff check . && uv run ruff format --check . && uv run ty check && (uv run pytest; e=\$?; [ \$e -eq 0 ] || [ \$e -eq 5 ] || exit \$e)"
+    docker compose run --rm app just ci
+
+# The gate itself, run where the tools are installed (the app container or CI)
+ci:
+    uv run ruff check .
+    uv run ruff format --check .
+    uv run ty check
+    uv run pytest --cov=contract_sentinel --cov-report=term-missing --cov-fail-under=95
+    # The full suite again on the oldest versions pyproject.toml allows; keep these in step.
+    uv run --with "marshmallow==3.20.0" --with "typer==0.13.0" --with "boto3==1.42.70" pytest
 
 # ── Docker ────────────────────────────────────────────────────────────────────
 
@@ -53,10 +62,9 @@ docker-down:
 logs:
     docker compose logs -f
 
-# Stop all containers and wipe all images, volumes, and build cache
+# Remove this project's containers, volumes and locally built images
 docker-prune:
-    docker stop $(docker ps -a -q) || true
-    docker system prune --all --volumes --force
+    docker compose down --volumes --rmi local
 
 # Open an interactive shell inside a fresh app container
 docker-shell:

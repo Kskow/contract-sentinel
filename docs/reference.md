@@ -14,7 +14,7 @@ the command with an error.
 | `s3_bucket` | `SENTINEL_S3_BUCKET` | — | Bucket shared by all repositories. Required. |
 | `s3_prefix` | `SENTINEL_S3_PREFIX` | `contract_tests` | Key prefix inside the bucket. |
 | `store` | `SENTINEL_STORE` | `s3` | Store backend (only `s3` today). |
-| `exclude` | — | virtualenvs, `__pycache__`, `.git`, … | Extra regexes for directories (relative to `--path`) not to scan. |
+| `exclude` | — | virtualenvs, caches, `.git`, top-level `build/` and `dist/`, … | Extra regexes for directories (relative to `--path`) not to scan. |
 
 Contracts are stored as `<s3_prefix>/<topic>/<role>/<repository>/<Class>.json`.
 
@@ -22,7 +22,8 @@ Contracts are stored as `<s3_prefix>/<topic>/<role>/<repository>/<Class>.json`.
 
 Every `.py` file under `--path` is imported, so install your project's dependencies wherever
 `sentinel` runs. A file that fails to import stops the command, so a partial scan never passes or
-prunes.
+prunes. The current directory and `--path` are put on `sys.path`, so schema files can import
+your modules relative to either.
 
 ### AWS credentials
 
@@ -39,19 +40,21 @@ SSO. `AWS_DEFAULT_REGION` and `AWS_ENDPOINT_URL` work as usual. Never put creden
 
 | Command | What it does |
 |---|---|
-| `sentinel publish-contracts` | Writes your local contracts to the store, skipping unchanged ones, and prunes contracts whose class was renamed or removed. Writes nothing if any class fails to parse. |
-| `sentinel validate-local-contracts` | Compares your local schemas with their published counterparts. Use on PRs. |
+| `sentinel publish-contracts` | Writes your local contracts to the store, skipping unchanged ones, and prunes contracts whose class was renamed or removed. Writes nothing if any class fails to parse or two classes share a topic, role and class name. Fails if no `@contract` class is found, instead of pruning everything. |
+| `sentinel validate-local-contracts` | Compares your local schemas with their published counterparts. Use on PRs. Fails if no `@contract` class is found. |
 | `sentinel validate-published-contracts` | Compares every published contract with every other. Needs no `repository`. |
 
 | Flag | Commands | Effect |
 |---|---|---|
 | `--path` | `publish-contracts`, `validate-local-contracts` | Directory to scan (default `.`) |
-| `--verbose` | all | Also list unchanged / passing contracts |
+| `--verbose` | all | Also list unchanged / passing contracts without warnings |
 | `--how-to-fix` | `validate-*` | Add copy-paste fixes for each failing pair |
 | `--markdown` | `validate-*` | Format the report for a PR comment |
 | `--dry-run` | `validate-*` | Report, but always exit 0 |
+| `--allow-empty` | `publish-contracts`, `validate-local-contracts` | Accept a scan with no `@contract` classes; publishing then removes all of this repository's contracts |
 
-Exit code `1` means a breaking change, a failed publish, or an error; otherwise `0`. Warnings don't fail.
+Exit code `1` means a breaking change, a failed publish, or an error; otherwise `0`. Warnings don't fail,
+but they are always listed. `sentinel --version` prints the installed version.
 
 ## What gets compared
 
@@ -66,15 +69,17 @@ Contracts describe what crosses the wire: producers leave out `load_only` fields
   `DateTime(format="timestamp")` is `number`. A producer `integer` satisfies a consumer `number`.
 - Object shape — open map (`Dict()`), typed map (`Dict(values=…)`) or fixed object (`Nested`): the
   producer may not be looser than the consumer
-- Required and nullable
+- Required and nullable. A producer field with a `dump_default` counts as required: `dump()` always
+  sends it.
 - Allowed values from `OneOf` or `Enum` (names by default, values with `by_value=True`)
-- Unknown-field policy (`RAISE` / `EXCLUDE` / `INCLUDE`)
+- Unknown-field policy (`RAISE` / `EXCLUDE` / `INCLUDE`), including a `Nested(unknown=…)` override
 
 **Not compared:** other validators (`Length`, `Range`, `Regexp`, …), string formats, defaults, and
 schema hooks.
 
-**Skipped with a warning:** `Tuple`, `Method`, `Function`, `Raw`, `Constant`, `TimeDelta`, `Pluck`,
-custom fields, and `Enum(by_value=True)` with mixed value types.
+**Type `any`, with a warning:** `Tuple`, `Method`, `Function`, `Raw`, `Constant`, `TimeDelta`,
+`Pluck`, custom fields, and `Enum(by_value=True)` with mixed value types. Their presence, `required`
+and `allow_none` are compared; their type is not.
 
 **Inheritance:** inherited fields and `Meta` count, so a base schema needs no decorator. A subclass is
 a contract only if it is decorated itself.
@@ -82,5 +87,10 @@ a contract only if it is decorated itself.
 **Producers are trusted:** schemas are compared, not the messages sent. Marshmallow's `dump()` doesn't
 enforce `required`, `allow_none` or `OneOf`.
 
-**Upgrading:** contracts carry a `format_version`; validation names any contract in an older format.
-Republish it with `sentinel publish-contracts`.
+**Topics and keys:** a topic may contain `/` but no empty segment; `repository` may not contain `/`.
+Objects in the bucket that are not contract keys are ignored; a contract key holding an unreadable
+contract stops the command with an error naming it.
+
+**Upgrading:** contracts carry a `format_version`. Each release reads the current format and the one
+before it, so repositories can upgrade one at a time. A contract in an older format is skipped with
+an `UNSUPPORTED_FORMAT` warning; republish it with `sentinel publish-contracts`.

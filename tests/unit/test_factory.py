@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import sys
+from typing import TYPE_CHECKING
 
+import marshmallow
 import pytest
 
 from contract_sentinel.adapters.contract_store import S3ContractStore
@@ -13,7 +15,11 @@ from contract_sentinel.domain.errors import (
     UnsupportedFrameworkError,
 )
 from contract_sentinel.domain.framework import Framework
-from contract_sentinel.factory import get_parser, get_store
+from contract_sentinel.domain.participant import Role, contract
+from contract_sentinel.factory import get_class_parser, get_parser, get_store
+
+if TYPE_CHECKING:
+    from contract_sentinel.adapters.schema_parsers.parser import SchemaParser
 
 
 def _config(*, s3_bucket: str | None = "test-bucket", s3_prefix: str = "contract_tests") -> Config:
@@ -44,6 +50,8 @@ class TestGetParser:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         monkeypatch.setitem(sys.modules, "marshmallow", None)
+        # The adapter imports marshmallow at module level; drop its cached copy to re-import it.
+        monkeypatch.delitem(sys.modules, "contract_sentinel.adapters.schema_parsers.marshmallow")
 
         with pytest.raises(MissingDependencyError) as exc_info:
             get_parser(Framework.MARSHMALLOW, "my-service")
@@ -52,6 +60,40 @@ class TestGetParser:
             "framework 'marshmallow' requires the marshmallow extra.\n"
             "Install it with: pip install contract-sentinel[marshmallow]"
         )
+
+
+class TestGetClassParser:
+    def test_parses_a_contract_class_with_the_repository(self) -> None:
+        @contract(topic="orders", role=Role.PRODUCER)
+        class OrderSchema(marshmallow.Schema):
+            id = marshmallow.fields.Integer()
+
+        schema = get_class_parser("my-service")(OrderSchema)
+
+        assert (schema.repository, schema.class_name) == ("my-service", "OrderSchema")
+
+    def test_builds_one_parser_per_framework(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        built: list[Framework] = []
+
+        def counting_get_parser(framework: Framework, repository: str) -> SchemaParser:
+            built.append(framework)
+            return get_parser(framework, repository)
+
+        monkeypatch.setattr("contract_sentinel.factory.get_parser", counting_get_parser)
+
+        @contract(topic="orders", role=Role.PRODUCER)
+        class First(marshmallow.Schema):
+            pass
+
+        @contract(topic="orders", role=Role.CONSUMER)
+        class Second(marshmallow.Schema):
+            pass
+
+        parse = get_class_parser("my-service")
+        parse(First)
+        parse(Second)
+
+        assert built == [Framework.MARSHMALLOW]
 
 
 class TestGetStore:

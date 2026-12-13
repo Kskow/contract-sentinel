@@ -19,7 +19,7 @@ Contract testing for Python services **without a broker**. Contract Sentinel rea
 
 | | Supported | Planned |
 |---|---|---|
-| Schemas | Marshmallow 3 & 4 | Pydantic, attrs, dataclasses |
+| Schemas | Marshmallow 3.20+ & 4 | Pydantic, attrs, dataclasses |
 | Stores | AWS S3 | GCS, Azure Blob |
 | Validation | Deterministic diff | AI semantic audit |
 

@@ -88,9 +88,11 @@ _FAILED_OUTPUT = (
     "\n"
 )
 
-_FORMAT_VERSION_ERROR = (
-    "Error: Contract orders/producer/orders-service/OrderProducerSchema uses format version 1,"
-    " but this version of contract-sentinel reads version 2."
+_FORMAT_VERSION_WARNING = (
+    "       orders-service/OrderProducerSchema vs (none)\n"
+    "         [WARNING] UNSUPPORTED_FORMAT\n"
+    "         Contract orders/producer/orders-service/OrderProducerSchema uses format version 1,"
+    " but this version of contract-sentinel reads versions 2, 3."
     " Republish it with `sentinel publish-contracts`.\n"
 )
 
@@ -171,10 +173,22 @@ class TestValidateLocal:
         assert result.output.endswith("\n```\n\n")
         assert "\x1b" not in result.output
 
-    def test_says_when_no_contract_classes_are_found(
+    def test_fails_when_no_contract_classes_are_found(
         self, tmp_path: Path, cli_env: dict[str, str]
     ) -> None:
         args = ["validate-local-contracts", "--path", str(tmp_path)]
+
+        result = CliRunner().invoke(app, args, env=cli_env)
+
+        assert result.exit_code == 1
+        assert result.output == (
+            "Error: No @contract classes found under --path. Check --path, or pass --allow-empty.\n"
+        )
+
+    def test_allow_empty_passes_when_no_contract_classes_are_found(
+        self, tmp_path: Path, cli_env: dict[str, str]
+    ) -> None:
+        args = ["validate-local-contracts", "--path", str(tmp_path), "--allow-empty"]
 
         result = CliRunner().invoke(app, args, env=cli_env)
 
@@ -184,15 +198,15 @@ class TestValidateLocal:
             "\nContract Validation — PASSED\n\n\n"
         )
 
-    def test_exits_with_error_when_a_stored_contract_has_another_format_version(
+    def test_warns_and_passes_when_a_stored_contract_has_an_unreadable_format_version(
         self, tmp_path: Path, s3_store: S3ContractStore, cli_env: dict[str, str]
     ) -> None:
         _seed_with_format_version(s3_store, _producer(), format_version=1)
 
         result = _run_local(tmp_path, cli_env)
 
-        assert result.exit_code == 1
-        assert result.output == _FORMAT_VERSION_ERROR
+        assert result.exit_code == 0
+        assert _FORMAT_VERSION_WARNING in result.output
 
 
 class TestValidatePublished:
@@ -257,7 +271,7 @@ class TestValidatePublished:
             "Error: S3 list of s3://no-such-bucket-for-sentinel/contract_tests/ failed: "
         )
 
-    def test_exits_with_error_when_a_stored_contract_has_another_format_version(
+    def test_warns_and_passes_when_a_stored_contract_has_an_unreadable_format_version(
         self, s3_store: S3ContractStore, cli_env: dict[str, str]
     ) -> None:
         _seed(s3_store, _consumer())
@@ -265,5 +279,5 @@ class TestValidatePublished:
 
         result = _run_published(cli_env)
 
-        assert result.exit_code == 1
-        assert result.output == _FORMAT_VERSION_ERROR
+        assert result.exit_code == 0
+        assert _FORMAT_VERSION_WARNING in result.output

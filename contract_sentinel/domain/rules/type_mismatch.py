@@ -17,7 +17,12 @@ _COMPATIBLE_TYPES = {(FieldType.INTEGER, FieldType.NUMBER)}
 def check_type_mismatch(
     field_path: str, producer: ContractField, consumer: ContractField
 ) -> Violation | None:
-    """Fails when the consumer cannot read the type the producer sends."""
+    """Fails when the consumer cannot read the type the producer sends.
+
+    A side whose type is ANY (unmapped by its parser) is never a type mismatch.
+    """
+    if FieldType.ANY in (producer.type, consumer.type):
+        return None
     if producer.type == consumer.type or (producer.type, consumer.type) in _COMPATIBLE_TYPES:
         return None
 

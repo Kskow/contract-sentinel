@@ -76,7 +76,7 @@ class TestMarshmallowParser:
             id = ma.fields.Integer(required=True)
 
         assert MarshmallowParser(repository="svc").parse(OrderSchema).to_dict() == {
-            "format_version": 2,
+            "format_version": 3,
             "topic": "orders",
             "role": "producer",
             "repository": "svc",
@@ -236,7 +236,7 @@ class TestMarshmallowParser:
         assert len(fields) == 14
         assert all(field == {"type": "string"} for field in fields.values())
 
-    def test_unsupported_fields_are_skipped_with_warning(
+    def test_unsupported_fields_are_kept_untyped_with_a_warning(
         self, caplog: pytest.LogCaptureFixture
     ) -> None:
         class _CustomField(ma.fields.Field):
@@ -264,8 +264,39 @@ class TestMarshmallowParser:
         ):
             fields = _fields(MixedSchema)
 
-        assert fields == {"id": {"type": "integer", "is_required": True}}
+        assert fields == {
+            "id": {"type": "integer", "is_required": True},
+            "coords": {"type": "any"},
+            "full_name": {"type": "any"},
+            "label": {"type": "any"},
+            "payload": {"type": "any"},
+            # Constant sets a dump_default, so it is always sent.
+            "version": {"type": "any", "is_required": True},
+            "ttl": {"type": "any"},
+            "custom": {"type": "any"},
+            "bad_list": {"type": "array", "items": {"type": "any"}},
+            "bad_dict": {"type": "object", "values": {"type": "any"}},
+            "plucked": {"type": "any"},
+        }
         assert len(caplog.records) == 10
+
+    def test_producer_field_with_dump_default_is_required(self) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class MySchema(ma.Schema):
+            status = ma.fields.String(dump_default="new")
+
+        assert _fields(MySchema) == {"status": {"type": "string", "is_required": True}}
+
+    def test_nested_unknown_overrides_the_nested_schema_policy(self) -> None:
+        @contract(topic="t", role=Role.CONSUMER)
+        class MySchema(ma.Schema):
+            tag = ma.fields.Nested(_TagSchema, unknown=ma.EXCLUDE)
+            tags = ma.fields.Nested(_TagSchema, many=True, unknown=ma.INCLUDE)
+
+        fields = _fields(MySchema)
+
+        assert fields["tag"]["unknown"] == "ignore"
+        assert fields["tags"]["items"]["unknown"] == "allow"
 
     def test_nested_schema_produces_object_with_fields(self) -> None:
         class AddressSchema(ma.Schema):

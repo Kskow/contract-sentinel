@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 
 [[package]]
@@ -124,11 +124,10 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "boto3", marker = "extra == 'all'", specifier = ">=1.42.70" },
     { name = "boto3", marker = "extra == 's3'", specifier = ">=1.42.70" },
-    { name = "marshmallow", marker = "extra == 'all'", specifier = ">=3.13,<5.0" },
-    { name = "marshmallow", marker = "extra == 'marshmallow'", specifier = ">=3.13,<5.0" },
-    { name = "typer", specifier = ">=0.12" },
+    { name = "contract-sentinel", extras = ["s3", "marshmallow"], marker = "extra == 'all'" },
+    { name = "marshmallow", marker = "extra == 'marshmallow'", specifier = ">=3.20,<5.0" },
+    { name = "typer", specifier = ">=0.13" },
 ]
 provides-extras = ["s3", "marshmallow", "all"]
 
@@ -136,7 +135,7 @@ provides-extras = ["s3", "marshmallow", "all"]
 dev = [
     { name = "boto3", specifier = ">=1.42.70" },
     { name = "boto3-stubs", extras = ["s3"], specifier = ">=1.42.70" },
-    { name = "marshmallow", specifier = ">=3.13,<5.0" },
+    { name = "marshmallow", specifier = ">=3.20,<5.0" },
     { name = "pytest", specifier = ">=8.0" },
     { name = "pytest-cov", specifier = ">=5.0" },
     { name = "pytest-xdist", specifier = ">=3.0" },
