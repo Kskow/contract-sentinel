@@ -1,14 +1,9 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from contract_sentinel.domain.report import FixSuggestion
 from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.violation import Violation
 from contract_sentinel.domain.schema import UnknownFieldBehaviour
-
-if TYPE_CHECKING:
-    from contract_sentinel.domain.schema import ContractField
 
 
 class UndeclaredFieldRule:
@@ -23,25 +18,21 @@ class UndeclaredFieldRule:
     ``IGNORE`` / ``ALLOW`` / ``None`` → passes silently.
     """
 
-    def check(
-        self, field_path: str, producer: ContractField, unknown: UnknownFieldBehaviour | None
-    ) -> list[Violation]:
+    def check(self, field_path: str, unknown: UnknownFieldBehaviour | None) -> Violation | None:
         if unknown != UnknownFieldBehaviour.FORBID:
-            return []
+            return None
 
-        return [
-            Violation(
-                rule=RuleName.UNDECLARED_FIELD,
-                severity="CRITICAL",
-                field_path=field_path,
-                producer={"exists": True},
-                consumer={"exists": False, "unknown": unknown.value},
-                message=(
-                    f"Field '{field_path}' is sent by Producer but is not declared"
-                    " in Consumer (unknown=forbid)."
-                ),
-            )
-        ]
+        return Violation(
+            rule=RuleName.UNDECLARED_FIELD,
+            severity="CRITICAL",
+            field_path=field_path,
+            producer={"exists": True},
+            consumer={"exists": False, "unknown": unknown.value},
+            message=(
+                f"Field '{field_path}' is sent by Producer but is not declared"
+                " in Consumer (unknown=forbid)."
+            ),
+        )
 
     def suggest_fix(self, violation: Violation) -> FixSuggestion | None:
         path = violation.field_path

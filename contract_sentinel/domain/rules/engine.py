@@ -55,12 +55,13 @@ def _validate_group(
     warning (absent side set to None) and skips pairwise checks. Otherwise returns one
     PairViolations per producer x consumer combination.
     """
-    if counterpart_violations := CounterpartMismatchRule().check(producers, consumers):
+    counterpart_violation = CounterpartMismatchRule().check(producers, consumers)
+    if counterpart_violation is not None:
         return [
             PairViolations(
                 producer_id=_schema_id(producers[0]) if producers else None,
                 consumer_id=_schema_id(consumers[0]) if consumers else None,
-                violations=counterpart_violations,
+                violations=[counterpart_violation],
             )
         ]
 
@@ -94,14 +95,18 @@ def _validate_properties(
             )
 
     for name, consumer_field in consumer_fields.items():
-        if name not in producer_fields:
-            violations.extend(MISSING_FIELD_RULE.check(_join(path, name), consumer_field))
+        if name in producer_fields:
+            continue
+        violation = MISSING_FIELD_RULE.check(_join(path, name), consumer_field)
+        if violation is not None:
+            violations.append(violation)
 
-    for name, producer_field in producer_fields.items():
-        if name not in consumer_fields:
-            violations.extend(
-                UNDECLARED_FIELD_RULE.check(_join(path, name), producer_field, consumer.unknown)
-            )
+    for name in producer_fields:
+        if name in consumer_fields:
+            continue
+        violation = UNDECLARED_FIELD_RULE.check(_join(path, name), consumer.unknown)
+        if violation is not None:
+            violations.append(violation)
 
     return violations
 
@@ -110,7 +115,8 @@ def _validate_field(path: str, producer: ContractField, consumer: ContractField)
     """Run the matched-field rules, then recurse into the structure both sides declare."""
     violations: list[Violation] = []
     for rule in MATCHED_FIELD_RULES:
-        violations.extend(rule.check(path, producer, consumer))
+        if (violation := rule.check(path, producer, consumer)) is not None:
+            violations.append(violation)
 
     # A type mismatch is already reported; the sub-structures are not comparable.
     if producer.type != consumer.type:

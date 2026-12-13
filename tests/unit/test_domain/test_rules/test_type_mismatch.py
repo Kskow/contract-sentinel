@@ -9,10 +9,10 @@ class TestTypeMismatchRule:
         producer = create_field(type="string")
         consumer = create_field(type="integer")
 
-        violations = TypeMismatchRule().check("field", producer, consumer)
+        violation = TypeMismatchRule().check("field", producer, consumer)
 
-        assert len(violations) == 1
-        assert violations[0].to_dict() == {
+        assert violation is not None
+        assert violation.to_dict() == {
             "rule": "TYPE_MISMATCH",
             "severity": "CRITICAL",
             "field_path": "field",
@@ -24,13 +24,13 @@ class TestTypeMismatchRule:
     def test_returns_empty_when_types_match(self) -> None:
         f = create_field(type="string")
 
-        assert TypeMismatchRule().check("field", f, f) == []
+        assert TypeMismatchRule().check("field", f, f) is None
 
     def test_returns_empty_when_producer_sends_integer_and_consumer_expects_number(self) -> None:
         producer = create_field(type="integer")
         consumer = create_field(type="number")
 
-        assert TypeMismatchRule().check("field", producer, consumer) == []
+        assert TypeMismatchRule().check("field", producer, consumer) is None
 
     def test_returns_violation_when_producer_sends_number_and_consumer_expects_integer(
         self,
@@ -38,14 +38,15 @@ class TestTypeMismatchRule:
         producer = create_field(type="number")
         consumer = create_field(type="integer")
 
-        violations = TypeMismatchRule().check("field", producer, consumer)
+        violation = TypeMismatchRule().check("field", producer, consumer)
 
-        assert [violation.rule for violation in violations] == [RuleName.TYPE_MISMATCH]
+        assert violation is not None
+        assert violation.rule == RuleName.TYPE_MISMATCH
 
     def test_returns_empty_when_both_are_objects(self) -> None:
         f = create_field(type="object")
 
-        assert TypeMismatchRule().check("field", f, f) == []
+        assert TypeMismatchRule().check("field", f, f) is None
 
     def test_suggest_fix_returns_type_change_instructions(self) -> None:
         violation = create_violation(

@@ -15,20 +15,18 @@ class RequirementMismatchRule(Rule):
 
     def check(
         self, field_path: str, producer: ContractField, consumer: ContractField
-    ) -> list[Violation]:
+    ) -> Violation | None:
         if producer.is_required or not consumer.is_required:
-            return []
+            return None
 
-        return [
-            Violation(
-                rule=RuleName.REQUIREMENT_MISMATCH,
-                severity="CRITICAL",
-                field_path=field_path,
-                producer={"is_required": producer.is_required},
-                consumer={"is_required": consumer.is_required},
-                message=f"Field '{field_path}' is optional in Producer but required in Consumer.",
-            )
-        ]
+        return Violation(
+            rule=RuleName.REQUIREMENT_MISMATCH,
+            severity="CRITICAL",
+            field_path=field_path,
+            producer={"is_required": producer.is_required},
+            consumer={"is_required": consumer.is_required},
+            message=f"Field '{field_path}' is optional in Producer but required in Consumer.",
+        )
 
     def suggest_fix(self, violation: Violation) -> FixSuggestion | None:
         path = violation.field_path

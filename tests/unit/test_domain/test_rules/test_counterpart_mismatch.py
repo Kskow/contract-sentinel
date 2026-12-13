@@ -9,15 +9,15 @@ class TestCounterpartMismatchRule:
         producers = [create_schema(role="producer")]
         consumers = [create_schema(role="consumer")]
 
-        assert CounterpartMismatchRule().check(producers, consumers) == []
+        assert CounterpartMismatchRule().check(producers, consumers) is None
 
     def test_returns_warning_when_only_consumers_exist(self) -> None:
         consumers = [create_schema(role="consumer", topic="orders")]
 
-        violations = CounterpartMismatchRule().check([], consumers)
+        violation = CounterpartMismatchRule().check([], consumers)
 
-        assert len(violations) == 1
-        assert violations[0].to_dict() == {
+        assert violation is not None
+        assert violation.to_dict() == {
             "rule": "COUNTERPART_MISMATCH",
             "severity": "WARNING",
             "field_path": "",
@@ -32,10 +32,10 @@ class TestCounterpartMismatchRule:
             create_schema(role="producer", topic="orders"),
         ]
 
-        violations = CounterpartMismatchRule().check(producers, [])
+        violation = CounterpartMismatchRule().check(producers, [])
 
-        assert len(violations) == 1
-        assert violations[0].to_dict() == {
+        assert violation is not None
+        assert violation.to_dict() == {
             "rule": "COUNTERPART_MISMATCH",
             "severity": "WARNING",
             "field_path": "",
@@ -45,4 +45,4 @@ class TestCounterpartMismatchRule:
         }
 
     def test_returns_empty_when_both_lists_are_empty(self) -> None:
-        assert CounterpartMismatchRule().check([], []) == []
+        assert CounterpartMismatchRule().check([], []) is None

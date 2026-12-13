@@ -9,10 +9,10 @@ class TestRequirementMismatchRule:
         producer = create_field(is_required=False)
         consumer = create_field(is_required=True)
 
-        violations = RequirementMismatchRule().check("field", producer, consumer)
+        violation = RequirementMismatchRule().check("field", producer, consumer)
 
-        assert len(violations) == 1
-        assert violations[0].to_dict() == {
+        assert violation is not None
+        assert violation.to_dict() == {
             "rule": "REQUIREMENT_MISMATCH",
             "severity": "CRITICAL",
             "field_path": "field",
@@ -24,7 +24,7 @@ class TestRequirementMismatchRule:
     def test_returns_empty_when_both_required(self) -> None:
         f = create_field(is_required=True)
 
-        assert RequirementMismatchRule().check("field", f, f) == []
+        assert RequirementMismatchRule().check("field", f, f) is None
 
     def test_suggest_fix_returns_mark_required_instructions(self) -> None:
         violation = create_violation(RuleName.REQUIREMENT_MISMATCH, field_path="status")

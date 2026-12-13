@@ -20,23 +20,21 @@ class TypeMismatchRule(Rule):
 
     def check(
         self, field_path: str, producer: ContractField, consumer: ContractField
-    ) -> list[Violation]:
+    ) -> Violation | None:
         if producer.type == consumer.type or (producer.type, consumer.type) in _COMPATIBLE_TYPES:
-            return []
+            return None
 
-        return [
-            Violation(
-                rule=RuleName.TYPE_MISMATCH,
-                severity="CRITICAL",
-                field_path=field_path,
-                producer={"type": producer.type},
-                consumer={"type": consumer.type},
-                message=(
-                    f"Field '{field_path}' is a '{producer.type}' in Producer"
-                    f" but Consumer expects a '{consumer.type}'."
-                ),
-            )
-        ]
+        return Violation(
+            rule=RuleName.TYPE_MISMATCH,
+            severity="CRITICAL",
+            field_path=field_path,
+            producer={"type": producer.type},
+            consumer={"type": consumer.type},
+            message=(
+                f"Field '{field_path}' is a '{producer.type}' in Producer"
+                f" but Consumer expects a '{consumer.type}'."
+            ),
+        )
 
     def suggest_fix(self, violation: Violation) -> FixSuggestion | None:
         path = violation.field_path

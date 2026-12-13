@@ -15,22 +15,18 @@ class NullabilityMismatchRule(Rule):
 
     def check(
         self, field_path: str, producer: ContractField, consumer: ContractField
-    ) -> list[Violation]:
+    ) -> Violation | None:
         if not producer.is_nullable or consumer.is_nullable:
-            return []
+            return None
 
-        return [
-            Violation(
-                rule=RuleName.NULLABILITY_MISMATCH,
-                severity="CRITICAL",
-                field_path=field_path,
-                producer={"is_nullable": producer.is_nullable},
-                consumer={"is_nullable": consumer.is_nullable},
-                message=(
-                    f"Field '{field_path}' allows null in Producer but Consumer expects a value."
-                ),
-            )
-        ]
+        return Violation(
+            rule=RuleName.NULLABILITY_MISMATCH,
+            severity="CRITICAL",
+            field_path=field_path,
+            producer={"is_nullable": producer.is_nullable},
+            consumer={"is_nullable": consumer.is_nullable},
+            message=(f"Field '{field_path}' allows null in Producer but Consumer expects a value."),
+        )
 
     def suggest_fix(self, violation: Violation) -> FixSuggestion | None:
         path = violation.field_path

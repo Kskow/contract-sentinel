@@ -31,7 +31,7 @@ class Rule(ABC):
     @abstractmethod
     def check(
         self, field_path: str, producer: ContractField, consumer: ContractField
-    ) -> list[Violation]: ...
+    ) -> Violation | None: ...
 
     def suggest_fix(self, violation: Violation) -> FixSuggestion | None:
         return None

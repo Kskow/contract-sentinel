@@ -23,10 +23,10 @@ class TestStructureMismatchRule:
     def test_returns_violation_when_producer_is_open_map_and_consumer_has_fixed_schema(
         self,
     ) -> None:
-        violations = StructureMismatchRule().check("payload", _open_map(), _fixed_schema())
+        violation = StructureMismatchRule().check("payload", _open_map(), _fixed_schema())
 
-        assert len(violations) == 1
-        assert violations[0].to_dict() == {
+        assert violation is not None
+        assert violation.to_dict() == {
             "rule": "STRUCTURE_MISMATCH",
             "severity": "CRITICAL",
             "field_path": "payload",
@@ -52,11 +52,11 @@ class TestStructureMismatchRule:
         producer_shape: str,
         consumer_shape: str,
     ) -> None:
-        violations = StructureMismatchRule().check("payload", producer, consumer)
+        violation = StructureMismatchRule().check("payload", producer, consumer)
 
-        assert [(v.producer, v.consumer) for v in violations] == [
-            ({"structure": producer_shape}, {"structure": consumer_shape})
-        ]
+        assert violation is not None
+        assert violation.producer == {"structure": producer_shape}
+        assert violation.consumer == {"structure": consumer_shape}
 
     @pytest.mark.parametrize(
         ("producer", "consumer"),
@@ -72,13 +72,13 @@ class TestStructureMismatchRule:
     def test_returns_empty_when_producer_is_at_least_as_constrained_as_consumer(
         self, producer: ContractField, consumer: ContractField
     ) -> None:
-        assert StructureMismatchRule().check("payload", producer, consumer) == []
+        assert StructureMismatchRule().check("payload", producer, consumer) is None
 
     def test_returns_empty_when_types_are_not_both_object(self) -> None:
         producer = create_field("object")
         consumer = create_field("array", items=create_element())
 
-        assert StructureMismatchRule().check("payload", producer, consumer) == []
+        assert StructureMismatchRule().check("payload", producer, consumer) is None
 
     def test_suggest_fix_returns_structure_instructions(self) -> None:
         violation = create_violation(

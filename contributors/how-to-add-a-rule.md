@@ -28,19 +28,17 @@ if TYPE_CHECKING:
 class MyNewRule(Rule):
     def check(
         self, field_path: str, producer: ContractField, consumer: ContractField
-    ) -> list[Violation]:
+    ) -> Violation | None:
         # field_path is built by the engine, e.g. "address.city", "tags[]" or "scores{}".
         # ... your logic
-        return [
-            Violation(
-                rule=RuleName.MY_NEW_RULE,
-                severity="CRITICAL",          # "CRITICAL" or "WARNING"
-                field_path=field_path,
-                producer={...},               # only the fields relevant to this rule
-                consumer={...},
-                message=f"Field '{field_path}' ...",
-            )
-        ]
+        return Violation(
+            rule=RuleName.MY_NEW_RULE,
+            severity="CRITICAL",          # "CRITICAL" or "WARNING"
+            field_path=field_path,
+            producer={...},               # only the fields relevant to this rule
+            consumer={...},
+            message=f"Field '{field_path}' ...",
+        )
 
     def suggest_fix(self, violation: Violation) -> FixSuggestion | None:
         path = violation.field_path
@@ -121,8 +119,8 @@ Required cases for every rule:
 
 | Case | What to assert |
 |---|---|
-| Violation fires when condition is met | `len(violations) == 1`; assert the full `to_dict()` snapshot |
-| No violation when condition is not met | `violations == []` |
+| Violation fires when condition is met | `violation is not None`; assert the full `to_dict()` snapshot |
+| No violation when condition is not met | `violation is None` |
 
 ```python
 from contract_sentinel.domain.rules.my_new import MyNewRule
@@ -134,10 +132,10 @@ class TestMyNewRule:
         producer = create_field(...)
         consumer = create_field(...)
 
-        violations = MyNewRule().check("field", producer, consumer)
+        violation = MyNewRule().check("field", producer, consumer)
 
-        assert len(violations) == 1
-        assert violations[0].to_dict() == {
+        assert violation is not None
+        assert violation.to_dict() == {
             "rule": "MY_NEW_RULE",
             "severity": "CRITICAL",
             "field_path": "field",

@@ -29,27 +29,25 @@ class StructureMismatchRule(Rule):
 
     def check(
         self, field_path: str, producer: ContractField, consumer: ContractField
-    ) -> list[Violation]:
+    ) -> Violation | None:
         if producer.type != "object" or consumer.type != "object":
-            return []
+            return None
         producer_shape = _shape(producer)
         consumer_shape = _shape(consumer)
         if _SHAPE_STRICTNESS[producer_shape] >= _SHAPE_STRICTNESS[consumer_shape]:
-            return []
+            return None
 
-        return [
-            Violation(
-                rule=RuleName.STRUCTURE_MISMATCH,
-                severity="CRITICAL",
-                field_path=field_path,
-                producer={"structure": producer_shape},
-                consumer={"structure": consumer_shape},
-                message=(
-                    f"Field '{field_path}' is {_SHAPE_LABELS[producer_shape]} in Producer"
-                    f" but Consumer expects {_SHAPE_LABELS[consumer_shape]}."
-                ),
-            )
-        ]
+        return Violation(
+            rule=RuleName.STRUCTURE_MISMATCH,
+            severity="CRITICAL",
+            field_path=field_path,
+            producer={"structure": producer_shape},
+            consumer={"structure": consumer_shape},
+            message=(
+                f"Field '{field_path}' is {_SHAPE_LABELS[producer_shape]} in Producer"
+                f" but Consumer expects {_SHAPE_LABELS[consumer_shape]}."
+            ),
+        )
 
     def suggest_fix(self, violation: Violation) -> FixSuggestion | None:
         path = violation.field_path

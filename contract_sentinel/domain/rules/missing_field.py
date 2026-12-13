@@ -17,20 +17,18 @@ class MissingFieldRule:
     engine calls it directly for consumer-only fields.
     """
 
-    def check(self, field_path: str, consumer: ContractField) -> list[Violation]:
+    def check(self, field_path: str, consumer: ContractField) -> Violation | None:
         if not consumer.is_required:
-            return []
+            return None
 
-        return [
-            Violation(
-                rule=RuleName.MISSING_FIELD,
-                severity="CRITICAL",
-                field_path=field_path,
-                producer={"exists": False},
-                consumer={"is_required": consumer.is_required},
-                message=f"Field '{field_path}' is missing in Producer but required in Consumer.",
-            )
-        ]
+        return Violation(
+            rule=RuleName.MISSING_FIELD,
+            severity="CRITICAL",
+            field_path=field_path,
+            producer={"exists": False},
+            consumer={"is_required": consumer.is_required},
+            message=f"Field '{field_path}' is missing in Producer but required in Consumer.",
+        )
 
     def suggest_fix(self, violation: Violation) -> FixSuggestion | None:
         path = violation.field_path

@@ -18,46 +18,42 @@ class AllowedValuesMismatchRule(Rule):
 
     def check(
         self, field_path: str, producer: ContractField, consumer: ContractField
-    ) -> list[Violation]:
+    ) -> Violation | None:
         if consumer.allowed_values is None:
-            return []
+            return None
 
         if producer.allowed_values is None:
-            return [
-                Violation(
-                    rule=RuleName.ALLOWED_VALUES_MISMATCH,
-                    severity="CRITICAL",
-                    field_path=field_path,
-                    producer={"allowed_values": None},
-                    consumer={"allowed_values": consumer.allowed_values},
-                    message=(
-                        f"Field '{field_path}' Producer has no allowed-values constraint"
-                        " but Consumer restricts accepted values"
-                        " — Producer may emit values Consumer will reject."
-                    ),
-                )
-            ]
+            return Violation(
+                rule=RuleName.ALLOWED_VALUES_MISMATCH,
+                severity="CRITICAL",
+                field_path=field_path,
+                producer={"allowed_values": None},
+                consumer={"allowed_values": consumer.allowed_values},
+                message=(
+                    f"Field '{field_path}' Producer has no allowed-values constraint"
+                    " but Consumer restricts accepted values"
+                    " — Producer may emit values Consumer will reject."
+                ),
+            )
 
         # A membership check rather than set difference: OneOf choices may be unhashable.
         unexpected = [
             value for value in producer.allowed_values if value not in consumer.allowed_values
         ]
         if not unexpected:
-            return []
+            return None
 
-        return [
-            Violation(
-                rule=RuleName.ALLOWED_VALUES_MISMATCH,
-                severity="CRITICAL",
-                field_path=field_path,
-                producer={"allowed_values": producer.allowed_values},
-                consumer={"allowed_values": consumer.allowed_values},
-                message=(
-                    f"Field '{field_path}' Producer can emit {sorted(unexpected, key=str)!r}"
-                    " but Consumer does not accept those values."
-                ),
-            )
-        ]
+        return Violation(
+            rule=RuleName.ALLOWED_VALUES_MISMATCH,
+            severity="CRITICAL",
+            field_path=field_path,
+            producer={"allowed_values": producer.allowed_values},
+            consumer={"allowed_values": consumer.allowed_values},
+            message=(
+                f"Field '{field_path}' Producer can emit {sorted(unexpected, key=str)!r}"
+                " but Consumer does not accept those values."
+            ),
+        )
 
     def suggest_fix(self, violation: Violation) -> FixSuggestion | None:
         path = violation.field_path

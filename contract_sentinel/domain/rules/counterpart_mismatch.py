@@ -16,7 +16,7 @@ class CounterpartMismatchRule:
         self,
         producers: list[ContractSchema],
         consumers: list[ContractSchema],
-    ) -> list[Violation]:
+    ) -> Violation | None:
         if consumers and not producers:
             message = (
                 f"Topic '{consumers[0].topic}' has "
@@ -28,15 +28,13 @@ class CounterpartMismatchRule:
                 f"{len(producers)} producer(s) but no matching consumer."
             )
         else:
-            return []
+            return None
 
-        return [
-            Violation(
-                rule=RuleName.COUNTERPART_MISMATCH,
-                severity="WARNING",
-                field_path="",
-                producer={},
-                consumer={},
-                message=message,
-            )
-        ]
+        return Violation(
+            rule=RuleName.COUNTERPART_MISMATCH,
+            severity="WARNING",
+            field_path="",
+            producer={},
+            consumer={},
+            message=message,
+        )

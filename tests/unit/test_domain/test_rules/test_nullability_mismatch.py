@@ -9,10 +9,10 @@ class TestNullabilityMismatchRule:
         producer = create_field(is_nullable=True)
         consumer = create_field(is_nullable=False)
 
-        violations = NullabilityMismatchRule().check("field", producer, consumer)
+        violation = NullabilityMismatchRule().check("field", producer, consumer)
 
-        assert len(violations) == 1
-        assert violations[0].to_dict() == {
+        assert violation is not None
+        assert violation.to_dict() == {
             "rule": "NULLABILITY_MISMATCH",
             "severity": "CRITICAL",
             "field_path": "field",
@@ -24,19 +24,19 @@ class TestNullabilityMismatchRule:
     def test_returns_empty_when_both_allow_none(self) -> None:
         f = create_field(is_nullable=True)
 
-        assert NullabilityMismatchRule().check("field", f, f) == []
+        assert NullabilityMismatchRule().check("field", f, f) is None
 
     def test_returns_empty_when_neither_allows_none(self) -> None:
         f = create_field(is_nullable=False)
 
-        assert NullabilityMismatchRule().check("field", f, f) == []
+        assert NullabilityMismatchRule().check("field", f, f) is None
 
     def test_returns_empty_when_consumer_allows_none_but_producer_does_not(self) -> None:
         # Safe direction: consumer is more permissive.
         producer = create_field(is_nullable=False)
         consumer = create_field(is_nullable=True)
 
-        assert NullabilityMismatchRule().check("field", producer, consumer) == []
+        assert NullabilityMismatchRule().check("field", producer, consumer) is None
 
     def test_suggest_fix_returns_nullable_instructions(self) -> None:
         violation = create_violation(RuleName.NULLABILITY_MISMATCH, field_path="age")

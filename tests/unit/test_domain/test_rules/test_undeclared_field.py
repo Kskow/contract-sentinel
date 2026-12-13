@@ -2,19 +2,15 @@ from contract_sentinel.domain.report import FixSuggestion
 from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.undeclared_field import UndeclaredFieldRule
 from contract_sentinel.domain.schema import UnknownFieldBehaviour
-from tests.unit.helpers import create_field, create_violation
+from tests.unit.helpers import create_violation
 
 
 class TestUndeclaredFieldRule:
     def test_returns_violation_when_consumer_forbids_unknowns(self) -> None:
-        producer_field = create_field("string")
+        violation = UndeclaredFieldRule().check("extra", UnknownFieldBehaviour.FORBID)
 
-        violations = UndeclaredFieldRule().check(
-            "extra", producer_field, UnknownFieldBehaviour.FORBID
-        )
-
-        assert len(violations) == 1
-        assert violations[0].to_dict() == {
+        assert violation is not None
+        assert violation.to_dict() == {
             "rule": "UNDECLARED_FIELD",
             "severity": "CRITICAL",
             "field_path": "extra",
@@ -27,23 +23,13 @@ class TestUndeclaredFieldRule:
         }
 
     def test_returns_empty_when_consumer_ignores_unknowns(self) -> None:
-        producer_field = create_field("string")
-
-        assert (
-            UndeclaredFieldRule().check("extra", producer_field, UnknownFieldBehaviour.IGNORE) == []
-        )
+        assert UndeclaredFieldRule().check("extra", UnknownFieldBehaviour.IGNORE) is None
 
     def test_returns_empty_when_consumer_allows_unknowns(self) -> None:
-        producer_field = create_field("string")
-
-        assert (
-            UndeclaredFieldRule().check("extra", producer_field, UnknownFieldBehaviour.ALLOW) == []
-        )
+        assert UndeclaredFieldRule().check("extra", UnknownFieldBehaviour.ALLOW) is None
 
     def test_returns_empty_when_unknown_is_none(self) -> None:
-        producer_field = create_field("string")
-
-        assert UndeclaredFieldRule().check("extra", producer_field, None) == []
+        assert UndeclaredFieldRule().check("extra", None) is None
 
     def test_suggest_fix_returns_undeclared_field_instructions(self) -> None:
         violation = create_violation(RuleName.UNDECLARED_FIELD, field_path="extra_field")

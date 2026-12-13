@@ -36,9 +36,9 @@ def _consumer(
     return create_schema(fields, role="consumer", unknown=unknown, repository=repository)
 
 
-def _mock_rule(return_value: list[Violation] | None = None) -> MagicMock:
+def _mock_rule(return_value: Violation | None = None) -> MagicMock:
     rule = MagicMock()
-    rule.check.return_value = return_value if return_value is not None else []
+    rule.check.return_value = return_value
     return rule
 
 
@@ -189,7 +189,7 @@ class TestValidateContract:
 
     def test_violations_from_rules_are_collected_and_returned(self) -> None:
         violation = _violation("id")
-        rule = _mock_rule(return_value=[violation])
+        rule = _mock_rule(return_value=violation)
 
         with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule]):
             result = validate_contract(
@@ -215,7 +215,7 @@ class TestValidateContract:
         v1 = _violation("id")
         v2 = _violation("name")
         rule = _mock_rule()
-        rule.check.side_effect = [[v1], [v2]]
+        rule.check.side_effect = [v1, v2]
 
         with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule]):
             result = validate_contract(
