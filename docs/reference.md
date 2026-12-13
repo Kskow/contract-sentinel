@@ -87,6 +87,9 @@ a contract only if it is decorated itself.
 **Producers are trusted:** schemas are compared, not the messages sent. Marshmallow's `dump()` doesn't
 enforce `required`, `allow_none` or `OneOf`.
 
+**Marshmallow versions:** 3.13 and later, including 4. Marshmallow 3.13 and 3.14 import `distutils`,
+which Python 3.12 removed: install `setuptools` next to them. `fields.Enum` needs 3.18 or later.
+
 **Topics and keys:** a topic may contain `/` but no empty segment; `repository` may not contain `/`.
 Objects in the bucket that are not contract keys are ignored; a contract key holding an unreadable
 contract stops the command with an error naming it.

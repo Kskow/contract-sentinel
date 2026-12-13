@@ -23,6 +23,11 @@ class _Priority(enum.Enum):
     HIGH = 2
 
 
+requires_enum_field = pytest.mark.skipif(
+    not hasattr(ma.fields, "Enum"), reason="fields.Enum arrived in Marshmallow 3.18"
+)
+
+
 class _TagSchema(ma.Schema):
     label = ma.fields.String()
 
@@ -407,6 +412,7 @@ class TestMarshmallowParser:
             "items": {"type": "integer"},
         }
 
+    @requires_enum_field
     def test_list_keeps_item_allowed_values_and_nullability(self) -> None:
         @contract(topic="t", role=Role.PRODUCER)
         class MySchema(ma.Schema):
@@ -414,13 +420,13 @@ class TestMarshmallowParser:
             states = ma.fields.List(ma.fields.String(validate=mv.OneOf(["on", "off"])))
             notes = ma.fields.List(ma.fields.String(allow_none=True))
 
-        items = [field["items"] for field in _fields(MySchema).values()]
+        items = {name: field["items"] for name, field in _fields(MySchema).items()}
 
-        assert items == [
-            {"type": "string", "allowed_values": ["RED", "GREEN", "BLUE"]},
-            {"type": "string", "allowed_values": ["on", "off"]},
-            {"type": "string", "is_nullable": True},
-        ]
+        assert items == {
+            "colors": {"type": "string", "allowed_values": ["RED", "GREEN", "BLUE"]},
+            "states": {"type": "string", "allowed_values": ["on", "off"]},
+            "notes": {"type": "string", "is_nullable": True},
+        }
 
     def test_dict_with_nested_values_keeps_value_schema_under_values(self) -> None:
         class ItemSchema(ma.Schema):
@@ -439,6 +445,7 @@ class TestMarshmallowParser:
             },
         }
 
+    @requires_enum_field
     def test_enum_field_allows_member_names_because_marshmallow_sends_names_by_default(
         self,
     ) -> None:
@@ -451,6 +458,7 @@ class TestMarshmallowParser:
             "allowed_values": ["RED", "GREEN", "BLUE"],
         }
 
+    @requires_enum_field
     def test_enum_field_by_value_allows_member_values_typed_from_the_values(self) -> None:
         @contract(topic="t", role=Role.PRODUCER)
         class MySchema(ma.Schema):

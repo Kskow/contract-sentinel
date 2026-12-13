@@ -126,7 +126,7 @@ dev = [
 requires-dist = [
     { name = "boto3", marker = "extra == 's3'", specifier = ">=1.42.70" },
     { name = "contract-sentinel", extras = ["s3", "marshmallow"], marker = "extra == 'all'" },
-    { name = "marshmallow", marker = "extra == 'marshmallow'", specifier = ">=3.20,<5.0" },
+    { name = "marshmallow", marker = "extra == 'marshmallow'", specifier = ">=3.13,<5.0" },
     { name = "typer", specifier = ">=0.13" },
 ]
 provides-extras = ["s3", "marshmallow", "all"]
@@ -135,7 +135,7 @@ provides-extras = ["s3", "marshmallow", "all"]
 dev = [
     { name = "boto3", specifier = ">=1.42.70" },
     { name = "boto3-stubs", extras = ["s3"], specifier = ">=1.42.70" },
-    { name = "marshmallow", specifier = ">=3.20,<5.0" },
+    { name = "marshmallow", specifier = ">=3.13,<5.0" },
     { name = "pytest", specifier = ">=8.0" },
     { name = "pytest-cov", specifier = ">=5.0" },
     { name = "pytest-xdist", specifier = ">=3.0" },
