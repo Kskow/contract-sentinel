@@ -91,8 +91,9 @@ def publish_contracts(
     failures, meaning the local scan is trusted as complete.  Any store key
     that (a) belongs to this repository and (b) was not produced by the
     current scan is deleted — it represents a class that was renamed or
-    removed.  Pruning is scoped strictly to ``{repository}_*.json`` filenames
-    so it never touches contracts owned by other repositories.
+    removed.  Pruning is scoped strictly to keys whose repository segment
+    (``<topic>/<role>/<repository>/<class>.json``) matches, so it never touches
+    contracts owned by other repositories.
     """
     contracts, failures = _parse_all(loader, parser, repository)
     if failures:

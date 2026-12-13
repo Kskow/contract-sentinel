@@ -43,6 +43,8 @@ def publish_contracts(
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc
     _print_publish_report(report, verbose=verbose)
+    if report.failed:
+        raise typer.Exit(code=1)
 
 
 def _print_publish_report(report: PublishReport, *, verbose: bool = False) -> None:

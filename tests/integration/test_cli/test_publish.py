@@ -128,7 +128,7 @@ class TestPublishContracts:
             "\n"
         )
 
-    def test_parse_failure_is_reported_and_nothing_is_written(
+    def test_parse_failure_is_reported_exits_one_and_writes_nothing(
         self,
         tmp_path: Path,
         s3_store: S3ContractStore,
@@ -140,7 +140,7 @@ class TestPublishContracts:
             app, ["publish-contracts", "--path", str(tmp_path)], env=cli_env
         )
 
-        assert result.exit_code == 0
+        assert result.exit_code == 1
         assert result.output == (
             "\nContract Publish Summary\n\n"
             "  Published: 0\n"
