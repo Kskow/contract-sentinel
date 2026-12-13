@@ -34,9 +34,6 @@ class TestUndeclaredFieldRule:
 
         assert UndeclaredFieldRule().check(producer_field, UnknownFieldBehaviour.ALLOW) == []
 
-    def test_returns_empty_when_producer_is_none(self) -> None:
-        assert UndeclaredFieldRule().check(None, UnknownFieldBehaviour.FORBID) == []
-
     def test_returns_empty_when_unknown_is_none(self) -> None:
         producer_field = create_field(name="extra", type="string")
 

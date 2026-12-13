@@ -1,11 +1,9 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from contract_sentinel.domain.schema import (
         ContractField,
         ContractSchema,
@@ -14,26 +12,12 @@ if TYPE_CHECKING:
 
 
 class ResolvedFieldType(NamedTuple):
-    # Core — always set
     type: str
-    format: str | None
-    is_supported: bool = True
-    # Object / array-of-objects — set by _resolve_nested, _resolve_list, _resolve_dict
+    # Set for objects and arrays of objects (nested schemas).
     fields: list[ContractField] | None = None
     unknown: UnknownFieldBehaviour | None = None
-    # Array of primitives — set by _resolve_list
-    item_type: str | None = None
-    # Dict/Mapping — set by _resolve_dict
-    key_type: str | None = None
-    value_type: str | None = None
-
-
-class TypeMapEntry(NamedTuple):
-    field_class: type
-    json_type: str
-    format: str | None = None
-    is_supported: bool = True
-    resolver: Callable[..., ResolvedFieldType] | None = None
+    # Extras compared by MetadataMismatchRule (allowed_values, item_type, key_type, value_type).
+    metadata: dict[str, Any] | None = None
 
 
 class SchemaParser(ABC):

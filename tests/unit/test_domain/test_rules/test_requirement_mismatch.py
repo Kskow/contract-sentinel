@@ -26,18 +26,6 @@ class TestRequirementMismatchRule:
 
         assert RequirementMismatchRule().check(f, f) == []
 
-    def test_returns_empty_when_consumer_has_load_default(self) -> None:
-        producer = create_field(is_required=False)
-        consumer = create_field(is_required=True, metadata={"load_default": "fallback"})
-
-        assert RequirementMismatchRule().check(producer, consumer) == []
-
-    def test_returns_empty_when_producer_is_none(self) -> None:
-        assert RequirementMismatchRule().check(None, create_field()) == []
-
-    def test_returns_empty_when_consumer_is_none(self) -> None:
-        assert RequirementMismatchRule().check(create_field(), None) == []
-
     def test_suggest_fix_returns_mark_required_instructions(self) -> None:
         violation = create_violation(RuleName.REQUIREMENT_MISMATCH, field_path="status")
 

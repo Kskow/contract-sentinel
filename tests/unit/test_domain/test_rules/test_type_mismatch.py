@@ -32,12 +32,6 @@ class TestTypeMismatchRule:
 
         assert TypeMismatchRule().check(f, f) == []
 
-    def test_returns_empty_when_producer_is_none(self) -> None:
-        assert TypeMismatchRule().check(None, create_field()) == []
-
-    def test_returns_empty_when_consumer_is_none(self) -> None:
-        assert TypeMismatchRule().check(create_field(), None) == []
-
     def test_suggest_fix_returns_type_change_instructions(self) -> None:
         violation = create_violation(
             RuleName.TYPE_MISMATCH,

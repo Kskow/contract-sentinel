@@ -13,11 +13,7 @@ if TYPE_CHECKING:
 class TypeMismatchRule(Rule):
     """Fails when producer and consumer declare a different type for the same field."""
 
-    def check(
-        self, producer: ContractField | None, consumer: ContractField | None
-    ) -> list[Violation]:
-        if producer is None or consumer is None:
-            return []
+    def check(self, producer: ContractField, consumer: ContractField) -> list[Violation]:
         if producer.type == consumer.type:
             return []
 

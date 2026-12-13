@@ -38,12 +38,6 @@ class TestNullabilityMismatchRule:
 
         assert NullabilityMismatchRule().check(producer, consumer) == []
 
-    def test_returns_empty_when_producer_is_none(self) -> None:
-        assert NullabilityMismatchRule().check(None, create_field()) == []
-
-    def test_returns_empty_when_consumer_is_none(self) -> None:
-        assert NullabilityMismatchRule().check(create_field(), None) == []
-
     def test_suggest_fix_returns_nullable_instructions(self) -> None:
         violation = create_violation(RuleName.NULLABILITY_MISMATCH, field_path="age")
 

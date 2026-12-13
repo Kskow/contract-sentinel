@@ -15,33 +15,22 @@ class RuleName(StrEnum):
     MISSING_FIELD = "MISSING_FIELD"
     REQUIREMENT_MISMATCH = "REQUIREMENT_MISMATCH"
     NULLABILITY_MISMATCH = "NULLABILITY_MISMATCH"
-    DIRECTION_MISMATCH = "DIRECTION_MISMATCH"
     STRUCTURE_MISMATCH = "STRUCTURE_MISMATCH"
     UNDECLARED_FIELD = "UNDECLARED_FIELD"
     COUNTERPART_MISMATCH = "COUNTERPART_MISMATCH"
     METADATA_ALLOWED_VALUES_MISMATCH = "METADATA_ALLOWED_VALUES_MISMATCH"
-    METADATA_RANGE_MISMATCH = "METADATA_RANGE_MISMATCH"
-    METADATA_LENGTH_MISMATCH = "METADATA_LENGTH_MISMATCH"
     METADATA_KEY_MISMATCH = "METADATA_KEY_MISMATCH"
-    METADATA_FORBIDDEN_VALUES_MISMATCH = "METADATA_FORBIDDEN_VALUES_MISMATCH"
-    METADATA_CONTAINS_ONLY_MISMATCH = "METADATA_CONTAINS_ONLY_MISMATCH"
-    METADATA_CONTAINS_NONE_OF_MISMATCH = "METADATA_CONTAINS_NONE_OF_MISMATCH"
 
 
 class Rule(ABC):
-    """Rule that operates on a producer/consumer field pair.
+    """Rule that compares a field declared by both the producer and the consumer.
 
-    Either side may be ``None`` — rules self-determine what to do based on presence:
-
-    - Both present     → standard matched-field checks (type, nullability, etc.)
-    - producer is None → consumer-only checks (e.g. MissingFieldRule)
-    - consumer is None → not used in practice; rules return ``[]``
+    Fields declared by only one side are handled by ``MissingFieldRule`` (consumer-only)
+    and ``UndeclaredFieldRule`` (producer-only), which the engine calls separately.
     """
 
     @abstractmethod
-    def check(
-        self, producer: ContractField | None, consumer: ContractField | None
-    ) -> list[Violation]: ...
+    def check(self, producer: ContractField, consumer: ContractField) -> list[Violation]: ...
 
     def suggest_fix(self, violation: Violation) -> FixSuggestion | None:
         return None

@@ -4,7 +4,6 @@ import dataclasses
 from typing import TYPE_CHECKING
 
 from contract_sentinel.domain.report import FixSuggestion, FixSuggestionsReport, TopicFixSuggestions
-from contract_sentinel.domain.rules.direction_mismatch import DirectionMismatchRule
 from contract_sentinel.domain.rules.metadata_mismatch import MetadataMismatchRule
 from contract_sentinel.domain.rules.missing_field import MissingFieldRule
 from contract_sentinel.domain.rules.nullability_mismatch import NullabilityMismatchRule
@@ -19,21 +18,15 @@ if TYPE_CHECKING:
     from contract_sentinel.domain.rules.violation import Violation
 
 
-RULE_REGISTRY: dict[RuleName, Rule | UndeclaredFieldRule] = {
+RULE_REGISTRY: dict[RuleName, Rule | MissingFieldRule | UndeclaredFieldRule] = {
     RuleName.TYPE_MISMATCH: TypeMismatchRule(),
     RuleName.MISSING_FIELD: MissingFieldRule(),
     RuleName.REQUIREMENT_MISMATCH: RequirementMismatchRule(),
     RuleName.NULLABILITY_MISMATCH: NullabilityMismatchRule(),
-    RuleName.DIRECTION_MISMATCH: DirectionMismatchRule(),
     RuleName.STRUCTURE_MISMATCH: StructureMismatchRule(),
     RuleName.UNDECLARED_FIELD: UndeclaredFieldRule(),
     RuleName.METADATA_ALLOWED_VALUES_MISMATCH: MetadataMismatchRule(),
-    RuleName.METADATA_RANGE_MISMATCH: MetadataMismatchRule(),
-    RuleName.METADATA_LENGTH_MISMATCH: MetadataMismatchRule(),
     RuleName.METADATA_KEY_MISMATCH: MetadataMismatchRule(),
-    RuleName.METADATA_FORBIDDEN_VALUES_MISMATCH: MetadataMismatchRule(),
-    RuleName.METADATA_CONTAINS_ONLY_MISMATCH: MetadataMismatchRule(),
-    RuleName.METADATA_CONTAINS_NONE_OF_MISMATCH: MetadataMismatchRule(),
 }
 
 

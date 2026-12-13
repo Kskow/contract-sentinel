@@ -27,11 +27,7 @@ class StructureMismatchRule(Rule):
     the consumer imposes no sub-field expectations, so the producer trivially satisfies them.
     """
 
-    def check(
-        self, producer: ContractField | None, consumer: ContractField | None
-    ) -> list[Violation]:
-        if producer is None or consumer is None:
-            return []
+    def check(self, producer: ContractField, consumer: ContractField) -> list[Violation]:
         if producer.type != consumer.type:
             # TypeMismatchRule already covers this; no double-reporting.
             return []

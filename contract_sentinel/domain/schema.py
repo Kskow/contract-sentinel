@@ -27,17 +27,17 @@ class ContractField:
         type           — JSON Schema type string.
         is_required    — field must be present in the payload.
         is_nullable    — field may be null.
-        is_load_only   — field only appears during deserialization (consumer → producer).
-        is_dump_only   — field only appears during serialization (producer → consumer).
+
+    Only fields that cross the wire for the schema's role are listed — the parser drops
+    fields a producer never sends or a consumer never reads.
 
     Structural fields (typed, require their own rule semantics):
         fields   — populated for type "object" or "array" of objects (nested schema).
         unknown  — populated for type "object", carrying the nested schema's unknown-field policy.
 
     Soft constraints (compared via MetadataMismatchRule):
-        metadata — arbitrary dict of type-specific extras injected by the parser
-                   (e.g. format, custom_format, values, load_default, dump_default,
-                   length, range, pattern, allowed_values, item_type).
+        metadata — optional dict of extras injected by the parser
+                   (e.g. allowed_values, item_type, key_type, value_type).
                    Omitted from serialised JSON when None.
     """
 
@@ -45,9 +45,6 @@ class ContractField:
     type: str
     is_required: bool
     is_nullable: bool
-    is_load_only: bool = False
-    is_dump_only: bool = False
-    is_supported: bool = True
     fields: list[ContractField] | None = None
     unknown: UnknownFieldBehaviour | None = None
     metadata: dict[str, Any] | None = None
@@ -59,11 +56,6 @@ class ContractField:
             "is_required": self.is_required,
             "is_nullable": self.is_nullable,
         }
-        if self.is_load_only:
-            result["is_load_only"] = self.is_load_only
-        if self.is_dump_only:
-            result["is_dump_only"] = self.is_dump_only
-        result["is_supported"] = self.is_supported
         if self.fields is not None:
             result["fields"] = [f.to_dict() for f in self.fields]
         if self.unknown is not None:
@@ -79,9 +71,6 @@ class ContractField:
             "type": data["type"],
             "is_required": data["is_required"],
             "is_nullable": data["is_nullable"],
-            "is_load_only": data.get("is_load_only", False),
-            "is_dump_only": data.get("is_dump_only", False),
-            "is_supported": data.get("is_supported", True),
         }
         if "fields" in data:
             kwargs["fields"] = [cls.from_dict(f) for f in data["fields"]]

@@ -13,12 +13,9 @@ class TestContractField:
             type="string",
             is_required=True,
             is_nullable=False,
-            is_load_only=True,
             fields=None,
             metadata={
-                "format": "enum",
                 "allowed_values": ["active", "inactive"],
-                "load_default": "active",
                 "deprecated": True,
             },
             unknown=UnknownFieldBehaviour.IGNORE,
@@ -29,12 +26,8 @@ class TestContractField:
             "type": "string",
             "is_required": True,
             "is_nullable": False,
-            "is_load_only": True,
-            "is_supported": True,
             "metadata": {
-                "format": "enum",
                 "allowed_values": ["active", "inactive"],
-                "load_default": "active",
                 "deprecated": True,
             },
             "unknown": "ignore",
@@ -50,17 +43,21 @@ class TestContractField:
             "type": "integer",
             "is_required": False,
             "is_nullable": False,
-            "is_supported": True,
         }
 
-    def test_from_dict_defaults_optional_flags_when_absent(self) -> None:
-        data = {"name": "age", "type": "integer", "is_required": False, "is_nullable": False}
+    def test_from_dict_ignores_flags_written_by_older_versions(self) -> None:
+        data = {
+            "name": "status",
+            "type": "string",
+            "is_required": False,
+            "is_nullable": False,
+            "has_default": True,
+            "is_dump_only": True,
+        }
 
         field = ContractField.from_dict(data)
 
-        assert field.is_load_only is False
-        assert field.is_dump_only is False
-        assert field.is_supported is True
+        assert field == create_field("status", is_required=False)
 
     def test_to_dict_serialises_nested_fields_recursively(self) -> None:
         child = create_field("street")
@@ -103,7 +100,6 @@ class TestContractSchema:
             type="str",
             is_required=True,
             is_nullable=False,
-            metadata={"load_default": "anonymous"},
         )
         schema = ContractSchema(
             topic="users.registered",

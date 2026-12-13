@@ -66,7 +66,7 @@ class TestValidateContract:
     def test_returns_counterpart_violation_when_producer_has_no_consumer(self) -> None:
         rule = _mock_rule()
 
-        with patch("contract_sentinel.domain.rules.engine.PAIR_RULES", [rule]):
+        with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule]):
             result = validate_contract([_producer([create_field(name="id", type="string")])])
 
         assert result.to_dict() == {
@@ -94,7 +94,7 @@ class TestValidateContract:
     def test_returns_counterpart_violation_when_consumer_has_no_producer(self) -> None:
         rule = _mock_rule()
 
-        with patch("contract_sentinel.domain.rules.engine.PAIR_RULES", [rule]):
+        with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule]):
             result = validate_contract([_consumer([create_field(name="id", type="string")])])
 
         assert result.to_dict() == {
@@ -125,7 +125,7 @@ class TestValidateContract:
         c2 = _consumer([create_field(name="id", type="string")], repository="c2-repo")
 
         rule = _mock_rule()
-        with patch("contract_sentinel.domain.rules.engine.PAIR_RULES", [rule]):
+        with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule]):
             validate_contract([p1, c1, c2])
 
         assert rule.check.call_count == 2
@@ -136,7 +136,7 @@ class TestValidateContract:
         p_field = create_field(name="id", type="string")
         c_field = create_field(name="id", type="string")
 
-        with patch("contract_sentinel.domain.rules.engine.PAIR_RULES", [rule_a, rule_b]):
+        with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule_a, rule_b]):
             validate_contract([_producer([p_field]), _consumer([c_field])])
 
         rule_a.check.assert_called_once_with(p_field, c_field)
@@ -149,38 +149,47 @@ class TestValidateContract:
         c_id = create_field(name="id", type="string")
         c_name = create_field(name="name", type="string")
 
-        with patch("contract_sentinel.domain.rules.engine.PAIR_RULES", [rule]):
+        with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule]):
             validate_contract([_producer([p_id, p_name]), _consumer([c_id, c_name])])
 
         assert rule.check.call_count == 2
         rule.check.assert_any_call(p_id, c_id)
         rule.check.assert_any_call(p_name, c_name)
 
-    def test_consumer_only_field_passes_none_as_producer(self) -> None:
+    def test_matched_field_rules_are_not_called_for_consumer_only_field(self) -> None:
         rule = _mock_rule()
         c_field = create_field(name="extra", type="string", is_required=False)
 
-        with patch("contract_sentinel.domain.rules.engine.PAIR_RULES", [rule]):
+        with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule]):
             validate_contract([_producer([]), _consumer([c_field])])
 
-        rule.check.assert_called_once_with(None, c_field)
+        rule.check.assert_not_called()
 
-    def test_producer_only_field_passes_none_as_consumer(self) -> None:
+    def test_matched_field_rules_are_not_called_for_producer_only_field(self) -> None:
         rule = _mock_rule()
         p_field = create_field(name="extra", type="string")
 
-        with patch("contract_sentinel.domain.rules.engine.PAIR_RULES", [rule]):
+        with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule]):
             validate_contract(
                 [_producer([p_field]), _consumer([], unknown=UnknownFieldBehaviour.IGNORE)]
             )
 
-        rule.check.assert_called_once_with(p_field, None)
+        rule.check.assert_not_called()
+
+    def test_fires_missing_field_when_consumer_requires_field_absent_from_producer(self) -> None:
+        result = validate_contract(
+            [_producer([]), _consumer([create_field(name="email", type="string")])]
+        )
+
+        assert [violation.rule for violation in result.pairs[0].violations] == [
+            RuleName.MISSING_FIELD
+        ]
 
     def test_violations_from_rules_are_collected_and_returned(self) -> None:
         violation = _violation("id")
         rule = _mock_rule(return_value=[violation])
 
-        with patch("contract_sentinel.domain.rules.engine.PAIR_RULES", [rule]):
+        with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule]):
             result = validate_contract(
                 [
                     _producer([create_field(name="id", type="string")]),
@@ -206,7 +215,7 @@ class TestValidateContract:
         rule = _mock_rule()
         rule.check.side_effect = [[v1], [v2]]
 
-        with patch("contract_sentinel.domain.rules.engine.PAIR_RULES", [rule]):
+        with patch("contract_sentinel.domain.rules.engine.MATCHED_FIELD_RULES", [rule]):
             result = validate_contract(
                 [
                     _producer([create_field(name="id", type="string"), create_field(name="name")]),
@@ -471,6 +480,47 @@ class TestValidateContract:
                     "producer_id": "producer-repo/OrderSchema",
                     "consumer_id": "consumer-repo/OrderSchema",
                     "violations": [],
+                }
+            ],
+        }
+
+    def test_fires_structure_mismatch_when_producer_open_map_and_consumer_fixed_schema(
+        self,
+    ) -> None:
+        producer = _producer([create_field(name="payload", type="object", fields=None)])
+        consumer = _consumer(
+            [
+                create_field(
+                    name="payload",
+                    type="object",
+                    fields=[create_field(name="id", type="string")],
+                    unknown=UnknownFieldBehaviour.FORBID,
+                )
+            ]
+        )
+
+        result = validate_contract([producer, consumer])
+
+        assert result.to_dict() == {
+            "topic": "orders",
+            "status": "FAILED",
+            "pairs": [
+                {
+                    "producer_id": "producer-repo/OrderSchema",
+                    "consumer_id": "consumer-repo/OrderSchema",
+                    "violations": [
+                        {
+                            "rule": "STRUCTURE_MISMATCH",
+                            "severity": "CRITICAL",
+                            "field_path": "payload",
+                            "producer": {"structure": "open_map"},
+                            "consumer": {"structure": "fixed_schema"},
+                            "message": (
+                                "Field 'payload' is an open map in Producer"
+                                " but Consumer expects a fixed-schema object."
+                            ),
+                        }
+                    ],
                 }
             ],
         }

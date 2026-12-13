@@ -24,10 +24,8 @@ class UndeclaredFieldRule:
     """
 
     def check(
-        self, producer: ContractField | None, unknown: UnknownFieldBehaviour | None
+        self, producer: ContractField, unknown: UnknownFieldBehaviour | None
     ) -> list[Violation]:
-        if producer is None:
-            return []
         if unknown != UnknownFieldBehaviour.FORBID:
             return []
 
