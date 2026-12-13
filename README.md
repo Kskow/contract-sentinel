@@ -41,6 +41,8 @@ pip install contract-sentinel[all]         # everything
 
 ## Quickstart
 
+The steps below set up one repository. For a producer and a consumer in two repositories, with IAM permissions and a complete CI workflow, see [Getting started](docs/getting-started.md).
+
 ### 1. Configure your project
 
 Add a `[tool.sentinel]` table to your `pyproject.toml`. Non-secret config lives here — it's version-controlled alongside your code and automatically picked up by every `sentinel` command (the nearest `pyproject.toml` with a `[tool.sentinel]` table, searching up from the current directory), so you never repeat it in CI:
@@ -52,7 +54,7 @@ s3_bucket  = "my-contracts"  # S3 bucket where contracts are stored
 s3_prefix  = "contract_tests" # key prefix inside the bucket
 ```
 
-Alternatively, all three can be set as environment variables using the `SENTINEL_` prefix: `SENTINEL_REPOSITORY`, `SENTINEL_S3_BUCKET`, `SENTINEL_S3_PREFIX`. A non-empty environment variable takes precedence over `pyproject.toml`, so a CI job can override a committed value.
+Alternatively, each can be set as an environment variable with the `SENTINEL_` prefix: `SENTINEL_REPOSITORY`, `SENTINEL_S3_BUCKET`, `SENTINEL_S3_PREFIX`. A non-empty environment variable takes precedence over `pyproject.toml`, so a CI job can override a committed value. An unknown key or an invalid value in `[tool.sentinel]` stops the command with an error, so a typo never falls back to a default silently.
 
 AWS credentials never go in `pyproject.toml`. They are resolved by boto3's standard chain: `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` CI secrets as in the examples below, an assumed IAM role (e.g. GitHub OIDC via `aws-actions/configure-aws-credentials`), a profile or SSO. `AWS_DEFAULT_REGION` and `AWS_ENDPOINT_URL` are honoured the same way.
 
@@ -82,7 +84,7 @@ Inherited fields and `Meta` options are part of the contract, so a shared base s
 
 ### 3. Publish and validate on merge to main
 
-Add a job that runs after your tests pass on `main`. It publishes your updated schemas and then immediately validates all contracts in the registry — catching cross-service breakage the moment it lands:
+Add a job that runs after your tests pass on `main`. It publishes your updated schemas and then immediately validates all contracts in the registry — catching cross-service breakage the moment it lands. The job also needs your project's own dependencies installed, because the scan imports your schema modules:
 
 ```yaml
 publish-contracts:
