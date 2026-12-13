@@ -81,7 +81,7 @@ class TestMarshmallowParser:
             id = ma.fields.Integer(required=True)
 
         assert MarshmallowParser(repository="svc").parse(OrderSchema).to_dict() == {
-            "format_version": 3,
+            "format_version": 1,
             "topic": "orders",
             "role": "producer",
             "repository": "svc",

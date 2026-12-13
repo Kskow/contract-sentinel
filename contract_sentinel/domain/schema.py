@@ -7,10 +7,9 @@ from typing import Any
 from contract_sentinel.domain.errors import UnsupportedContractFormatError
 from contract_sentinel.domain.participant import Role
 
-# Bump whenever the stored JSON shape changes. Older versions this one can still read are listed
-# in READABLE_FORMAT_VERSIONS, so repositories can upgrade one at a time.
-CONTRACT_FORMAT_VERSION = 3
-READABLE_FORMAT_VERSIONS = frozenset({2, 3})
+# Bump whenever the stored JSON shape changes. Only this version is read: a contract in any other
+# format is skipped with a warning until its repository republishes it.
+CONTRACT_FORMAT_VERSION = 1
 
 
 class FieldType(StrEnum):
@@ -140,12 +139,11 @@ class ContractSchema:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ContractSchema:
-        if (format_version := data.get("format_version")) not in READABLE_FORMAT_VERSIONS:
-            readable = ", ".join(str(version) for version in sorted(READABLE_FORMAT_VERSIONS))
+        if (format_version := data.get("format_version")) != CONTRACT_FORMAT_VERSION:
             raise UnsupportedContractFormatError(
                 f"Contract {data['topic']}/{data['role']}/{data['repository']}/"
                 f"{data['class_name']} uses format version {format_version}, but this version"
-                f" of contract-sentinel reads versions {readable}."
+                f" of contract-sentinel reads only version {CONTRACT_FORMAT_VERSION}."
                 " Republish it with `sentinel publish-contracts`."
             )
         return cls(
