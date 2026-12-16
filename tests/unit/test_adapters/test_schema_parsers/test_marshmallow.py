@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import datetime as dt
 import enum
 import logging
 from typing import Any
@@ -216,16 +217,14 @@ class TestMarshmallowParser:
         class MySchema(ma.Schema):
             created_at = ma.fields.DateTime(format=timestamp_format)
 
-        assert _fields(MySchema)["created_at"] == {"type": "number"}
+        assert _fields(MySchema)["created_at"] == {
+            "type": "number",
+            "temporal": {"kind": "datetime", "format": timestamp_format},
+        }
 
-    def test_temporal_and_semantic_string_fields_normalize_to_plain_string(self) -> None:
+    def test_semantic_string_fields_normalize_to_plain_string(self) -> None:
         @contract(topic="t", role=Role.PRODUCER)
         class StringLikeSchema(ma.Schema):
-            f_naive_datetime = ma.fields.NaiveDateTime()
-            f_aware_datetime = ma.fields.AwareDateTime()
-            f_time = ma.fields.Time()
-            f_date = ma.fields.Date()
-            f_datetime = ma.fields.DateTime(format="iso")
             f_email = ma.fields.Email()
             f_url = ma.fields.URL()
             f_uuid = ma.fields.UUID()
@@ -238,8 +237,70 @@ class TestMarshmallowParser:
 
         fields = _fields(StringLikeSchema)
 
-        assert len(fields) == 14
+        assert len(fields) == 9
         assert all(field == {"type": "string"} for field in fields.values())
+
+    def test_temporal_fields_are_strings_with_their_kind_and_format(self) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class TemporalSchema(ma.Schema):
+            f_datetime = ma.fields.DateTime()
+            f_date = ma.fields.Date()
+            f_time = ma.fields.Time()
+            f_pattern = ma.fields.DateTime(format="%d/%m/%Y %H:%M")
+            f_iso8601 = ma.fields.DateTime(format="iso8601")
+            f_rfc822 = ma.fields.DateTime(format="rfc822")
+
+        assert {name: field["temporal"] for name, field in _fields(TemporalSchema).items()} == {
+            "f_datetime": {"kind": "datetime", "format": "iso"},
+            "f_date": {"kind": "date", "format": "iso"},
+            "f_time": {"kind": "time", "format": "iso"},
+            "f_pattern": {"kind": "datetime", "format": "%d/%m/%Y %H:%M"},
+            "f_iso8601": {"kind": "datetime", "format": "iso"},
+            "f_rfc822": {"kind": "datetime", "format": "rfc"},
+        }
+        assert all(field["type"] == "string" for field in _fields(TemporalSchema).values())
+
+    def test_temporal_format_falls_back_to_the_schema_meta_options(self) -> None:
+        @contract(topic="t", role=Role.PRODUCER)
+        class MetaFormatSchema(ma.Schema):
+            class Meta:
+                datetimeformat = "%Y-%m-%dT%H:%M:%S+00:00"
+                dateformat = "%d.%m.%Y"
+
+            created_at = ma.fields.DateTime()
+            day = ma.fields.Date()
+            stamps = ma.fields.List(ma.fields.DateTime())
+            own = ma.fields.DateTime(format="rfc")
+
+        fields = _fields(MetaFormatSchema)
+
+        assert fields["created_at"]["temporal"]["format"] == "%Y-%m-%dT%H:%M:%S+00:00"
+        assert fields["day"]["temporal"]["format"] == "%d.%m.%Y"
+        assert fields["stamps"]["items"]["temporal"]["format"] == "%Y-%m-%dT%H:%M:%S+00:00"
+        assert fields["own"]["temporal"]["format"] == "rfc"
+
+    @pytest.mark.parametrize(
+        ("field", "role", "timezone"),
+        [
+            (ma.fields.DateTime(), Role.PRODUCER, None),
+            (ma.fields.DateTime(), Role.CONSUMER, None),
+            (ma.fields.NaiveDateTime(), Role.PRODUCER, "naive"),
+            (ma.fields.NaiveDateTime(), Role.CONSUMER, "naive"),
+            (ma.fields.NaiveDateTime(timezone=dt.UTC), Role.PRODUCER, "naive"),
+            (ma.fields.NaiveDateTime(timezone=dt.UTC), Role.CONSUMER, None),
+            (ma.fields.AwareDateTime(), Role.PRODUCER, "aware"),
+            (ma.fields.AwareDateTime(), Role.CONSUMER, "aware"),
+            (ma.fields.AwareDateTime(default_timezone=dt.UTC), Role.PRODUCER, "aware"),
+            (ma.fields.AwareDateTime(default_timezone=dt.UTC), Role.CONSUMER, None),
+        ],
+    )
+    def test_timezone_is_what_a_producer_sends_and_the_only_one_a_consumer_accepts(
+        self, field: ma.fields.Field, role: Role, timezone: str | None
+    ) -> None:
+        schema_class = type("TimezoneSchema", (ma.Schema,), {"created_at": field})
+        contract(topic="t", role=role)(schema_class)
+
+        assert _fields(schema_class)["created_at"]["temporal"].get("timezone") == timezone
 
     def test_unsupported_fields_are_kept_untyped_with_a_warning(
         self, caplog: pytest.LogCaptureFixture

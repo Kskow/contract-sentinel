@@ -7,6 +7,7 @@ from contract_sentinel.domain.participant import Role
 from contract_sentinel.domain.report import ContractReport, PairViolations
 from contract_sentinel.domain.rules.allowed_values_mismatch import check_allowed_values_mismatch
 from contract_sentinel.domain.rules.counterpart_mismatch import check_counterpart_mismatch
+from contract_sentinel.domain.rules.format_mismatch import check_format_mismatch
 from contract_sentinel.domain.rules.missing_field import check_missing_field
 from contract_sentinel.domain.rules.nullability_mismatch import check_nullability_mismatch
 from contract_sentinel.domain.rules.requirement_mismatch import check_requirement_mismatch
@@ -30,6 +31,7 @@ MATCHED_FIELD_RULES: list[MatchedFieldRule] = [
     check_nullability_mismatch,
     check_structure_mismatch,
     check_allowed_values_mismatch,
+    check_format_mismatch,
 ]
 
 

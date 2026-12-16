@@ -16,6 +16,7 @@ from contract_sentinel.domain.schema import (
 
 if TYPE_CHECKING:
     from contract_sentinel.domain.rules.rule import RuleName
+    from contract_sentinel.domain.schema import TemporalFormat
 
 
 class InMemoryStore(ContractStore):
@@ -74,6 +75,7 @@ def create_field(
     unknown: UnknownFieldBehaviour | None = None,
     items: ContractField | None = None,
     values: ContractField | None = None,
+    temporal: TemporalFormat | None = None,
 ) -> ContractField:
     return ContractField(
         type=type,
@@ -84,6 +86,7 @@ def create_field(
         unknown=unknown,
         items=items,
         values=values,
+        temporal=temporal,
     )
 
 

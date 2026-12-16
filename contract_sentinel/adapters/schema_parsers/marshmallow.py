@@ -14,6 +14,9 @@ from contract_sentinel.domain.schema import (
     ContractField,
     ContractSchema,
     FieldType,
+    TemporalFormat,
+    TemporalKind,
+    Timezone,
     UnknownFieldBehaviour,
 )
 
@@ -22,6 +25,8 @@ logger = logging.getLogger(__name__)
 # DateTime formats sent as epoch numbers instead of ISO strings.
 _TIMESTAMP_FORMATS = ("timestamp", "timestamp_ms")
 
+_FORMAT_ALIASES = {"iso8601": "iso", "rfc822": "rfc"}
+
 _JSON_TYPE_BY_PYTHON_TYPE: dict[type, FieldType] = {
     str: FieldType.STRING,
     int: FieldType.INTEGER,
@@ -29,9 +34,9 @@ _JSON_TYPE_BY_PYTHON_TYPE: dict[type, FieldType] = {
     bool: FieldType.BOOLEAN,
 }
 
-# Subclasses (Email, URL, IPv4, NaiveDateTime, …) are covered by their parent. UUID, Date and
-# Time are listed separately: in Marshmallow 4 they no longer inherit from String / DateTime.
-_STRING_FIELDS = (mmf.String, mmf.UUID, mmf.DateTime, mmf.Date, mmf.Time, mmf.IP, mmf.IPInterface)
+# Subclasses (Email, URL, …) are covered by their parent; UUID stopped subclassing String in
+# Marshmallow 4.
+_STRING_FIELDS = (mmf.String, mmf.UUID, mmf.IP, mmf.IPInterface)
 
 # fields.Enum arrived in Marshmallow 3.18.
 _HAS_ENUM_FIELD = hasattr(mmf, "Enum")
@@ -143,12 +148,42 @@ class MarshmallowParser(SchemaParser):
             return self._resolve_number(field)
         if isinstance(field, mmf.Boolean):
             return ContractField(FieldType.BOOLEAN)
-        # Must precede the string check, which also matches DateTime.
-        if isinstance(field, mmf.DateTime) and field.format in _TIMESTAMP_FORMATS:
-            return ContractField(FieldType.NUMBER)
+        if (temporal := self._temporal_format(field, role)) is not None:
+            is_number = temporal.format in _TIMESTAMP_FORMATS
+            return ContractField(
+                FieldType.NUMBER if is_number else FieldType.STRING, temporal=temporal
+            )
         if isinstance(field, _STRING_FIELDS):
             return ContractField(FieldType.STRING)
         return None
+
+    def _temporal_format(self, field: mmf.Field, role: Role) -> TemporalFormat | None:
+        # Date and Time first: in Marshmallow 3 they subclass DateTime.
+        if isinstance(field, mmf.Date):
+            kind = TemporalKind.DATE
+        elif isinstance(field, mmf.Time):
+            kind = TemporalKind.TIME
+        elif isinstance(field, mmf.DateTime):
+            kind = TemporalKind.DATETIME
+        else:
+            return None
+        # Bound fields hold the resolved format: their own, else Meta's, else "iso".
+        data_format = field.format or "iso"
+        return TemporalFormat(
+            kind,
+            _FORMAT_ALIASES.get(data_format, data_format),
+            self._timezone(field, role),
+        )
+
+    def _timezone(self, field: mmf.Field, role: Role) -> Timezone | None:
+        # A producer sends what it declares; a consumer given a timezone accepts either.
+        if isinstance(field, mmf.NaiveDateTime):
+            declared, conversion = Timezone.NAIVE, field.timezone
+        elif isinstance(field, mmf.AwareDateTime):
+            declared, conversion = Timezone.AWARE, field.default_timezone
+        else:
+            return None
+        return declared if role is Role.PRODUCER or conversion is None else None
 
     def _resolve_nested(self, field: mmf.Nested, role: Role) -> ContractField:
         # `field.schema` builds the nested instance with the field's `only` / `exclude` applied.

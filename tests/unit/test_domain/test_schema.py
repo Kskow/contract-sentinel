@@ -7,6 +7,9 @@ from contract_sentinel.domain.schema import (
     ContractKey,
     ContractSchema,
     FieldType,
+    TemporalFormat,
+    TemporalKind,
+    Timezone,
     UnknownFieldBehaviour,
 )
 from tests.helpers import create_element, create_field, create_schema
@@ -29,6 +32,22 @@ class TestContractField:
         }
         assert field.to_dict() == expected
         assert ContractField.from_dict(expected) == field
+
+    def test_round_trip_with_a_temporal_format(self) -> None:
+        field = create_field(
+            temporal=TemporalFormat(TemporalKind.DATETIME, "%d/%m/%Y", Timezone.AWARE)
+        )
+        without_timezone = create_field(temporal=TemporalFormat(TemporalKind.DATE, "iso"))
+
+        expected = {
+            "type": "string",
+            "is_required": True,
+            "temporal": {"kind": "datetime", "format": "%d/%m/%Y", "timezone": "aware"},
+        }
+        assert field.to_dict() == expected
+        assert ContractField.from_dict(expected) == field
+        assert without_timezone.to_dict()["temporal"] == {"kind": "date", "format": "iso"}
+        assert ContractField.from_dict(without_timezone.to_dict()) == without_timezone
 
     def test_to_dict_omits_false_flags_and_unset_keys(self) -> None:
         assert create_field(FieldType.INTEGER, is_required=False).to_dict() == {"type": "integer"}

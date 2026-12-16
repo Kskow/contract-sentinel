@@ -41,6 +41,49 @@ class UnknownFieldBehaviour(StrEnum):
     ALLOW = "allow"
 
 
+class TemporalKind(StrEnum):
+    """Which temporal value a field carries."""
+
+    DATETIME = "datetime"
+    DATE = "date"
+    TIME = "time"
+
+
+class Timezone(StrEnum):
+    """Timezone awareness of a datetime."""
+
+    NAIVE = "naive"
+    AWARE = "aware"
+
+
+@dataclasses.dataclass(frozen=True)
+class TemporalFormat:
+    """Wire format of a datetime, date or time.
+
+    format   — "iso", "rfc", "timestamp", "timestamp_ms" or a strftime pattern.
+    timezone — datetimes only: what a producer sends, or all a consumer accepts. None: either.
+    """
+
+    kind: TemporalKind
+    format: str
+    timezone: Timezone | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        result: dict[str, Any] = {"kind": self.kind.value, "format": self.format}
+        if self.timezone is not None:
+            result["timezone"] = self.timezone.value
+        return result
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> TemporalFormat:
+        timezone = data.get("timezone")
+        return cls(
+            kind=TemporalKind(data["kind"]),
+            format=data["format"],
+            timezone=Timezone(timezone) if timezone is not None else None,
+        )
+
+
 @dataclasses.dataclass
 class ContractField:
     """Canonical representation of a value in a contract: a property, array item or map value.
@@ -56,6 +99,7 @@ class ContractField:
                           unknown-field policy.
         items           — element of an array.
         values          — value of a map (JSON keys are always strings).
+        temporal        — wire format of a datetime, date or time.
 
     An object with neither ``fields`` nor ``values`` is an open map that accepts anything.
     Flags are omitted from the serialised JSON when False, everything else when None.
@@ -69,6 +113,7 @@ class ContractField:
     unknown: UnknownFieldBehaviour | None = None
     items: ContractField | None = None
     values: ContractField | None = None
+    temporal: TemporalFormat | None = None
 
     def to_dict(self) -> dict[str, Any]:
         result: dict[str, Any] = {"type": self.type.value}
@@ -86,6 +131,8 @@ class ContractField:
             result["items"] = self.items.to_dict()
         if self.values is not None:
             result["values"] = self.values.to_dict()
+        if self.temporal is not None:
+            result["temporal"] = self.temporal.to_dict()
         return result
 
     @classmethod
@@ -96,6 +143,7 @@ class ContractField:
         unknown = data.get("unknown")
         items = data.get("items")
         values = data.get("values")
+        temporal = data.get("temporal")
         return cls(
             type=FieldType(data["type"]),
             is_required=data.get("is_required", False),
@@ -105,6 +153,7 @@ class ContractField:
             unknown=UnknownFieldBehaviour(unknown) if unknown is not None else None,
             items=cls.from_dict(items) if items is not None else None,
             values=cls.from_dict(values) if values is not None else None,
+            temporal=TemporalFormat.from_dict(temporal) if temporal is not None else None,
         )
 
 
