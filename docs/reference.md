@@ -14,7 +14,7 @@ the command with an error.
 | `s3_bucket` | `SENTINEL_S3_BUCKET` | — | Bucket shared by all repositories. Required. |
 | `s3_prefix` | `SENTINEL_S3_PREFIX` | `contract_tests` | Key prefix inside the bucket. |
 | `store` | `SENTINEL_STORE` | `s3` | Store backend (only `s3` today). |
-| `exclude` | — | virtualenvs, caches, `.git`, top-level `build/` and `dist/`, … | Extra regexes for directories (relative to `--path`) not to scan. |
+| `exclude` | — | virtualenvs, caches, `.git`, top-level `build/` and `dist/`, … | Extra regexes for directories (ending in `/`) or files, relative to `--path`, not to scan. |
 
 Contracts are stored as `<s3_prefix>/<topic>/<role>/<repository>/<Class>.json`.
 

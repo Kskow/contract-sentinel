@@ -68,21 +68,21 @@ def load_marked_classes(path: Path, exclude: list[str] | None = None) -> list[ty
 
 
 def _collect_py_files(root: Path, exclude: list[str]) -> list[Path]:
-    """Return all ``.py`` files under *root*, sorted, with excluded directories pruned."""
+    """Return all ``.py`` files under *root*, sorted, minus excluded directories and files.
+
+    Patterns see paths relative to *root* with "/" on every platform, and a trailing "/" on
+    directories.
+    """
     exclude_regex = re.compile("|".join(exclude)) if exclude else None
+
+    def is_kept(relative: Path, suffix: str = "") -> bool:
+        return exclude_regex is None or not exclude_regex.search(f"{relative.as_posix()}{suffix}")
+
     result = []
-
     for dirpath, dirs, files in root.walk(top_down=True):
-        if exclude_regex:
-            dirs[:] = [
-                d
-                for d in dirs
-                # as_posix: patterns use "/" on every platform.
-                if not exclude_regex.search(f"{(dirpath / d).relative_to(root).as_posix()}/")
-            ]
-
-        result.extend(dirpath / f for f in files if f.endswith(".py"))
-
+        base = dirpath.relative_to(root)
+        dirs[:] = [d for d in dirs if is_kept(base / d, "/")]
+        result.extend(dirpath / f for f in files if f.endswith(".py") and is_kept(base / f))
     return sorted(result)
 
 

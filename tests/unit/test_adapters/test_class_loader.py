@@ -295,6 +295,22 @@ class TestLoadMarkedClasses:
         assert len(result) == 1
         assert result[0].__name__ == "IncludedSchema"
 
+    def test_exclude_skips_matching_files_and_keeps_their_directory(self, tmp_path: Path) -> None:
+        consumer_dir = tmp_path / "consumers" / "orders"
+        consumer_dir.mkdir(parents=True)
+        (consumer_dir / "app.py").write_text("raise RuntimeError('needs an app context')\n")
+        (consumer_dir / "schema.py").write_text(
+            "from contract_sentinel.domain.participant import Role, contract\n"
+            "\n"
+            "@contract(topic='orders', role=Role.CONSUMER)\n"
+            "class OrderSchema:\n"
+            "    pass\n"
+        )
+
+        result = load_marked_classes(tmp_path, exclude=[r"(^|/)app\.py$"])
+
+        assert [cls.__name__ for cls in result] == ["OrderSchema"]
+
     def test_invalid_exclude_pattern_raises_re_error_before_scanning(self, tmp_path: Path) -> None:
         with pytest.raises(re.error):
             load_marked_classes(tmp_path, exclude=["[invalid"])
