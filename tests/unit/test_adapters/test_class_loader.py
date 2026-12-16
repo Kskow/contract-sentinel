@@ -92,6 +92,39 @@ class TestLoadMarkedClasses:
 
         assert [cls.__name__ for cls in result] == ["OrderSchema"]
 
+    def test_runs_a_file_once_when_another_file_imported_it_first(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Running a module twice redefines its SQLAlchemy tables and resets its extensions.
+        monkeypatch.syspath_prepend(str(tmp_path))
+        (tmp_path / "a_app.py").write_text("import z_extensions\n")
+        (tmp_path / "z_extensions.py").write_text(
+            "import pathlib\n"
+            "\n"
+            "with (pathlib.Path(__file__).parent / 'runs.log').open('a') as log:\n"
+            "    log.write('run\\n')\n"
+        )
+
+        load_marked_classes(tmp_path)
+
+        assert (tmp_path / "runs.log").read_text() == "run\n"
+
+    def test_a_second_scan_reads_files_changed_since_the_first(self, tmp_path: Path) -> None:
+        schema_file = tmp_path / "schemas.py"
+        schema = (
+            "from contract_sentinel.domain.participant import Role, contract\n"
+            "\n"
+            "@contract(topic='orders', role=Role.PRODUCER)\n"
+            "class {}:\n"
+            "    pass\n"
+        )
+        schema_file.write_text(schema.format("OrderSchema"))
+        load_marked_classes(tmp_path)
+
+        schema_file.write_text(schema.format("RenamedSchema"))
+
+        assert [cls.__name__ for cls in load_marked_classes(tmp_path)] == ["RenamedSchema"]
+
     def test_returns_only_the_classes_decorated_themselves_in_a_hierarchy(
         self, tmp_path: Path
     ) -> None:

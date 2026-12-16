@@ -32,6 +32,7 @@ def load_marked_classes(path: Path, exclude: list[str] | None = None) -> list[ty
     file is scanned.
     """
     pending = _collect_py_files(path, exclude or [])
+    preloaded = set(sys.modules)
     successful_modules: list[ModuleType] = []
     errors: dict[Path, BaseException] = {}
 
@@ -39,7 +40,7 @@ def load_marked_classes(path: Path, exclude: list[str] | None = None) -> list[ty
         errors = {}
         for py_file in pending:
             try:
-                successful_modules.append(_import(py_file, root=path))
+                successful_modules.append(_import(py_file, path, preloaded))
             # SystemExit too: a script such as setup.py may exit on import.
             except (Exception, SystemExit) as exc:
                 errors[py_file] = exc
@@ -85,7 +86,7 @@ def _collect_py_files(root: Path, exclude: list[str]) -> list[Path]:
     return sorted(result)
 
 
-def _import(file: Path, root: Path) -> ModuleType:
+def _import(file: Path, root: Path, preloaded: set[str]) -> ModuleType:
     """Import *file* as a module; any failure propagates to the caller.
 
     The module name is derived from *file*'s path relative to *root* so that
@@ -93,13 +94,17 @@ def _import(file: Path, root: Path) -> ModuleType:
     The module is registered in ``sys.modules`` before execution so that
     partially-initialised modules are visible to other files during the same pass.
 
-    When the name belongs to a module from another file, such as ``json.py`` shadowing the
-    standard library, *file* is imported under a private name instead of replacing it.
+    A file another file imported during this scan is returned as is: running it again would
+    redefine its classes. When the name belongs to a module from another file, such as
+    ``json.py`` shadowing the standard library, *file* is imported under a private name instead.
     """
     module_name = ".".join(file.relative_to(root).with_suffix("").parts)
     existing = sys.modules.get(module_name)
-    if existing is not None and not _is_module_of(existing, file):
-        module_name = f"{_PRIVATE_PACKAGE}.{module_name}"
+    if existing is not None:
+        if not _is_module_of(existing, file):
+            module_name = f"{_PRIVATE_PACKAGE}.{module_name}"
+        elif module_name not in preloaded:
+            return existing
     spec = importlib.util.spec_from_file_location(module_name, file)
     if spec is None or spec.loader is None:
         raise ImportError(f"No module loader for {file}")
