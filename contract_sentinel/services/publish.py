@@ -86,8 +86,8 @@ def publish_contracts(
         return report
     if not contracts and not allow_empty:
         raise NoContractsFoundError(
-            "No @contract classes found under --path, so publishing would remove every contract"
-            f" '{repository}' has published. Check --path, or pass --allow-empty to remove them."
+            "No @contract classes found in the project, so publishing would remove every contract"
+            f" '{repository}' has published. Check `exclude`, or pass --allow-empty to remove them."
         )
     _write_all(store, contracts, report)
     if not report.failed:

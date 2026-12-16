@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
 import typer
 
-from contract_sentinel.cli.common import ScanPath, Verbose, class_loader, reports_errors
+from contract_sentinel.cli.common import Verbose, class_loader, reports_errors
 from contract_sentinel.config import Config
 from contract_sentinel.domain.report import ValidationStatus
 from contract_sentinel.factory import get_class_parser, get_store
@@ -32,7 +31,6 @@ Markdown = Annotated[
 
 @reports_errors
 def validate_local_contracts(
-    path: ScanPath = Path("."),
     dry_run: DryRun = False,
     verbose: Verbose = False,
     how_to_fix: HowToFix = False,
@@ -48,12 +46,12 @@ def validate_local_contracts(
     report = service_validate_local_contracts(
         get_store(config),
         get_class_parser(repository),
-        class_loader(path, config),
+        class_loader(config),
         repository,
         allow_empty=allow_empty,
     )
     if not report.contracts:
-        typer.echo(f"No @contract classes found under {path.resolve()}.", err=True)
+        typer.echo(f"No @contract classes found under {config.root.resolve()}.", err=True)
     _print_and_exit(report, repository, dry_run, verbose, how_to_fix, markdown)
 
 

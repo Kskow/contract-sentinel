@@ -75,7 +75,7 @@ class TestConfigLoad:
 
         assert Config.load().repository == "toml"
 
-    def test_finds_pyproject_toml_in_a_parent_directory(
+    def test_finds_pyproject_toml_in_a_parent_directory_and_scans_from_there(
         self, project: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         _write_pyproject(project, 'repository = "root"')
@@ -83,7 +83,10 @@ class TestConfigLoad:
         subdirectory.mkdir(parents=True)
         monkeypatch.chdir(subdirectory)
 
-        assert Config.load().repository == "root"
+        config = Config.load()
+
+        assert config.repository == "root"
+        assert config.root.resolve() == project.resolve()
 
     def test_skips_a_nearer_pyproject_toml_without_a_sentinel_table(
         self, project: Path, monkeypatch: pytest.MonkeyPatch

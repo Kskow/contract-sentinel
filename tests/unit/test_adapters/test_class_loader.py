@@ -17,11 +17,12 @@ from contract_sentinel.domain.errors import SchemaImportError
 
 @pytest.fixture(autouse=True)
 def restore_sys_modules() -> Iterator[None]:
-    """Drop the modules a test imported, so same-named files in later tests start clean."""
-    before = dict(sys.modules)
+    """Drop the modules and sys.path entries a test added, so later tests start clean."""
+    modules, path = dict(sys.modules), list(sys.path)
     yield
     sys.modules.clear()
-    sys.modules.update(before)
+    sys.modules.update(modules)
+    sys.path[:] = path
 
 
 class TestLoadMarkedClasses:
@@ -174,6 +175,46 @@ class TestLoadMarkedClasses:
 
         assert len(result) == 1
         assert result[0].__name__ == "OrderConsumerSchema"
+
+    def test_names_a_package_file_by_its_package_so_relative_imports_resolve(
+        self, tmp_path: Path
+    ) -> None:
+        # A src layout: the package starts below the scanned root.
+        package = tmp_path / "src" / "shop"
+        (package / "events").mkdir(parents=True)
+        (package / "__init__.py").write_text("")
+        (package / "base.py").write_text("class BaseSchema:\n    pass\n")
+        (package / "events" / "__init__.py").write_text("")
+        (package / "events" / "orders.py").write_text(
+            "from contract_sentinel.domain.participant import Role, contract\n"
+            "\n"
+            "from ..base import BaseSchema\n"
+            "\n"
+            "@contract(topic='orders', role=Role.CONSUMER)\n"
+            "class OrderSchema(BaseSchema):\n"
+            "    pass\n"
+        )
+
+        result = load_marked_classes(tmp_path)
+
+        assert [cls.__module__ for cls in result] == ["shop.events.orders"]
+
+    def test_runs_a_package_init_once_when_another_file_imported_the_package(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.syspath_prepend(str(tmp_path))
+        (tmp_path / "pkg").mkdir()
+        (tmp_path / "app.py").write_text("import pkg\n")
+        (tmp_path / "pkg" / "__init__.py").write_text(
+            "import pathlib\n"
+            "\n"
+            "with (pathlib.Path(__file__).parent / 'runs.log').open('a') as log:\n"
+            "    log.write('run\\n')\n"
+        )
+
+        load_marked_classes(tmp_path)
+
+        assert (tmp_path / "pkg" / "runs.log").read_text() == "run\n"
 
     def test_raises_listing_every_file_that_cannot_be_imported(self, tmp_path: Path) -> None:
         (tmp_path / "bad_syntax.py").write_text("this is not: valid ::: python !!!")

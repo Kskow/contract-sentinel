@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import functools
 import importlib.util
 import inspect
 import re
@@ -32,6 +33,7 @@ def load_marked_classes(path: Path, exclude: list[str] | None = None) -> list[ty
     file is scanned.
     """
     pending = _collect_py_files(path, exclude or [])
+    names = _module_names(pending, path)
     preloaded = set(sys.modules)
     successful_modules: list[ModuleType] = []
     errors: dict[Path, BaseException] = {}
@@ -40,7 +42,7 @@ def load_marked_classes(path: Path, exclude: list[str] | None = None) -> list[ty
         errors = {}
         for py_file in pending:
             try:
-                successful_modules.append(_import(py_file, path, preloaded))
+                successful_modules.append(_import(py_file, names[py_file], preloaded))
             # SystemExit too: a script such as setup.py may exit on import.
             except (Exception, SystemExit) as exc:
                 errors[py_file] = exc
@@ -86,39 +88,79 @@ def _collect_py_files(root: Path, exclude: list[str]) -> list[Path]:
     return sorted(result)
 
 
-def _import(file: Path, root: Path, preloaded: set[str]) -> ModuleType:
-    """Import *file* as a module; any failure propagates to the caller.
+def _import(file: Path, name: str, preloaded: set[str]) -> ModuleType:
+    """Import *file* as module *name*, the way Python would; any failure propagates.
 
-    The module name is derived from *file*'s path relative to *root* so that
-    nested packages produce stable, non-colliding names (e.g. ``schemas.orders``).
-    The module is registered in ``sys.modules`` before execution so that
-    partially-initialised modules are visible to other files during the same pass.
-
-    A file another file imported during this scan is returned as is: running it again would
-    redefine its classes. When the name belongs to a module from another file, such as
-    ``json.py`` shadowing the standard library, *file* is imported under a private name instead.
+    A module another file imported during this scan is reused: running it again would redefine
+    its classes. One imported before the scan runs again, so a second scan reads edited files.
+    A name Python resolves to another file, such as ``json.py`` shadowing the standard library,
+    gets a private name instead.
     """
-    module_name = ".".join(file.relative_to(root).with_suffix("").parts)
-    existing = sys.modules.get(module_name)
-    if existing is not None:
-        if not _is_module_of(existing, file):
-            module_name = f"{_PRIVATE_PACKAGE}.{module_name}"
-        elif module_name not in preloaded:
-            return existing
-    spec = importlib.util.spec_from_file_location(module_name, file)
+    module = sys.modules.get(name)
+    if module is not None and _is_same_file(getattr(module, "__file__", None), file):
+        return module if name not in preloaded else _exec_file(file, name)
+    if module is None:
+        origin = _find_origin(name)
+        if origin is None:
+            return _exec_file(file, name)
+        if _is_same_file(origin, file):
+            return importlib.import_module(name)
+    return _exec_file(file, f"{_PRIVATE_PACKAGE}.{name}")
+
+
+def _module_names(files: list[Path], root: Path) -> dict[Path, str]:
+    """Return each file's module name, putting the directories packages start in on sys.path.
+
+    A file in a package (a directory with ``__init__.py``) is named through its packages, even
+    above *root*. Any other file is named after its path under *root*.
+    """
+
+    @functools.cache
+    def is_package(directory: Path) -> bool:
+        return (directory / "__init__.py").is_file()
+
+    names = {}
+    for file in files:
+        parts = [] if file.name == "__init__.py" else [file.stem]
+        base = file.parent
+        while is_package(base):
+            parts.insert(0, base.name)
+            base = base.parent
+        if base == file.parent:
+            names[file] = ".".join(file.relative_to(root).with_suffix("").parts)
+            continue
+        names[file] = ".".join(parts)
+        # Appended, so the package imports by its own name without shadowing other modules.
+        if str(base) not in sys.path:
+            sys.path.append(str(base))
+    return names
+
+
+def _find_origin(name: str) -> str | None:
+    """Return the file Python would import *name* from, or None when it finds none."""
+    try:
+        spec = importlib.util.find_spec(name)
+    except ImportError:
+        return None
+    return spec.origin if spec is not None and spec.has_location else None
+
+
+def _exec_file(file: Path, name: str) -> ModuleType:
+    """Run *file* as module *name*, registered first so files it imports can see it."""
+    spec = importlib.util.spec_from_file_location(name, file)
     if spec is None or spec.loader is None:
         raise ImportError(f"No module loader for {file}")
 
     module = importlib.util.module_from_spec(spec)
-    sys.modules[module_name] = module
+    sys.modules[name] = module
     try:
         spec.loader.exec_module(module)
     except BaseException:
-        del sys.modules[module_name]
+        del sys.modules[name]
         raise
     return module
 
 
-def _is_module_of(module: ModuleType, file: Path) -> bool:
-    module_file = getattr(module, "__file__", None)
-    return module_file is not None and Path(module_file).resolve() == file.resolve()
+def _is_same_file(path: str | None, file: Path) -> bool:
+    # Resolving costs file system calls, so only paths that differ as written are resolved.
+    return path is not None and (Path(path) == file or Path(path).resolve() == file.resolve())

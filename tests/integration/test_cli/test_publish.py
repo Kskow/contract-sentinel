@@ -61,9 +61,7 @@ class TestPublishContracts:
     ) -> None:
         (tmp_path / "schema.py").write_text(_PRODUCER_SRC)
 
-        result = CliRunner().invoke(
-            app, ["publish-contracts", "--path", str(tmp_path)], env=cli_env
-        )
+        result = CliRunner().invoke(app, ["publish-contracts"], env=cli_env)
 
         assert result.exit_code == 0
         assert result.output == (
@@ -87,9 +85,9 @@ class TestPublishContracts:
     ) -> None:
         (tmp_path / "schema.py").write_text(_PRODUCER_SRC)
         runner = CliRunner()
-        runner.invoke(app, ["publish-contracts", "--path", str(tmp_path)], env=cli_env)
+        runner.invoke(app, ["publish-contracts"], env=cli_env)
 
-        result = runner.invoke(app, ["publish-contracts", "--path", str(tmp_path)], env=cli_env)
+        result = runner.invoke(app, ["publish-contracts"], env=cli_env)
 
         assert result.exit_code == 0
         assert result.output == (
@@ -110,10 +108,10 @@ class TestPublishContracts:
         schema_file = tmp_path / "schema.py"
         schema_file.write_text(_PRODUCER_SRC)
         runner = CliRunner()
-        runner.invoke(app, ["publish-contracts", "--path", str(tmp_path)], env=cli_env)
+        runner.invoke(app, ["publish-contracts"], env=cli_env)
 
         schema_file.write_text(_PRODUCER_SRC_UPDATED)
-        result = runner.invoke(app, ["publish-contracts", "--path", str(tmp_path)], env=cli_env)
+        result = runner.invoke(app, ["publish-contracts"], env=cli_env)
 
         assert result.exit_code == 0
         assert result.output == (
@@ -136,9 +134,7 @@ class TestPublishContracts:
     ) -> None:
         (tmp_path / "schema.py").write_text(_BROKEN_SCHEMA_SRC)
 
-        result = CliRunner().invoke(
-            app, ["publish-contracts", "--path", str(tmp_path)], env=cli_env
-        )
+        result = CliRunner().invoke(app, ["publish-contracts"], env=cli_env)
 
         assert result.exit_code == 1
         assert result.output == (
@@ -166,10 +162,10 @@ class TestPublishContracts:
         schema_file = tmp_path / "schema.py"
         schema_file.write_text(_PRODUCER_SRC)
         runner = CliRunner()
-        runner.invoke(app, ["publish-contracts", "--path", str(tmp_path)], env=cli_env)
+        runner.invoke(app, ["publish-contracts"], env=cli_env)
 
         schema_file.write_text("import not_installed_package\n" + _PRODUCER_SRC)
-        result = runner.invoke(app, ["publish-contracts", "--path", str(tmp_path)], env=cli_env)
+        result = runner.invoke(app, ["publish-contracts"], env=cli_env)
 
         assert result.exit_code == 1
         assert result.output == (
@@ -186,11 +182,9 @@ class TestPublishContracts:
         (tmp_path / "schema.py").write_text(_PRODUCER_SRC)
         runner = CliRunner()
 
-        runner.invoke(app, ["publish-contracts", "--path", str(tmp_path)], env=cli_env)
+        runner.invoke(app, ["publish-contracts"], env=cli_env)
 
-        result = runner.invoke(
-            app, ["publish-contracts", "--path", str(tmp_path), "--verbose"], env=cli_env
-        )
+        result = runner.invoke(app, ["publish-contracts", "--verbose"], env=cli_env)
 
         assert result.exit_code == 0
         assert result.output == (
@@ -214,10 +208,10 @@ class TestPublishContracts:
         schema_file = tmp_path / "schema.py"
         schema_file.write_text(_PRODUCER_SRC)
         runner = CliRunner()
-        runner.invoke(app, ["publish-contracts", "--path", str(tmp_path)], env=cli_env)
+        runner.invoke(app, ["publish-contracts"], env=cli_env)
 
         schema_file.write_text(_PRODUCER_SRC_RENAMED)
-        result = runner.invoke(app, ["publish-contracts", "--path", str(tmp_path)], env=cli_env)
+        result = runner.invoke(app, ["publish-contracts"], env=cli_env)
 
         assert result.exit_code == 0
         assert result.output == (
@@ -242,20 +236,19 @@ class TestPublishContracts:
         s3_store: S3ContractStore,
         cli_env: dict[str, str],
     ) -> None:
-        (tmp_path / "schemas").mkdir()
-        (tmp_path / "schemas" / "schema.py").write_text(_PRODUCER_SRC)
+        schema_file = tmp_path / "schema.py"
+        schema_file.write_text(_PRODUCER_SRC)
         runner = CliRunner()
-        runner.invoke(app, ["publish-contracts", "--path", str(tmp_path)], env=cli_env)
+        runner.invoke(app, ["publish-contracts"], env=cli_env)
 
-        empty_dir = tmp_path / "empty"
-        empty_dir.mkdir()
-        result = runner.invoke(app, ["publish-contracts", "--path", str(empty_dir)], env=cli_env)
+        schema_file.write_text("")
+        result = runner.invoke(app, ["publish-contracts"], env=cli_env)
 
         assert result.exit_code == 1
         assert result.output == (
-            "Error: No @contract classes found under --path, so publishing would remove every"
-            " contract 'test-repo' has published. Check --path, or pass --allow-empty to remove"
-            " them.\n"
+            "Error: No @contract classes found in the project, so publishing would remove every"
+            " contract 'test-repo' has published. Check `exclude`, or pass --allow-empty to"
+            " remove them.\n"
         )
         assert s3_store.get_file("orders/producer/test-repo/OrderSchema.json") is not None
 
@@ -268,12 +261,10 @@ class TestPublishContracts:
         schema_file = tmp_path / "schema.py"
         schema_file.write_text(_PRODUCER_SRC)
         runner = CliRunner()
-        runner.invoke(app, ["publish-contracts", "--path", str(tmp_path)], env=cli_env)
+        runner.invoke(app, ["publish-contracts"], env=cli_env)
 
         schema_file.unlink()
-        result = runner.invoke(
-            app, ["publish-contracts", "--path", str(tmp_path), "--allow-empty"], env=cli_env
-        )
+        result = runner.invoke(app, ["publish-contracts", "--allow-empty"], env=cli_env)
 
         assert result.exit_code == 0
         assert s3_store.get_file("orders/producer/test-repo/OrderSchema.json") is None
@@ -283,7 +274,7 @@ class TestPublishContracts:
     ) -> None:
         env = {**cli_env, "SENTINEL_REPOSITORY": ""}
 
-        result = CliRunner().invoke(app, ["publish-contracts", "--path", str(tmp_path)], env=env)
+        result = CliRunner().invoke(app, ["publish-contracts"], env=env)
 
         assert result.exit_code == 1
         assert result.output == (

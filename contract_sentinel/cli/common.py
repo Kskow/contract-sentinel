@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import functools
 import sys
-from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
 import typer
@@ -15,7 +14,6 @@ if TYPE_CHECKING:
 
     from contract_sentinel.config import Config
 
-ScanPath = Annotated[Path, typer.Option("--path", help="Directory to scan for @contract classes.")]
 Verbose = Annotated[bool, typer.Option("--verbose", help="Also list unchanged / passed contracts.")]
 
 
@@ -33,14 +31,13 @@ def reports_errors[**P](command: Callable[P, None]) -> Callable[P, None]:
     return wrapper
 
 
-def class_loader(path: Path, config: Config) -> Callable[[], list[type]]:
-    """Return a loader for the @contract classes under *path*.
+def class_loader(config: Config) -> Callable[[], list[type]]:
+    """Return a loader for the @contract classes in the project at ``config.root``.
 
-    cwd and *path* go on ``sys.path``, so schema files can import project modules relative to
-    either, as they would when the project runs.
+    The root goes on ``sys.path``, so schema files import project modules as they would when
+    the project runs.
     """
-    root = path.resolve()
-    for entry in (str(root), str(Path.cwd())):
-        if entry not in sys.path:
-            sys.path.insert(0, entry)
+    root = config.root.resolve()
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
     return functools.partial(load_marked_classes, root, exclude=config.exclude)

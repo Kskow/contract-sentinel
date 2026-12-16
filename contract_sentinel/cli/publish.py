@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING, Annotated
 
 import typer
 
-from contract_sentinel.cli.common import ScanPath, Verbose, class_loader, reports_errors
+from contract_sentinel.cli.common import Verbose, class_loader, reports_errors
 from contract_sentinel.config import Config
 from contract_sentinel.factory import get_class_parser, get_store
 from contract_sentinel.services.publish import publish_contracts as service_publish_contracts
@@ -16,7 +15,6 @@ if TYPE_CHECKING:
 
 @reports_errors
 def publish_contracts(
-    path: ScanPath = Path("."),
     verbose: Verbose = False,
     allow_empty: Annotated[
         bool,
@@ -33,7 +31,7 @@ def publish_contracts(
     report = service_publish_contracts(
         get_store(config),
         get_class_parser(repository),
-        class_loader(path, config),
+        class_loader(config),
         repository,
         allow_empty=allow_empty,
     )

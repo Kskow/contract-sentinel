@@ -53,7 +53,7 @@ def _seed_with_format_version(
 
 def _run_local(tmp_path: Path, cli_env: dict[str, str], *flags: str, color: bool = False) -> Result:
     (tmp_path / "consumer.py").write_text(_LOCAL_CONSUMER_SRC)
-    args = ["validate-local-contracts", "--path", str(tmp_path), *flags]
+    args = ["validate-local-contracts", *flags]
     return CliRunner().invoke(app, args, env=cli_env, color=color)
 
 
@@ -173,22 +173,19 @@ class TestValidateLocal:
         assert result.output.endswith("\n```\n\n")
         assert "\x1b" not in result.output
 
-    def test_fails_when_no_contract_classes_are_found(
-        self, tmp_path: Path, cli_env: dict[str, str]
-    ) -> None:
-        args = ["validate-local-contracts", "--path", str(tmp_path)]
-
-        result = CliRunner().invoke(app, args, env=cli_env)
+    def test_fails_when_no_contract_classes_are_found(self, cli_env: dict[str, str]) -> None:
+        result = CliRunner().invoke(app, ["validate-local-contracts"], env=cli_env)
 
         assert result.exit_code == 1
         assert result.output == (
-            "Error: No @contract classes found under --path. Check --path, or pass --allow-empty.\n"
+            "Error: No @contract classes found in the project. Check `exclude`, or pass"
+            " --allow-empty.\n"
         )
 
     def test_allow_empty_passes_when_no_contract_classes_are_found(
         self, tmp_path: Path, cli_env: dict[str, str]
     ) -> None:
-        args = ["validate-local-contracts", "--path", str(tmp_path), "--allow-empty"]
+        args = ["validate-local-contracts", "--allow-empty"]
 
         result = CliRunner().invoke(app, args, env=cli_env)
 
