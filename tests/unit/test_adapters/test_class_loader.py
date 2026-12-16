@@ -17,12 +17,11 @@ from contract_sentinel.domain.errors import SchemaImportError
 
 @pytest.fixture(autouse=True)
 def restore_sys_modules() -> Iterator[None]:
-    """Drop the modules and sys.path entries a test added, so later tests start clean."""
-    modules, path = dict(sys.modules), list(sys.path)
+    """Drop the modules a test imported, so same-named files in later tests start clean."""
+    before = dict(sys.modules)
     yield
     sys.modules.clear()
-    sys.modules.update(modules)
-    sys.path[:] = path
+    sys.modules.update(before)
 
 
 class TestLoadMarkedClasses:
@@ -198,6 +197,19 @@ class TestLoadMarkedClasses:
         result = load_marked_classes(tmp_path)
 
         assert [cls.__module__ for cls in result] == ["shop.events.orders"]
+
+    def test_a_scanned_package_module_is_reachable_from_its_package(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.syspath_prepend(str(tmp_path))
+        (tmp_path / "pkg").mkdir()
+        (tmp_path / "pkg" / "__init__.py").write_text("")
+        (tmp_path / "pkg" / "schema.py").write_text("VALUE = 1\n")
+        (tmp_path / "uses_pkg.py").write_text("import pkg.schema\n\nVALUE = pkg.schema.VALUE\n")
+
+        load_marked_classes(tmp_path)
+
+        assert sys.modules["uses_pkg"].VALUE == 1
 
     def test_runs_a_package_init_once_when_another_file_imported_the_package(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
