@@ -37,12 +37,12 @@ def validate_local_contracts(
 
     The local scan replaces everything *repository* has published, so its published contracts
     are left out. A scan that finds no classes raises ``NoContractsFoundError`` unless
-    *allow_empty*, so a misconfigured ``--path`` fails CI instead of passing with nothing checked.
+    *allow_empty*, so a misconfigured project fails CI instead of passing with nothing checked.
     """
     classes = loader()
     if not classes and not allow_empty:
         raise NoContractsFoundError(
-            "No @contract classes found under --path. Check --path, or pass --allow-empty."
+            "No @contract classes found in the project. Check `exclude`, or pass --allow-empty."
         )
     local_schemas = [_parse(parse, cls) for cls in classes]
     topics = {schema.topic for schema in local_schemas}

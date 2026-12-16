@@ -11,6 +11,7 @@ from contract_sentinel.adapters.contract_store import S3ContractStore
 
 if TYPE_CHECKING:
     from collections.abc import Generator
+    from pathlib import Path
 
 # Honour AWS_ENDPOINT_URL from the environment so the same tests work both
 # inside Docker Compose (http://localstack:4566) and GitHub Actions (http://localhost:4566).
@@ -43,13 +44,14 @@ def s3_bucket() -> Generator[str, None, None]:
 
 
 @pytest.fixture()
-def cli_env(s3_bucket: str) -> dict[str, str]:
+def cli_env(s3_bucket: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
     """Environment variable overrides for CLI integration tests.
 
     Wires the CliRunner invocation to the per-test LocalStack bucket so that
     Config.load() inside each command handler picks up the correct bucket name
-    without touching the real environment.
+    without touching the real environment. Commands run in *tmp_path*, the project they scan.
     """
+    monkeypatch.chdir(tmp_path)
     return {
         "SENTINEL_REPOSITORY": "test-repo",
         "SENTINEL_S3_PREFIX": "contract_tests",

@@ -92,6 +92,39 @@ class TestLoadMarkedClasses:
 
         assert [cls.__name__ for cls in result] == ["OrderSchema"]
 
+    def test_runs_a_file_once_when_another_file_imported_it_first(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Running a module twice redefines its SQLAlchemy tables and resets its extensions.
+        monkeypatch.syspath_prepend(str(tmp_path))
+        (tmp_path / "a_app.py").write_text("import z_extensions\n")
+        (tmp_path / "z_extensions.py").write_text(
+            "import pathlib\n"
+            "\n"
+            "with (pathlib.Path(__file__).parent / 'runs.log').open('a') as log:\n"
+            "    log.write('run\\n')\n"
+        )
+
+        load_marked_classes(tmp_path)
+
+        assert (tmp_path / "runs.log").read_text() == "run\n"
+
+    def test_a_second_scan_reads_files_changed_since_the_first(self, tmp_path: Path) -> None:
+        schema_file = tmp_path / "schemas.py"
+        schema = (
+            "from contract_sentinel.domain.participant import Role, contract\n"
+            "\n"
+            "@contract(topic='orders', role=Role.PRODUCER)\n"
+            "class {}:\n"
+            "    pass\n"
+        )
+        schema_file.write_text(schema.format("OrderSchema"))
+        load_marked_classes(tmp_path)
+
+        schema_file.write_text(schema.format("RenamedSchema"))
+
+        assert [cls.__name__ for cls in load_marked_classes(tmp_path)] == ["RenamedSchema"]
+
     def test_returns_only_the_classes_decorated_themselves_in_a_hierarchy(
         self, tmp_path: Path
     ) -> None:
@@ -141,6 +174,59 @@ class TestLoadMarkedClasses:
 
         assert len(result) == 1
         assert result[0].__name__ == "OrderConsumerSchema"
+
+    def test_names_a_package_file_by_its_package_so_relative_imports_resolve(
+        self, tmp_path: Path
+    ) -> None:
+        # A src layout: the package starts below the scanned root.
+        package = tmp_path / "src" / "shop"
+        (package / "events").mkdir(parents=True)
+        (package / "__init__.py").write_text("")
+        (package / "base.py").write_text("class BaseSchema:\n    pass\n")
+        (package / "events" / "__init__.py").write_text("")
+        (package / "events" / "orders.py").write_text(
+            "from contract_sentinel.domain.participant import Role, contract\n"
+            "\n"
+            "from ..base import BaseSchema\n"
+            "\n"
+            "@contract(topic='orders', role=Role.CONSUMER)\n"
+            "class OrderSchema(BaseSchema):\n"
+            "    pass\n"
+        )
+
+        result = load_marked_classes(tmp_path)
+
+        assert [cls.__module__ for cls in result] == ["shop.events.orders"]
+
+    def test_a_scanned_package_module_is_reachable_from_its_package(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.syspath_prepend(str(tmp_path))
+        (tmp_path / "pkg").mkdir()
+        (tmp_path / "pkg" / "__init__.py").write_text("")
+        (tmp_path / "pkg" / "schema.py").write_text("VALUE = 1\n")
+        (tmp_path / "uses_pkg.py").write_text("import pkg.schema\n\nVALUE = pkg.schema.VALUE\n")
+
+        load_marked_classes(tmp_path)
+
+        assert sys.modules["uses_pkg"].VALUE == 1
+
+    def test_runs_a_package_init_once_when_another_file_imported_the_package(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.syspath_prepend(str(tmp_path))
+        (tmp_path / "pkg").mkdir()
+        (tmp_path / "app.py").write_text("import pkg\n")
+        (tmp_path / "pkg" / "__init__.py").write_text(
+            "import pathlib\n"
+            "\n"
+            "with (pathlib.Path(__file__).parent / 'runs.log').open('a') as log:\n"
+            "    log.write('run\\n')\n"
+        )
+
+        load_marked_classes(tmp_path)
+
+        assert (tmp_path / "pkg" / "runs.log").read_text() == "run\n"
 
     def test_raises_listing_every_file_that_cannot_be_imported(self, tmp_path: Path) -> None:
         (tmp_path / "bad_syntax.py").write_text("this is not: valid ::: python !!!")
@@ -261,6 +347,22 @@ class TestLoadMarkedClasses:
 
         assert len(result) == 1
         assert result[0].__name__ == "IncludedSchema"
+
+    def test_exclude_skips_matching_files_and_keeps_their_directory(self, tmp_path: Path) -> None:
+        consumer_dir = tmp_path / "consumers" / "orders"
+        consumer_dir.mkdir(parents=True)
+        (consumer_dir / "app.py").write_text("raise RuntimeError('needs an app context')\n")
+        (consumer_dir / "schema.py").write_text(
+            "from contract_sentinel.domain.participant import Role, contract\n"
+            "\n"
+            "@contract(topic='orders', role=Role.CONSUMER)\n"
+            "class OrderSchema:\n"
+            "    pass\n"
+        )
+
+        result = load_marked_classes(tmp_path, exclude=[r"(^|/)app\.py$"])
+
+        assert [cls.__name__ for cls in result] == ["OrderSchema"]
 
     def test_invalid_exclude_pattern_raises_re_error_before_scanning(self, tmp_path: Path) -> None:
         with pytest.raises(re.error):

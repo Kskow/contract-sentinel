@@ -14,16 +14,17 @@ the command with an error.
 | `s3_bucket` | `SENTINEL_S3_BUCKET` | — | Bucket shared by all repositories. Required. |
 | `s3_prefix` | `SENTINEL_S3_PREFIX` | `contract_tests` | Key prefix inside the bucket. |
 | `store` | `SENTINEL_STORE` | `s3` | Store backend (only `s3` today). |
-| `exclude` | — | virtualenvs, caches, `.git`, top-level `build/` and `dist/`, … | Extra regexes for directories (relative to `--path`) not to scan. |
+| `exclude` | — | virtualenvs, caches, `.git`, top-level `build/` and `dist/`, … | Extra regexes for directories (ending in `/`) or files, relative to the project root, not to scan. |
 
 Contracts are stored as `<s3_prefix>/<topic>/<role>/<repository>/<Class>.json`.
 
 ### Scanning
 
-Every `.py` file under `--path` is imported, so install your project's dependencies wherever
-`sentinel` runs. A file that fails to import stops the command, so a partial scan never passes or
-prunes. The current directory and `--path` are put on `sys.path`, so schema files can import
-your modules relative to either.
+The project root is the directory of the `pyproject.toml` with `[tool.sentinel]`, or the current
+directory when there is none. Every `.py` file under it is imported, so install your project's
+dependencies wherever `sentinel` runs. A file that fails to import stops the command, so a partial
+scan never passes or prunes. The root is put on `sys.path`, and a file in a package is imported by
+its package name, so imports work as they do when your project runs.
 
 ### AWS credentials
 
@@ -46,7 +47,6 @@ SSO. `AWS_DEFAULT_REGION` and `AWS_ENDPOINT_URL` work as usual. Never put creden
 
 | Flag | Commands | Effect |
 |---|---|---|
-| `--path` | `publish-contracts`, `validate-local-contracts` | Directory to scan (default `.`) |
 | `--verbose` | all | Also list unchanged / passing contracts without warnings |
 | `--how-to-fix` | `validate-*` | Add copy-paste fixes for each failing pair |
 | `--markdown` | `validate-*` | Format the report for a PR comment |

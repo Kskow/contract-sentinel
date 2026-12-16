@@ -54,6 +54,8 @@ class Config:
     s3_prefix: str = "contract_tests"
     store: StoreBackend = StoreBackend.S3
     exclude: list[str] = dataclasses.field(default_factory=lambda: list(DEFAULT_EXCLUDE_PATTERNS))
+    # Scanned for @contract classes: where [tool.sentinel] is, else the current directory.
+    root: Path = dataclasses.field(default_factory=Path.cwd)
 
     @classmethod
     def load(cls) -> Config:
@@ -62,7 +64,7 @@ class Config:
         A non-empty environment variable wins, so a CI job can override the committed
         settings (e.g. a staging bucket) without editing the file.
         """
-        toml = _read_sentinel_pyproject()
+        toml, root = _read_sentinel_pyproject()
         env = os.environ
         return cls(
             repository=env.get("SENTINEL_REPOSITORY") or toml.get("repository") or None,
@@ -73,6 +75,7 @@ class Config:
             store=_parse_store(env.get("SENTINEL_STORE") or toml.get("store") or "s3"),
             # dict.fromkeys drops duplicates and keeps the defaults first.
             exclude=list(dict.fromkeys([*DEFAULT_EXCLUDE_PATTERNS, *toml.get("exclude", [])])),
+            root=root,
         )
 
     def require_repository(self) -> str:
@@ -88,8 +91,9 @@ class Config:
         return self.repository
 
 
-def _read_sentinel_pyproject() -> _SentinelTomlConfig:
-    """Return ``[tool.sentinel]`` from the nearest pyproject.toml that has one, or ``{}``.
+def _read_sentinel_pyproject() -> tuple[_SentinelTomlConfig, Path]:
+    """Return ``[tool.sentinel]`` from the nearest pyproject.toml that has one, and its directory;
+    ``{}`` and cwd when none has one.
 
     The search starts at cwd and walks up, so a command run from a subdirectory still finds
     the project's settings.
@@ -106,8 +110,8 @@ def _read_sentinel_pyproject() -> _SentinelTomlConfig:
             raise ConfigurationError(f"{pyproject} is not valid TOML: {exc}.") from None
         if (table := data.get("tool", {}).get("sentinel")) is not None:
             _validate_sentinel_table(table)
-            return cast("_SentinelTomlConfig", table)
-    return _SentinelTomlConfig()
+            return cast("_SentinelTomlConfig", table), directory
+    return _SentinelTomlConfig(), cwd
 
 
 def _validate_sentinel_table(table: dict[str, Any]) -> None:
