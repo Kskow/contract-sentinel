@@ -73,9 +73,14 @@ Contracts describe what crosses the wire: producers leave out `load_only` fields
   sends it.
 - Allowed values from `OneOf` or `Enum` (names by default, values with `by_value=True`)
 - Unknown-field policy (`RAISE` / `EXCLUDE` / `INCLUDE`), including a `Nested(unknown=…)` override
+- `DateTime` / `Date` / `Time` formats (the field's, else `Meta`'s, else ISO): producer-formatted
+  samples must parse on the consumer, so `%Y-%m-%dT%H:%M:%S+00:00` passes an ISO consumer but a
+  bare date fails a `DateTime` one. Timestamp units must match.
+- Timezone awareness: `NaiveDateTime()` accepts only naive, `AwareDateTime()` only aware, unless
+  given a timezone. A plain producer `DateTime` against either is a warning.
 
-**Not compared:** other validators (`Length`, `Range`, `Regexp`, …), string formats, defaults, and
-schema hooks.
+**Not compared:** other validators (`Length`, `Range`, `Regexp`, …), `Email` / `URL` formats,
+defaults, and schema hooks.
 
 **Type `any`, with a warning:** `Tuple`, `Method`, `Function`, `Raw`, `Constant`, `TimeDelta`,
 `Pluck`, custom fields, and `Enum(by_value=True)` with mixed value types. Their presence, `required`

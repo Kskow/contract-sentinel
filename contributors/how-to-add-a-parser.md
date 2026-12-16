@@ -49,8 +49,9 @@ class MyFrameworkParser(SchemaParser):
 ```
 
 Producers list only fields they send, consumers only fields they read. Nested objects use `fields`,
-arrays `items`, maps `values`. Give a field with no JSON type `FieldType.ANY`, logging a warning,
-rather than guessing or dropping it. `MarshmallowParser` is the full example.
+arrays `items`, maps `values`; datetimes, dates and times carry a `TemporalFormat`. Give a field
+with no JSON type `FieldType.ANY`, logging a warning, rather than guessing or dropping it.
+`MarshmallowParser` is the full example.
 
 ## 2. Register it
 
