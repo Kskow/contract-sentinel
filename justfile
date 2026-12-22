@@ -1,5 +1,5 @@
 app := "docker compose run --rm app"
-coverage := "--cov=contract_sentinel --cov-report=term-missing --cov-fail-under=95"
+coverage := "--cov=contract_warden --cov-report=term-missing --cov-fail-under=95"
 
 # The full quality gate, the same as in CI. Other Python versions: PYTHON_VERSION=3.15 just check
 check: lint typecheck (test coverage) test-minimum-versions test-wheel

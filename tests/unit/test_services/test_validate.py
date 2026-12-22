@@ -4,17 +4,17 @@ from unittest.mock import MagicMock, patch
 import pytest
 from marshmallow import Schema, fields
 
-from contract_sentinel.domain.errors import (
+from contract_warden.domain.errors import (
     InvalidContractError,
     NoContractsFoundError,
     SchemaParseError,
 )
-from contract_sentinel.domain.participant import Role, contract
-from contract_sentinel.domain.report import ValidationReport, ValidationStatus
-from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.schema import ContractField, ContractSchema, FieldType
-from contract_sentinel.factory import get_class_parser
-from contract_sentinel.services.validate import (
+from contract_warden.domain.participant import Role, contract
+from contract_warden.domain.report import ValidationReport, ValidationStatus
+from contract_warden.domain.rules.rule import RuleName
+from contract_warden.domain.schema import ContractField, ContractSchema, FieldType
+from contract_warden.factory import get_class_parser
+from contract_warden.services.validate import (
     validate_local_contracts,
     validate_published_contracts,
 )

@@ -1,11 +1,11 @@
-from contract_sentinel.domain.report import (
+from contract_warden.domain.report import (
     ContractReport,
     PairViolations,
     ValidationReport,
     ValidationStatus,
 )
-from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.rules.violation import Severity, Violation
+from contract_warden.domain.rules.rule import RuleName
+from contract_warden.domain.rules.violation import Severity, Violation
 
 _CRITICAL = Violation(RuleName.TYPE_MISMATCH, Severity.CRITICAL, "id", "Types differ.")
 _WARNING = Violation(RuleName.COUNTERPART_MISMATCH, Severity.WARNING, "", "No consumer.")

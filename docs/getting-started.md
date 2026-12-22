@@ -11,12 +11,12 @@ access, main-branch jobs write access — see [S3 permissions](reference.md#aws-
 ## 2. Configure both repositories
 
 ```bash
-pip install "contract-sentinel[all]"
+pip install "contract-warden[all]"
 ```
 
 ```toml
 # pyproject.toml
-[tool.sentinel]
+[tool.contract-warden]
 repository = "orders-service"   # "billing-service" in the other repository
 s3_bucket  = "acme-contracts"
 ```
@@ -31,7 +31,7 @@ Use the same topic on both sides:
 ```python
 # orders-service
 from marshmallow import Schema, fields
-from contract_sentinel import contract, Role
+from contract_warden import contract, Role
 
 
 @contract(topic="orders.created", role=Role.PRODUCER)
@@ -43,7 +43,7 @@ class OrderCreated(Schema):
 ```python
 # billing-service
 from marshmallow import EXCLUDE, Schema, fields
-from contract_sentinel import contract, Role
+from contract_warden import contract, Role
 
 
 @contract(topic="orders.created", role=Role.CONSUMER)
@@ -58,8 +58,8 @@ class OrderCreatedEvent(Schema):
 ## 4. Publish once
 
 ```bash
-sentinel publish-contracts             # in each repository, from main
-sentinel validate-published-contracts  # from either: PASSED
+contract-warden publish-contracts             # in each repository, from main
+contract-warden validate-published-contracts  # from either: PASSED
 ```
 
 Until both sides are published, validation passes with a `COUNTERPART_MISMATCH` warning.
@@ -85,19 +85,19 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       # Your project's dependencies too: the scan imports your schema modules.
-      - run: pip install "contract-sentinel[all]"
+      - run: pip install "contract-warden[all]"
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ github.event_name == 'push' && vars.CONTRACTS_WRITE_ROLE || vars.CONTRACTS_READ_ROLE }}
           aws-region: eu-west-1
 
       - if: github.event_name == 'pull_request'
-        run: sentinel validate-local-contracts --how-to-fix
+        run: contract-warden validate-local-contracts --how-to-fix
 
       - if: github.event_name == 'push'
         run: |
-          sentinel publish-contracts
-          sentinel validate-published-contracts
+          contract-warden publish-contracts
+          contract-warden validate-published-contracts
 ```
 
 ## 6. A breaking change

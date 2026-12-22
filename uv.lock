@@ -85,7 +85,7 @@ wheels = [
 ]
 
 [[package]]
-name = "contract-sentinel"
+name = "contract-warden"
 version = "0.0.1"
 source = { editable = "." }
 dependencies = [
@@ -119,7 +119,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "boto3", marker = "extra == 's3'", specifier = ">=1.42.70" },
-    { name = "contract-sentinel", extras = ["s3", "marshmallow"], marker = "extra == 'all'" },
+    { name = "contract-warden", extras = ["s3", "marshmallow"], marker = "extra == 'all'" },
     { name = "marshmallow", marker = "extra == 'marshmallow'", specifier = ">=3.18,<5.0" },
     { name = "typer", specifier = ">=0.13" },
 ]

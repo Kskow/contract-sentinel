@@ -2,11 +2,11 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 
-from contract_sentinel.cli.common import load_project_classes
-from contract_sentinel.config import Config
+from contract_warden.cli.common import load_project_classes
+from contract_warden.config import Config
 
 _ORDER_SCHEMA = """
-from contract_sentinel import Role, contract
+from contract_warden import Role, contract
 from excluded_settings import TOPIC
 
 @contract(topic=TOPIC, role=Role.PRODUCER)

@@ -7,12 +7,12 @@ from unittest.mock import patch
 
 import pytest
 
-from contract_sentinel.adapters.class_loader import load_marked_classes
-from contract_sentinel.config import DEFAULT_EXCLUDE_PATTERNS
-from contract_sentinel.domain.errors import SchemaImportError
+from contract_warden.adapters.class_loader import load_marked_classes
+from contract_warden.config import DEFAULT_EXCLUDE_PATTERNS
+from contract_warden.domain.errors import SchemaImportError
 
 _ORDER_SCHEMA = """
-from contract_sentinel import Role, contract
+from contract_warden import Role, contract
 
 @contract(topic="orders", role=Role.PRODUCER)
 class OrderSchema:

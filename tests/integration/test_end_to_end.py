@@ -3,11 +3,11 @@ import sys
 from pathlib import Path
 
 # Not looked up on PATH: `just test-wheel` must never run the command of the project's own venv.
-_SENTINEL = Path(sys.executable).with_name("sentinel")
+_CONTRACT_WARDEN = Path(sys.executable).with_name("contract-warden")
 
 _PRODUCER = """
 from marshmallow import Schema, fields
-from contract_sentinel import Role, contract
+from contract_warden import Role, contract
 
 @contract(topic="orders.created", role=Role.PRODUCER)
 class OrderCreated(Schema):
@@ -17,7 +17,7 @@ class OrderCreated(Schema):
 
 _CONSUMER = """
 from marshmallow import Schema, fields
-from contract_sentinel import Role, contract
+from contract_warden import Role, contract
 
 @contract(topic="orders.created", role=Role.CONSUMER)
 class OrderCreatedEvent(Schema):
@@ -29,14 +29,14 @@ class OrderCreatedEvent(Schema):
 def _create_repository(directory: Path, s3_bucket: str, schema: str) -> None:
     directory.mkdir()
     (directory / "pyproject.toml").write_text(
-        f'[tool.sentinel]\nrepository = "{directory.name}"\ns3_bucket = "{s3_bucket}"\n'
+        f'[tool.contract-warden]\nrepository = "{directory.name}"\ns3_bucket = "{s3_bucket}"\n'
     )
     (directory / "events.py").write_text(schema)
 
 
-def _run_sentinel(repository: Path, *arguments: str) -> tuple[int, str]:
+def _run_contract_warden(repository: Path, *arguments: str) -> tuple[int, str]:
     result = subprocess.run(
-        [_SENTINEL, *arguments],
+        [_CONTRACT_WARDEN, *arguments],
         cwd=repository,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -54,20 +54,22 @@ class TestTwoRepositories:
         _create_repository(orders, s3_bucket, _PRODUCER)
         _create_repository(billing, s3_bucket, _CONSUMER)
 
-        exit_code, output = _run_sentinel(orders, "publish-contracts")
+        exit_code, output = _run_contract_warden(orders, "publish-contracts")
         assert exit_code == 0, output
 
-        exit_code, output = _run_sentinel(billing, "validate-local-contracts")
+        exit_code, output = _run_contract_warden(billing, "validate-local-contracts")
         assert exit_code == 0, output
 
-        exit_code, output = _run_sentinel(billing, "publish-contracts")
+        exit_code, output = _run_contract_warden(billing, "publish-contracts")
         assert exit_code == 0, output
 
-        exit_code, output = _run_sentinel(orders, "validate-published-contracts", "--verbose")
+        exit_code, output = _run_contract_warden(
+            orders, "validate-published-contracts", "--verbose"
+        )
         assert exit_code == 0, output
         assert "✓  orders.created\n       orders-service/OrderCreated vs billing-service" in output
 
         (orders / "events.py").write_text(_PRODUCER.replace("amount", "total"))
-        exit_code, output = _run_sentinel(orders, "validate-local-contracts")
+        exit_code, output = _run_contract_warden(orders, "validate-local-contracts")
         assert exit_code == 1, output
         assert "[CRITICAL] MISSING_FIELD @ amount" in output

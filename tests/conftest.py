@@ -7,10 +7,10 @@ import pytest
 
 # An empty variable counts as not set.
 _NO_SETTINGS = {
-    "SENTINEL_REPOSITORY": "",
-    "SENTINEL_S3_BUCKET": "",
-    "SENTINEL_S3_PREFIX": "",
-    "SENTINEL_STORE": "",
+    "CONTRACT_WARDEN_REPOSITORY": "",
+    "CONTRACT_WARDEN_S3_BUCKET": "",
+    "CONTRACT_WARDEN_S3_PREFIX": "",
+    "CONTRACT_WARDEN_STORE": "",
 }
 
 

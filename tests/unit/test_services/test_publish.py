@@ -1,11 +1,11 @@
 import pytest
 from marshmallow import Schema, fields
 
-from contract_sentinel.domain.errors import NoContractsFoundError
-from contract_sentinel.domain.participant import Role, contract
-from contract_sentinel.domain.schema import ContractField, FieldType
-from contract_sentinel.factory import get_class_parser
-from contract_sentinel.services.publish import (
+from contract_warden.domain.errors import NoContractsFoundError
+from contract_warden.domain.participant import Role, contract
+from contract_warden.domain.schema import ContractField, FieldType
+from contract_warden.factory import get_class_parser
+from contract_warden.services.publish import (
     FailedOperation,
     OperationKind,
     PublishReport,

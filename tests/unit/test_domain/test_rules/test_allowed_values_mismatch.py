@@ -1,7 +1,7 @@
-from contract_sentinel.domain.rules.allowed_values_mismatch import check_allowed_values_mismatch
-from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.rules.violation import Severity, Violation
-from contract_sentinel.domain.schema import ContractField, FieldType
+from contract_warden.domain.rules.allowed_values_mismatch import check_allowed_values_mismatch
+from contract_warden.domain.rules.rule import RuleName
+from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.schema import ContractField, FieldType
 
 
 class TestCheckAllowedValuesMismatch:

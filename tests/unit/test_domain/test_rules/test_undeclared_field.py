@@ -1,9 +1,9 @@
 import pytest
 
-from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.rules.undeclared_field import check_undeclared_field
-from contract_sentinel.domain.rules.violation import Severity, Violation
-from contract_sentinel.domain.schema import UnknownFieldBehaviour
+from contract_warden.domain.rules.rule import RuleName
+from contract_warden.domain.rules.undeclared_field import check_undeclared_field
+from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.schema import UnknownFieldBehaviour
 
 
 class TestCheckUndeclaredField:

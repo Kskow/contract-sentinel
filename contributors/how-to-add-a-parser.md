@@ -1,18 +1,18 @@
 # How to add a schema parser
 
 A parser turns a framework's schema class into a `ContractSchema`. It lives in
-`contract_sentinel/adapters/schema_parsers/` and is the only place that imports the framework.
+`contract_warden/adapters/schema_parsers/` and is the only place that imports the framework.
 
 ## 1. Write the parser
 
-`contract_sentinel/adapters/schema_parsers/<framework>.py`:
+`contract_warden/adapters/schema_parsers/<framework>.py`:
 
 ```python
 import my_framework  # an optional extra: factory.py imports this module lazily
 
-from contract_sentinel.adapters.schema_parsers.parser import SchemaParser
-from contract_sentinel.domain.participant import get_contract_meta
-from contract_sentinel.domain.schema import (
+from contract_warden.adapters.schema_parsers.parser import SchemaParser
+from contract_warden.domain.participant import get_contract_meta
+from contract_warden.domain.schema import (
     ContractField,
     ContractSchema,
     FieldType,

@@ -3,15 +3,15 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from contract_sentinel.adapters.contract_store import S3ContractStore
-from contract_sentinel.cli.main import app
-from contract_sentinel.domain.participant import Role
-from contract_sentinel.domain.schema import ContractField, ContractSchema, FieldType
+from contract_warden.adapters.contract_store import S3ContractStore
+from contract_warden.cli.main import app
+from contract_warden.domain.participant import Role
+from contract_warden.domain.schema import ContractField, ContractSchema, FieldType
 from tests.helpers import create_schema
 
 _LOCAL_CONSUMER = """
 from marshmallow import Schema, fields
-from contract_sentinel import Role, contract
+from contract_warden import Role, contract
 
 @contract(topic="orders", role=Role.CONSUMER)
 class OrderSchema(Schema):
@@ -136,7 +136,9 @@ class TestValidatePublishedContracts:
         assert "Fix on Consumer side" in result.output
 
     def test_needs_no_repository_name(self, project: Path, s3_bucket: str) -> None:
-        (project / "pyproject.toml").write_text(f'[tool.sentinel]\ns3_bucket = "{s3_bucket}"\n')
+        (project / "pyproject.toml").write_text(
+            f'[tool.contract-warden]\ns3_bucket = "{s3_bucket}"\n'
+        )
 
         result = CliRunner().invoke(app, ["validate-published-contracts"])
 

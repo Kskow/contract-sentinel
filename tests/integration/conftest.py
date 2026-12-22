@@ -7,7 +7,7 @@ from unittest.mock import patch
 import boto3
 import pytest
 
-from contract_sentinel.adapters.contract_store import S3ContractStore
+from contract_warden.adapters.contract_store import S3ContractStore
 
 
 @pytest.fixture(autouse=True)
@@ -39,6 +39,6 @@ def s3_store(s3_bucket: str) -> S3ContractStore:
 def configured_project(project: Path, s3_bucket: str) -> Path:
     """A project named test-repo that uses the bucket of ``s3_store``."""
     (project / "pyproject.toml").write_text(
-        f'[tool.sentinel]\nrepository = "test-repo"\ns3_bucket = "{s3_bucket}"\n'
+        f'[tool.contract-warden]\nrepository = "test-repo"\ns3_bucket = "{s3_bucket}"\n'
     )
     return project

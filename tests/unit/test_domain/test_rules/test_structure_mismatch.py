@@ -1,7 +1,7 @@
-from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.rules.structure_mismatch import check_structure_mismatch
-from contract_sentinel.domain.rules.violation import Severity, Violation
-from contract_sentinel.domain.schema import ContractField, FieldType
+from contract_warden.domain.rules.rule import RuleName
+from contract_warden.domain.rules.structure_mismatch import check_structure_mismatch
+from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.schema import ContractField, FieldType
 
 _OPEN_MAP = ContractField(FieldType.OBJECT)
 _TYPED_MAP = ContractField(FieldType.OBJECT, values=ContractField(FieldType.INTEGER))

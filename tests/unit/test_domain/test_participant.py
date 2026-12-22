@@ -1,6 +1,6 @@
 import pytest
 
-from contract_sentinel.domain.participant import ContractMeta, Role, contract, get_contract_meta
+from contract_warden.domain.participant import ContractMeta, Role, contract, get_contract_meta
 
 
 class TestContract:

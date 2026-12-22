@@ -4,25 +4,25 @@
 
 ## Configuration
 
-Settings live in `[tool.sentinel]` in the nearest `pyproject.toml`, searching up from the current
+Settings live in `[tool.contract-warden]` in the nearest `pyproject.toml`, searching up from the current
 directory. A non-empty environment variable overrides the file. Unknown keys or invalid values stop
 the command with an error.
 
 | Key | Env var | Default | Meaning |
 |---|---|---|---|
-| `repository` | `SENTINEL_REPOSITORY` | — | Unique name of this repository; owns its published contracts. Needed to publish or validate local schemas. |
-| `s3_bucket` | `SENTINEL_S3_BUCKET` | — | Bucket shared by all repositories. Required. |
-| `s3_prefix` | `SENTINEL_S3_PREFIX` | `contract_tests` | Key prefix inside the bucket. |
-| `store` | `SENTINEL_STORE` | `s3` | Store backend (only `s3` today). |
+| `repository` | `CONTRACT_WARDEN_REPOSITORY` | — | Unique name of this repository; owns its published contracts. Needed to publish or validate local schemas. |
+| `s3_bucket` | `CONTRACT_WARDEN_S3_BUCKET` | — | Bucket shared by all repositories. Required. |
+| `s3_prefix` | `CONTRACT_WARDEN_S3_PREFIX` | `contract_tests` | Key prefix inside the bucket. |
+| `store` | `CONTRACT_WARDEN_STORE` | `s3` | Store backend (only `s3` today). |
 | `exclude` | — | virtualenvs, caches, `.git`, top-level `build/` and `dist/`, … | Extra regexes for directories (ending in `/`) or files, relative to the project root, not to scan. |
 
 Contracts are stored as `<s3_prefix>/<topic>/<role>/<repository>/<Class>.json`.
 
 ### Scanning
 
-The project root is the directory of the `pyproject.toml` with `[tool.sentinel]`, or the current
+The project root is the directory of the `pyproject.toml` with `[tool.contract-warden]`, or the current
 directory when there is none. Every `.py` file under it is imported, so install your project's
-dependencies wherever `sentinel` runs. A file that fails to import stops the command, so a partial
+dependencies wherever `contract-warden` runs. A file that fails to import stops the command, so a partial
 scan never passes or prunes. The root is put on `sys.path`, and a file in a package is imported by
 its package name, so imports work as they do when your project runs.
 
@@ -41,9 +41,9 @@ SSO. `AWS_DEFAULT_REGION` and `AWS_ENDPOINT_URL` work as usual. Never put creden
 
 | Command | What it does |
 |---|---|
-| `sentinel publish-contracts` | Writes your local contracts to the store, skipping unchanged ones, and prunes contracts whose class was renamed or removed. Writes nothing if any class fails to parse or two classes share a topic, role and class name. Fails if no `@contract` class is found, instead of pruning everything. |
-| `sentinel validate-local-contracts` | Compares your local schemas with their published counterparts. Use on PRs. Fails if no `@contract` class is found. |
-| `sentinel validate-published-contracts` | Compares every published contract with every other. Needs no `repository`. |
+| `contract-warden publish-contracts` | Writes your local contracts to the store, skipping unchanged ones, and prunes contracts whose class was renamed or removed. Writes nothing if any class fails to parse or two classes share a topic, role and class name. Fails if no `@contract` class is found, instead of pruning everything. |
+| `contract-warden validate-local-contracts` | Compares your local schemas with their published counterparts. Use on PRs. Fails if no `@contract` class is found. |
+| `contract-warden validate-published-contracts` | Compares every published contract with every other. Needs no `repository`. |
 
 | Flag | Commands | Effect |
 |---|---|---|
@@ -54,7 +54,7 @@ SSO. `AWS_DEFAULT_REGION` and `AWS_ENDPOINT_URL` work as usual. Never put creden
 | `--allow-empty` | `publish-contracts`, `validate-local-contracts` | Accept a scan with no `@contract` classes; publishing then removes all of this repository's contracts |
 
 Exit code `1` means a breaking change, a failed publish, or an error; otherwise `0`. Warnings don't fail,
-but they are always listed. `sentinel --version` prints the installed version.
+but they are always listed. `contract-warden --version` prints the installed version.
 
 ## What gets compared
 
@@ -100,4 +100,4 @@ contract stops the command with an error naming it.
 
 **Upgrading:** contracts carry a `format_version`, and each release reads only its own. A contract in
 any other format is skipped with an `UNSUPPORTED_FORMAT` warning, so it does not block the other
-contracts; republish it with `sentinel publish-contracts`.
+contracts; republish it with `contract-warden publish-contracts`.

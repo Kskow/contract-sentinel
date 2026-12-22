@@ -1,8 +1,8 @@
 import json
 
-from contract_sentinel.adapters.contract_store import ContractStore
-from contract_sentinel.domain.participant import Role
-from contract_sentinel.domain.schema import (
+from contract_warden.adapters.contract_store import ContractStore
+from contract_warden.domain.participant import Role
+from contract_warden.domain.schema import (
     ContractField,
     ContractSchema,
     FieldType,

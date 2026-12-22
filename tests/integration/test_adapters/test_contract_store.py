@@ -1,7 +1,7 @@
 import pytest
 
-from contract_sentinel.adapters.contract_store import S3ContractStore
-from contract_sentinel.domain.errors import ContractStoreError
+from contract_warden.adapters.contract_store import S3ContractStore
+from contract_warden.domain.errors import ContractStoreError
 
 
 class TestS3ContractStore:
@@ -30,12 +30,12 @@ class TestS3ContractStore:
         assert s3_store.list_files() == []
 
     def test_an_aws_error_becomes_a_contract_store_error(self) -> None:
-        store = S3ContractStore("no-such-bucket-for-sentinel", "contract_tests")
+        store = S3ContractStore("no-such-bucket-for-contract-warden", "contract_tests")
 
         with pytest.raises(ContractStoreError) as error:
             store.list_files()
 
         assert str(error.value).startswith(
-            "S3 list of s3://no-such-bucket-for-sentinel/contract_tests/ failed: "
+            "S3 list of s3://no-such-bucket-for-contract-warden/contract_tests/ failed: "
             "An error occurred (NoSuchBucket)"
         )
