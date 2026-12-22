@@ -92,7 +92,7 @@ jobs:
           aws-region: eu-west-1
 
       - if: github.event_name == 'pull_request'
-        run: contract-warden validate-local-contracts --how-to-fix
+        run: contract-warden validate-local-contracts --how-to-fix --markdown >> "$GITHUB_STEP_SUMMARY"
 
       - if: github.event_name == 'push'
         run: |
@@ -102,7 +102,8 @@ jobs:
 
 ## 6. A breaking change
 
-An `orders-service` PR that renames `amount` to `total` fails:
+An `orders-service` PR that renames `amount` to `total` fails. The report is on the workflow run's
+**Summary** page:
 
 ```
 Contract Validation — FAILED
@@ -123,4 +124,5 @@ export AWS_ENDPOINT_URL=http://localhost:4566 AWS_ACCESS_KEY_ID=test AWS_SECRET_
 aws s3 mb s3://acme-contracts
 ```
 
-Then run steps 4 and 6 by hand.
+Then run step 4 by hand, rename the field as in step 6, and check it with
+`contract-warden validate-local-contracts --how-to-fix`.
