@@ -64,6 +64,30 @@ class TestPrintValidationReport:
             "\n"
         )
 
+    def test_lists_unread_fields_after_the_violations_of_a_topic(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        contracts = [
+            ContractReport("orders", [_WARNING_PAIR], unread_fields=["phone"]),
+            ContractReport("payments", [_PASSED_PAIR], unread_fields=["note", "customer.name"]),
+        ]
+
+        print_validation_report(ValidationReport(contracts), "svc-a")
+
+        assert capsys.readouterr().out == (
+            "\nContract Validation — PASSED\n"
+            "\n"
+            "  ✓  orders\n"
+            "       svc-a/Order vs (none)\n"
+            "         [WARNING] COUNTERPART_MISMATCH\n"
+            "         No consumer.\n"
+            "       No published consumer reads: phone\n"
+            "\n"
+            "  ✓  payments\n"
+            "       No published consumer reads: note, customer.name\n"
+            "\n"
+        )
+
     def test_the_safe_plan_is_for_the_given_repository(
         self, capsys: pytest.CaptureFixture[str]
     ) -> None:
@@ -76,4 +100,4 @@ class TestPrintValidationReport:
     ) -> None:
         print_validation_report(ValidationReport([]), "svc-a", markdown=True)
 
-        assert capsys.readouterr().out == "```\n\nContract Validation — PASSED\n\n\n```\n\n"
+        assert capsys.readouterr().out == "```\n\nContract Validation — PASSED\n\n```\n\n"

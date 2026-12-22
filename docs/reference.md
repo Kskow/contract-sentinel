@@ -72,6 +72,20 @@ the next one.
 "Producer first" means changing what is really sent: marking a field `required` is not enough, because
 `dump()` doesn't check it.
 
+### Unread fields
+
+In the producer's repository, the report also lists the fields that no published consumer reads:
+
+```
+  ✓  orders.created
+       No published consumer reads: customer.phone, lines[].colour
+```
+
+This never fails the check. It tells you when the old field of a safe plan can go, but a new field is
+listed too until its first consumer is published. A service that doesn't publish its contract may
+still read a listed field. Nothing is listed for a topic without consumers, for an object whose
+consumer keeps unknown fields (`INCLUDE`), or when a consumer's contract can't be read.
+
 ## What gets compared
 
 Contracts describe what crosses the wire: producers leave out `load_only` fields, consumers

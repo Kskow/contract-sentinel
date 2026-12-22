@@ -15,6 +15,7 @@ from contract_warden.domain.report import PairViolations, ValidationReport
 from contract_warden.domain.rules.engine import validate_contract
 from contract_warden.domain.rules.unsupported_format import unsupported_format_violation
 from contract_warden.domain.schema import ContractKey, ContractSchema
+from contract_warden.domain.unread_fields import find_unread_fields
 
 logger = logging.getLogger(__name__)
 
@@ -48,12 +49,15 @@ def validate_contracts(
     reports = []
     for local_schema in local_schemas:
         topic = local_schema.topic
-        schemas = [local_schema]
+        counterparts = []
         for schema in published_schemas + local_schemas:
             if schema.topic == topic and schema.role is not local_schema.role:
-                schemas.append(schema)
-        report = validate_contract(topic, schemas)
+                counterparts.append(schema)
+        report = validate_contract(topic, [local_schema, *counterparts])
         report.pairs += unreadable_pairs[topic]
+        if local_schema.role is Role.PRODUCER and not unreadable_pairs[topic]:
+            consumers = [consumer.payload for consumer in counterparts]
+            report.unread_fields = find_unread_fields(local_schema.payload, consumers)
         reports.append(report)
     return ValidationReport(reports)
 

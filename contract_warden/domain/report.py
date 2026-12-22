@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 from contract_warden.domain.rules.violation import Severity, Violation
@@ -24,10 +24,11 @@ class PairViolations:
 
 @dataclass
 class ContractReport:
-    """Validation result of one topic. Warnings alone do not fail it."""
+    """Validation result of one topic. Warnings and unread fields do not fail it."""
 
     topic: str
     pairs: list[PairViolations]
+    unread_fields: list[str] = field(default_factory=list)
 
     @property
     def status(self) -> ValidationStatus:

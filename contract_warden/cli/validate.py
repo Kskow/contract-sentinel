@@ -46,7 +46,7 @@ def validate_contracts(
 def print_validation_report(
     report: ValidationReport, repository: str, *, verbose: bool = False, markdown: bool = False
 ) -> None:
-    """Print every violation; passed contracts and pairs are listed only with *verbose*.
+    """Print violations and unread fields; anything else is listed only with *verbose*.
 
     Breaking changes come with a safe plan for *repository*, the side that changed.
     """
@@ -55,7 +55,7 @@ def print_validation_report(
 
     for contract in report.contracts:
         has_violations = any(pair.violations for pair in contract.pairs)
-        if not has_violations and not verbose:
+        if not has_violations and not contract.unread_fields and not verbose:
             continue
         icon = "✗" if contract.status is ValidationStatus.FAILED else "✓"
         lines.append(_colour(f"  {icon}  {contract.topic}", contract.status, markdown))
@@ -72,7 +72,12 @@ def print_validation_report(
                     plan = get_safe_plan(violation.rule, producer_changed=producer_changed)
                     lines.append(f"         Safe plan: {plan}")
 
-    _print_lines([*lines, ""], markdown)
+        if contract.unread_fields:
+            names = ", ".join(contract.unread_fields)
+            lines.append(f"       No published consumer reads: {names}")
+        lines.append("")
+
+    _print_lines(lines, markdown)
 
 
 def _pair_title(pair: PairViolations) -> str:

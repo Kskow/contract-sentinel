@@ -120,6 +120,27 @@ class TestValidateContracts:
         assert report.contracts[0].pairs[1].violations[0].rule is RuleName.UNSUPPORTED_FORMAT
         assert report.status is ValidationStatus.PASSED
 
+    def test_lists_the_producer_fields_no_consumer_reads(self) -> None:
+        consumer = create_schema(role=Role.CONSUMER, repository="other-repo")
+
+        report = _validate(InMemoryStore(consumer), OrderSchema)
+
+        assert report.contracts[0].unread_fields == ["id"]
+
+    def test_lists_no_unread_fields_when_a_consumer_cannot_be_read(self) -> None:
+        store = _store_with_old_format(_published(Role.CONSUMER))
+        consumer = create_schema(role=Role.CONSUMER, repository="svc")
+        store.files[consumer.to_store_key()] = json.dumps(consumer.to_dict())
+
+        assert _validate(store, OrderSchema).contracts[0].unread_fields == []
+
+    def test_lists_no_unread_fields_for_a_local_consumer(self) -> None:
+        producer = create_schema({"note": ContractField(FieldType.STRING)}, repository="svc")
+
+        report = _validate(InMemoryStore(producer), OrderEventSchema)
+
+        assert report.contracts[0].unread_fields == []
+
     def test_raises_when_there_are_no_classes(self) -> None:
         with pytest.raises(NoContractsFoundError, match="pass --allow-empty"):
             _validate(InMemoryStore())

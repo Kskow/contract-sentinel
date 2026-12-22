@@ -111,10 +111,11 @@ Contract Validation — FAILED
          [CRITICAL] MISSING_FIELD @ amount
          Field 'amount' is missing in Producer but required in Consumer.
          Safe plan: send the new field next to the old one, and remove the old one when no consumer reads it.
+       No published consumer reads: total
 ```
 
-The [safe plan](reference.md#safe-plans) tells who has to deploy first. See the [CLI](reference.md#cli)
-for flags.
+The [safe plan](reference.md#safe-plans) tells who has to deploy first. The last line lists
+[unread fields](reference.md#unread-fields). See the [CLI](reference.md#cli) for flags.
 
 ## Try it on LocalStack
 
