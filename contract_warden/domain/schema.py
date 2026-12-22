@@ -12,7 +12,6 @@ from contract_warden.domain.participant import Role
 # format is skipped with a warning until its repository republishes it.
 CONTRACT_FORMAT_VERSION = 1
 
-# Holds a file per repository name, saying which Git repository publishes under it.
 GIT_REMOTES_DIRECTORY = "git-remotes/"
 
 
