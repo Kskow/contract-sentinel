@@ -27,7 +27,7 @@ def check_format_mismatch(
 ) -> Violation | None:
     """Fails when the consumer cannot read samples written in the producer's format or timezone.
 
-    Warns when the producer may send naive or aware datetimes and only one of them is read.
+    A plain producer ``DateTime`` may send naive or aware datetimes, so both must be read.
     """
     sent = producer.temporal
     read = consumer.temporal
@@ -35,7 +35,6 @@ def check_format_mismatch(
         return None
 
     rule = RuleName.FORMAT_MISMATCH
-    severity = Severity.CRITICAL
     sent_as = f"is sent as {_describe(sent)}"
 
     if sent.format in _TIMESTAMP_UNITS:
@@ -58,12 +57,12 @@ def check_format_mismatch(
             problem = f"Consumer rejects {kind} datetimes like '{value}'"
 
         if len(rejections) < len(sample_groups):
-            severity = Severity.WARNING
+            rule = RuleName.TIMEZONE_MISMATCH
             sent_as = "may be sent as naive or timezone-aware datetimes"
 
     return Violation(
         rule=rule,
-        severity=severity,
+        severity=Severity.CRITICAL,
         field_path=field_path,
         message=f"Field '{field_path}' {sent_as}, but {problem}.",
     )
