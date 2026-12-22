@@ -27,19 +27,24 @@ _INCOMPATIBLE_PRODUCER = create_schema(
 
 _PASSED_OUTPUT = (
     "\nContract Validation — PASSED\n"
+    "0 breaking changes, 0 warnings\n"
     "\n"
-    "  ✓  orders\n"
-    "       orders-service/OrderSchema vs test-repo/OrderSchema\n"
+    "✓  orders\n"
+    "\n"
+    "   orders-service/OrderSchema → test-repo/OrderSchema\n"
     "\n"
 )
 _FAILED_OUTPUT = (
     "\nContract Validation — FAILED\n"
+    "1 breaking change, 0 warnings\n"
     "\n"
-    "  ✗  orders\n"
-    "       orders-service/OrderSchema vs test-repo/OrderSchema\n"
-    "         [CRITICAL] TYPE_MISMATCH @ id\n"
-    "         Field 'id' is a 'string' in Producer but Consumer expects a 'integer'.\n"
-    f"         Safe plan: {SEND_BOTH_FIELDS}\n"
+    "✗  orders\n"
+    "\n"
+    "   orders-service/OrderSchema → test-repo/OrderSchema\n"
+    "\n"
+    "     ✗  Field 'id' is a 'string' in Producer but Consumer expects a 'integer'."
+    "  [TYPE_MISMATCH]\n"
+    f"        Safe plan: {SEND_BOTH_FIELDS}\n"
     "\n"
 )
 
@@ -92,7 +97,8 @@ class TestValidateContracts:
         markdown = CliRunner().invoke(app, ["validate-contracts", "--markdown"], color=True)
 
         assert "\x1b[31m" in terminal.output
-        assert markdown.output == f"```\n{_FAILED_OUTPUT}```\n\n"
+        assert markdown.output.startswith("\n### ❌ Contract validation failed\n")
+        assert "\x1b" not in markdown.output
 
     def test_fails_when_no_class_is_found(self, configured_project: Path) -> None:
         result = CliRunner().invoke(app, ["validate-contracts"])

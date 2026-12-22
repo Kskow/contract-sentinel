@@ -4,7 +4,7 @@ import typer
 
 from contract_warden.cli.common import Verbose, load_project_classes
 from contract_warden.config import Config
-from contract_warden.domain.report import PairViolations, ValidationReport, ValidationStatus
+from contract_warden.domain.report import ValidationReport, ValidationStatus
 from contract_warden.domain.rules.safe_plan import get_safe_plan
 from contract_warden.domain.rules.violation import Severity
 from contract_warden.factory import get_class_parser, get_store
@@ -15,6 +15,27 @@ Markdown = Annotated[
     bool,
     typer.Option("--markdown", help="Format output as Markdown for use as a PR comment."),
 ]
+
+_TERMINAL = {
+    ValidationStatus.PASSED: typer.style("✓", fg=typer.colors.GREEN),
+    ValidationStatus.FAILED: typer.style("✗", fg=typer.colors.RED),
+    Severity.CRITICAL: typer.style("✗", fg=typer.colors.RED),
+    Severity.WARNING: typer.style("!", fg=typer.colors.YELLOW),
+    "topic": "{icon}  {topic}",
+    "pair": "   {pair}",
+    "violation": "     {icon}  {message}  " + typer.style("[{rule}]", fg=typer.colors.BRIGHT_BLACK),
+    "plan": "\n        Safe plan: {plan}",
+}
+_MARKDOWN = {
+    ValidationStatus.PASSED: "✅",
+    ValidationStatus.FAILED: "❌",
+    Severity.CRITICAL: "❌",
+    Severity.WARNING: "⚠️",
+    "topic": "#### {icon} {topic}",
+    "pair": "**{pair}**",
+    "violation": "- {icon} {message} `{rule}`",
+    "plan": "\n  - **Safe plan:** {plan}",
+}
 
 
 def validate_contracts(
@@ -50,41 +71,38 @@ def print_validation_report(
 
     Breaking changes come with a safe plan for *repository*, the side that changed.
     """
-    title = f"Contract Validation — {report.status}"
-    lines = ["", _colour(title, report.status, markdown), ""]
-
+    layout = _MARKDOWN if markdown else _TERMINAL
+    blocks = []
+    severities = []
     for contract in report.contracts:
-        has_violations = any(pair.violations for pair in contract.pairs)
-        if not has_violations and not verbose:
-            continue
-        icon = "✗" if contract.status is ValidationStatus.FAILED else "✓"
-        lines.append(_colour(f"  {icon}  {contract.topic}", contract.status, markdown))
+        pairs = [pair for pair in contract.pairs if pair.violations or verbose]
+        if pairs:
+            icon = layout[contract.status]
+            blocks.append(layout["topic"].format(icon=icon, topic=contract.topic))
 
-        for pair in contract.pairs:
-            if pair.violations or verbose:
-                lines.append(f"       {_pair_title(pair)}")
+        for pair in pairs:
+            schema_ids = [item for item in [pair.producer_id, pair.consumer_id] if item]
+            blocks.append(layout["pair"].format(pair=" → ".join(schema_ids)))
+            producer_changed = str(pair.producer_id).startswith(f"{repository}/")
+
             for violation in pair.violations:
-                location = f" @ {violation.field_path}" if violation.field_path else ""
-                lines.append(f"         [{violation.severity}] {violation.rule}{location}")
-                lines.append(f"         {violation.message}")
+                severities.append(violation.severity)
+                block = layout["violation"].format(
+                    icon=layout[violation.severity], message=violation.message, rule=violation.rule
+                )
                 if violation.severity is Severity.CRITICAL:
-                    producer_changed = str(pair.producer_id).startswith(f"{repository}/")
                     plan = get_safe_plan(violation.rule, producer_changed=producer_changed)
-                    lines.append(f"         Safe plan: {plan}")
+                    block += layout["plan"].format(plan=plan)
+                blocks.append(block)
 
-    _print_lines([*lines, ""], markdown)
-
-
-def _pair_title(pair: PairViolations) -> str:
-    return f"{pair.producer_id or '(none)'} vs {pair.consumer_id or '(none)'}"
-
-
-def _colour(text: str, status: ValidationStatus, markdown: bool) -> str:
-    if status is ValidationStatus.FAILED and not markdown:
-        return typer.style(text, fg=typer.colors.RED)
-    return text
+    title = f"Contract Validation — {report.status}"
+    if markdown:
+        title = f"### {layout[report.status]} Contract validation {report.status.lower()}"
+    breaking_changes = _count(severities.count(Severity.CRITICAL), "breaking change")
+    warnings = _count(severities.count(Severity.WARNING), "warning")
+    text = "\n\n".join([f"{title}\n{breaking_changes}, {warnings}", *blocks])
+    typer.echo(f"\n{text}\n")
 
 
-def _print_lines(lines: list[str], markdown: bool) -> None:
-    text = "\n".join(lines)
-    typer.echo(f"```\n{text}\n```\n" if markdown else text)
+def _count(number: int, noun: str) -> str:
+    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"

@@ -101,16 +101,18 @@ jobs:
 ## 6. A breaking change
 
 An `orders-service` PR that renames `amount` to `total` fails. The report is on the workflow run's
-**Summary** page:
+**Summary** page. In a terminal, without `--markdown`, it looks like this:
 
 ```
 Contract Validation — FAILED
+1 breaking change, 0 warnings
 
-  ✗  orders.created
-       orders-service/OrderCreated vs billing-service/OrderCreatedEvent
-         [CRITICAL] MISSING_FIELD @ amount
-         Field 'amount' is missing in Producer but required in Consumer.
-         Safe plan: send the new field next to the old one, and remove the old one when no consumer reads it.
+✗  orders.created
+
+   orders-service/OrderCreated → billing-service/OrderCreatedEvent
+
+     ✗  Field 'amount' is missing in Producer but required in Consumer.  [MISSING_FIELD]
+        Safe plan: send the new field next to the old one, and remove the old one when no consumer reads it.
 ```
 
 The [safe plan](reference.md#safe-plans) tells who has to deploy first. See the [CLI](reference.md#cli)
