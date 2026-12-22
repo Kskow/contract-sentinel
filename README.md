@@ -1,4 +1,4 @@
-[![PyPI version](https://img.shields.io/pypi/v/contract-warden?label=pypi)](https://pypi.org/project/contract-warden/)
+[![PyPI version](https://img.shields.io/github/v/tag/Kskow/contract-warden?label=pypi)](https://pypi.org/project/contract-warden/)
 [![Python versions](https://img.shields.io/pypi/pyversions/contract-warden?label=python)](https://pypi.org/project/contract-warden/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Kskow/contract-warden/blob/main/LICENSE)
 [![CI](https://github.com/Kskow/contract-warden/actions/workflows/quality.yml/badge.svg)](https://github.com/Kskow/contract-warden/actions/workflows/quality.yml)
