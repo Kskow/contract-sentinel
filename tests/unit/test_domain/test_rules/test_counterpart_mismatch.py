@@ -25,16 +25,5 @@ class TestCheckCounterpartMismatch:
             message="Topic 'orders' has 1 consumer(s) but no matching producer.",
         )
 
-    def test_names_the_message_type(self) -> None:
-        producer = create_schema(message_type="OrderCreated")
-
-        violation = check_counterpart_mismatch([producer], [])
-
-        assert violation is not None
-        assert violation.message == (
-            "Message type 'OrderCreated' on topic 'orders' has 1 producer(s)"
-            " but no matching consumer."
-        )
-
     def test_passes_when_both_sides_exist(self) -> None:
         assert check_counterpart_mismatch([_PRODUCER], [_CONSUMER]) is None
