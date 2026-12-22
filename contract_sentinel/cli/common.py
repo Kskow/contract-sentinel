@@ -14,7 +14,7 @@ Verbose = Annotated[bool, typer.Option("--verbose", help="Also list unchanged / 
 class SentinelGroup(TyperGroup):
     """Prints a SentinelError from any command as one line, instead of a traceback."""
 
-    def invoke(self, ctx: typer.Context) -> None:  # type: ignore[override]
+    def invoke(self, ctx: typer.Context) -> None:  # ty: ignore[incompatible-method-override]
         try:
             super().invoke(ctx)
         except SentinelError as error:

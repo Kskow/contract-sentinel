@@ -53,7 +53,7 @@ def _parse_field(field: fields.Field, role: Role = Role.PRODUCER) -> dict[str, A
 class TestSchemas:
     def test_describes_the_schema_with_its_inherited_fields_and_meta(self) -> None:
         class CommonOrder(Schema):
-            class Meta:
+            class Meta:  # ty: ignore[incompatible-attribute-override]
                 unknown = marshmallow.EXCLUDE
 
             id = fields.Integer(required=True, data_key="orderId")
@@ -256,7 +256,7 @@ class TestTemporalFields:
 
     def test_uses_the_format_in_meta(self) -> None:
         class EventSchema(Schema):
-            class Meta:
+            class Meta:  # ty: ignore[incompatible-attribute-override]
                 datetimeformat = "%Y-%m-%d"
 
             created_at = fields.DateTime()
