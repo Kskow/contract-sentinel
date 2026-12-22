@@ -58,7 +58,7 @@ class TestSchemas:
 
             id = fields.Integer(required=True, data_key="orderId")
 
-        @contract(topic="orders", role=Role.PRODUCER)
+        @contract(topic="orders", role=Role.PRODUCER, message_type="OrderCreated")
         class SpecificOrder(CommonOrder):
             channel = fields.String(allow_none=True)
 
@@ -76,6 +76,7 @@ class TestSchemas:
                 },
                 "unknown": "ignore",
             },
+            "message_type": "OrderCreated",
         }
 
     def test_rejects_a_class_that_is_not_decorated_itself(self) -> None:

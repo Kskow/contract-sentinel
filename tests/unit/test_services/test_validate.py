@@ -28,6 +28,16 @@ class OrderEventSchema(Schema):
     id = fields.Integer()
 
 
+@contract(topic="orders", role=Role.PRODUCER, message_type="OrderCreated")
+class OrderCreatedSchema(Schema):
+    id = fields.Integer()
+
+
+@contract(topic="orders", role=Role.PRODUCER, message_type="OrderCancelled")
+class OrderCancelledSchema(Schema):
+    id = fields.String()
+
+
 @contract(topic="payments", role=Role.CONSUMER)
 class PaymentSchema(Schema):
     id = fields.Integer()
@@ -43,9 +53,15 @@ def _published(
     repository: str = "other-repo",
     topic: str = "orders",
     id_type: FieldType = FieldType.INTEGER,
+    message_type: str | None = None,
 ) -> ContractSchema:
-    id_field = ContractField(id_type)
-    return create_schema({"id": id_field}, topic=topic, role=role, repository=repository)
+    return create_schema(
+        {"id": ContractField(id_type)},
+        topic=topic,
+        role=role,
+        repository=repository,
+        message_type=message_type,
+    )
 
 
 def _store_with_old_format(schema: ContractSchema) -> InMemoryStore:
@@ -96,7 +112,6 @@ class TestValidateContracts:
 
         assert _pair_ids(report) == [
             ("orders", "test-repo/OrderSchema", "test-repo/OrderEventSchema"),
-            ("orders", "test-repo/OrderSchema", "test-repo/OrderEventSchema"),
         ]
         assert report.status is ValidationStatus.PASSED
 
@@ -107,6 +122,18 @@ class TestValidateContracts:
             ("orders", "test-repo/OrderSchema", None),
             ("payments", None, "test-repo/PaymentSchema"),
         ]
+
+    def test_reports_all_message_types_of_a_topic_together(self) -> None:
+        store = InMemoryStore(_published(Role.CONSUMER, message_type="OrderCreated"))
+
+        report = _validate(store, OrderCreatedSchema, OrderCancelledSchema)
+
+        assert [contract_report.topic for contract_report in report.contracts] == ["orders"]
+        assert _pair_ids(report) == [
+            ("orders", "test-repo/OrderCreatedSchema", "other-repo/OrderSchema"),
+            ("orders", "test-repo/OrderCancelledSchema", None),
+        ]
+        assert report.status is ValidationStatus.PASSED
 
     def test_warns_about_a_counterpart_in_another_format(self) -> None:
         store = _store_with_old_format(_published(Role.CONSUMER))

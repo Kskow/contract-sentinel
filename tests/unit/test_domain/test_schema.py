@@ -70,7 +70,7 @@ class TestContractField:
 
 class TestContractSchema:
     def test_writes_and_reads_the_contract_with_its_format_version(self) -> None:
-        schema = create_schema()
+        schema = create_schema(message_type="OrderCreated")
         data = {
             "format_version": 1,
             "topic": "orders",
@@ -78,6 +78,7 @@ class TestContractSchema:
             "repository": "test-repo",
             "class_name": "OrderSchema",
             "payload": {"type": "object", "fields": {}, "unknown": "forbid"},
+            "message_type": "OrderCreated",
         }
 
         assert schema.to_dict() == data
@@ -94,6 +95,34 @@ class TestContractSchema:
             " but this version of contract-warden reads only version 1."
             " Republish it with `contract-warden publish-contracts`."
         )
+
+
+class TestIsCounterpartOf:
+    @pytest.mark.parametrize(
+        ("producer_type", "consumer_type", "expected"),
+        [
+            (None, None, True),
+            ("OrderCreated", None, True),
+            (None, "OrderCreated", True),
+            ("OrderCreated", "OrderCreated", True),
+            ("OrderCreated", "OrderCancelled", False),
+        ],
+    )
+    def test_matches_the_same_message_type_or_none(
+        self, producer_type: str | None, consumer_type: str | None, expected: bool
+    ) -> None:
+        producer = create_schema(message_type=producer_type)
+        consumer = create_schema(message_type=consumer_type, role=Role.CONSUMER)
+
+        assert producer.is_counterpart_of(consumer) is expected
+
+    def test_does_not_match_the_same_role(self) -> None:
+        assert not create_schema().is_counterpart_of(create_schema(repository="other-repo"))
+
+    def test_does_not_match_another_topic(self) -> None:
+        consumer = create_schema(topic="payments", role=Role.CONSUMER)
+
+        assert not create_schema().is_counterpart_of(consumer)
 
 
 class TestContractKey:

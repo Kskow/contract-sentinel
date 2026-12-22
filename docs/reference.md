@@ -113,6 +113,12 @@ enforce `required`, `allow_none` or `OneOf`.
 
 **Marshmallow versions:** 3.18 and later, including 4.
 
+**Message types:** when one topic carries several, name each with
+`@contract(topic="orders", role=Role.PRODUCER, message_type="OrderCreated")`. Only schemas of the same
+type are compared, so spell it the same on both sides. A schema without a `message_type` is compared
+with every type on the topic, which fits a consumer that reads them all with one schema. A type
+nobody reads, or nobody sends, gets a `COUNTERPART_MISMATCH` warning.
+
 **Topics and keys:** a topic may contain `/` but no empty segment; `repository` may not contain `/`.
 Objects in the bucket that are not contract keys are ignored; a contract key holding an unreadable
 contract stops the command with an error naming it.

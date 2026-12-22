@@ -52,6 +52,9 @@ class OrderCreated(Schema):
     amount = fields.Float(required=True)
 ```
 
+A topic with several message types? Add `message_type="OrderCreated"` on both sides
+([how it works](https://github.com/Kskow/contract-warden/blob/main/docs/reference.md#what-gets-compared)).
+
 ```bash
 # with AWS credentials in the environment
 contract-warden publish-contracts   # on merge to main

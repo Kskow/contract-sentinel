@@ -61,6 +61,7 @@ class MarshmallowParser(SchemaParser):
             repository=self._repository,
             class_name=cls.__name__,
             payload=self._parse_schema(cls(), meta.role),
+            message_type=meta.message_type,
         )
 
     def _parse_schema(self, schema: marshmallow.Schema, role: Role) -> ContractField:

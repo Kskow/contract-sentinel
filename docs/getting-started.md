@@ -55,6 +55,9 @@ class OrderCreatedEvent(Schema):
     amount = fields.Float(required=True)
 ```
 
+If the topic carries several message types, add the same `message_type="OrderCreated"` to both; see
+[Message types](reference.md#what-gets-compared).
+
 ## 4. Publish once
 
 ```bash
