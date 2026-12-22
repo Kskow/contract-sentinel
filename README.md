@@ -15,10 +15,10 @@ Contract testing for Python services **without a broker**. Contract Warden reads
 
 1. Mark schemas with `@contract`.
 2. Run two commands in each repository's CI ([example workflow](https://github.com/Kskow/contract-warden/blob/main/docs/getting-started.md#5-add-ci-to-both-repositories)):
-   - **On merge to main**, `publish-contracts` stores its contracts in S3.
    - **On a PR**, `validate-local-contracts` compares its schemas with the other side's published contracts and exits `1` on a breaking change.
+   - **On merge to main**, `publish-contracts` stores its contracts in S3.
 
-![Two services publish their contracts to a shared S3 bucket on merge to main, and validate pull requests against each other's contracts](https://raw.githubusercontent.com/Kskow/contract-warden/main/docs/how-it-works.svg)
+![Each service validates its pull requests against the other's contract in a shared S3 bucket. A breaking change fails the PR; a compatible one passes, and merging to main publishes the service's own contract](https://raw.githubusercontent.com/Kskow/contract-warden/main/docs/how-it-works.svg)
 
 | | Supported | Planned |
 |---|---|---|
