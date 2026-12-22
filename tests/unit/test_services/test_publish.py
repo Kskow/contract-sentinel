@@ -1,7 +1,7 @@
 import pytest
 from marshmallow import Schema, fields
 
-from contract_warden.domain.errors import NoContractsFoundError
+from contract_warden.domain.errors import ConfigurationError, NoContractsFoundError
 from contract_warden.domain.participant import Role, contract
 from contract_warden.domain.schema import ContractField, FieldType
 from contract_warden.factory import get_class_parser
@@ -34,11 +34,19 @@ _ORDER_KEY = "orders/producer/test-repo/OrderSchema.json"
 _EVENT_KEY = "orders/consumer/test-repo/OrderEventSchema.json"
 _RENAMED = create_schema(class_name="OldOrderSchema")
 _RENAMED_KEY = "orders/producer/test-repo/OldOrderSchema.json"
+_GIT_REMOTE_KEY = "git-remotes/test-repo.txt"
 
 
-def _publish(store: InMemoryStore, *classes: type, allow_empty: bool = False) -> PublishReport:
+def _publish(
+    store: InMemoryStore,
+    *classes: type,
+    git_remote: str | None = None,
+    allow_empty: bool = False,
+) -> PublishReport:
     parse = get_class_parser("test-repo")
-    return publish_contracts(store, parse, list(classes), "test-repo", allow_empty=allow_empty)
+    return publish_contracts(
+        store, parse, list(classes), "test-repo", git_remote=git_remote, allow_empty=allow_empty
+    )
 
 
 class TestWriting:
@@ -110,6 +118,31 @@ class TestParsing:
             _publish(store)
 
         assert list(store.files) == [_ORDER_KEY]
+
+
+class TestRepositoryName:
+    def test_the_first_git_repository_to_publish_keeps_the_name(self) -> None:
+        store = InMemoryStore()
+
+        _publish(store, OrderSchema, git_remote="github.com/acme/orders")
+        report = _publish(store, OrderSchema, git_remote="github.com/acme/orders")
+
+        assert store.files[_GIT_REMOTE_KEY] == "github.com/acme/orders"
+        assert report == PublishReport(unchanged=[_ORDER_KEY])
+
+    def test_changes_nothing_when_another_git_repository_uses_the_name(self) -> None:
+        store = InMemoryStore(_RENAMED)
+        store.files[_GIT_REMOTE_KEY] = "github.com/acme/orders"
+
+        with pytest.raises(ConfigurationError) as error:
+            _publish(store, OrderSchema, git_remote="github.com/acme/billing")
+
+        assert str(error.value) == (
+            "repository 'test-repo' is already used by github.com/acme/orders. Choose another name"
+            " for github.com/acme/billing, or delete 'git-remotes/test-repo.txt' from the store if"
+            " the Git repository was renamed."
+        )
+        assert list(store.files) == [_RENAMED_KEY, _GIT_REMOTE_KEY]
 
 
 class TestPruning:

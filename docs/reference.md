@@ -18,6 +18,10 @@ the command with an error.
 
 Contracts are stored as `<s3_prefix>/<topic>/<role>/<repository>/<Class>.json`.
 
+The first Git repository to publish under a `repository` name keeps it: its `origin` remote is saved
+in `<s3_prefix>/git-remotes/<repository>.txt`, and publishing from another one fails. Delete that file
+after renaming the Git repository. Without Git or a remote, nothing is checked.
+
 ### Scanning
 
 The project root is the directory of the `pyproject.toml` with `[tool.contract-warden]`, or the current

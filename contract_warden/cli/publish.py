@@ -2,6 +2,7 @@ from typing import Annotated
 
 import typer
 
+from contract_warden.adapters.git import read_git_remote
 from contract_warden.cli.common import Verbose, load_project_classes
 from contract_warden.config import Config
 from contract_warden.factory import get_class_parser, get_store
@@ -28,6 +29,7 @@ def publish_contracts(
         get_class_parser(repository),
         load_project_classes(config),
         repository,
+        git_remote=read_git_remote(config.root),
         allow_empty=allow_empty,
     )
     _print_report(report, verbose)

@@ -14,7 +14,7 @@ from contract_warden.domain.participant import Role
 from contract_warden.domain.report import PairViolations, ValidationReport
 from contract_warden.domain.rules.engine import validate_contract
 from contract_warden.domain.rules.unsupported_format import unsupported_format_violation
-from contract_warden.domain.schema import ContractKey, ContractSchema
+from contract_warden.domain.schema import GIT_REMOTES_DIRECTORY, ContractKey, ContractSchema
 
 logger = logging.getLogger(__name__)
 
@@ -86,10 +86,10 @@ def _list_contract_keys(store: ContractStore) -> list[ContractKey]:
     contract_keys = []
     for key in sorted(store.list_files()):
         contract_key = ContractKey.parse(key)
-        if contract_key is None:
-            logger.warning("Ignoring '%s' in the store: not a contract.", key)
-        else:
+        if contract_key is not None:
             contract_keys.append(contract_key)
+        elif not key.startswith(GIT_REMOTES_DIRECTORY):
+            logger.warning("Ignoring '%s' in the store: not a contract.", key)
     return contract_keys
 
 

@@ -4,8 +4,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from contract_warden.adapters.contract_store import ContractStore
-from contract_warden.domain.errors import NoContractsFoundError
-from contract_warden.domain.schema import ContractKey, ContractSchema
+from contract_warden.domain.errors import ConfigurationError, NoContractsFoundError
+from contract_warden.domain.schema import GIT_REMOTES_DIRECTORY, ContractKey, ContractSchema
 
 
 class OperationKind(StrEnum):
@@ -37,6 +37,7 @@ def publish_contracts(
     classes: list[type],
     repository: str,
     *,
+    git_remote: str | None = None,
     allow_empty: bool = False,
 ) -> PublishReport:
     """Write the contracts of all local classes, then prune the ones that no longer exist.
@@ -54,6 +55,8 @@ def publish_contracts(
             f" '{repository}' has published. Check `exclude`, or pass --allow-empty to remove them."
         )
 
+    if git_remote is not None:
+        _claim_repository_name(store, repository, git_remote)
     for key, contract in contracts.items():
         _write_contract(store, key, contract, report)
     if not report.failed:
@@ -87,6 +90,19 @@ def _parse_classes(
         contracts[key] = contract
         class_paths[key] = class_path
     return contracts
+
+
+def _claim_repository_name(store: ContractStore, repository: str, git_remote: str) -> None:
+    """Raise when another Git repository uses the name: each would remove the other's contracts."""
+    key = f"{GIT_REMOTES_DIRECTORY}{repository}.txt"
+    owner = store.get_file(key)
+    if owner is None:
+        store.put_file(key, git_remote)
+    elif owner != git_remote:
+        raise ConfigurationError(
+            f"repository '{repository}' is already used by {owner}. Choose another name for"
+            f" {git_remote}, or delete '{key}' from the store if the Git repository was renamed."
+        )
 
 
 def _write_contract(
