@@ -5,6 +5,7 @@ from contract_warden.domain.schema import ContractField, FieldType
 
 _INTEGER = ContractField(FieldType.INTEGER)
 _NUMBER = ContractField(FieldType.NUMBER)
+_NUMBER_IN_A_STRING = ContractField(FieldType.STRING, numeric_type=FieldType.NUMBER)
 _UNTYPED = ContractField(FieldType.ANY)
 
 
@@ -23,6 +24,16 @@ class TestCheckTypeMismatch:
         text = ContractField(FieldType.STRING)
 
         assert check_type_mismatch("id", text, _NUMBER) is not None
+
+    def test_fails_when_producer_sends_a_number_in_a_string_and_consumer_reads_an_integer(
+        self,
+    ) -> None:
+        assert check_type_mismatch("id", _NUMBER_IN_A_STRING, _INTEGER) is not None
+
+    def test_passes_when_producer_sends_a_number_in_a_string_and_consumer_reads_a_number(
+        self,
+    ) -> None:
+        assert check_type_mismatch("id", _NUMBER_IN_A_STRING, _NUMBER) is None
 
     def test_passes_when_producer_sends_an_integer_and_consumer_reads_a_number(self) -> None:
         assert check_type_mismatch("id", _INTEGER, _NUMBER) is None

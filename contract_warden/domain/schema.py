@@ -74,6 +74,7 @@ class ContractField:
     fields, unknown — properties of a fixed-schema object, and what happens to undeclared ones.
     items           — item of an array.
     values          — value of a map.
+    numeric_type    — type of the number a string holds, as in "12.50".
 
     An object with neither ``fields`` nor ``values`` is an open map that accepts anything.
     """
@@ -87,6 +88,7 @@ class ContractField:
     items: ContractField | None = None
     values: ContractField | None = None
     temporal: TemporalFormat | None = None
+    numeric_type: FieldType | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return dataclasses.asdict(self, dict_factory=_drop_unset)
@@ -109,6 +111,8 @@ class ContractField:
             field.values = cls.from_dict(data["values"])
         if "temporal" in data:
             field.temporal = TemporalFormat.from_dict(data["temporal"])
+        if "numeric_type" in data:
+            field.numeric_type = FieldType(data["numeric_type"])
         return field
 
 

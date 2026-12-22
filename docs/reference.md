@@ -65,8 +65,9 @@ Contracts describe what crosses the wire: producers leave out `load_only` fields
 
 - Wire name (`data_key` if set)
 - JSON type: `string`, `integer`, `number`, `boolean`, `array`, `object`. Types follow the wire
-  format: `UUID`, `Email`, dates and `as_string=True` numbers are `string`;
-  `DateTime(format="timestamp")` is `number`. A producer `integer` satisfies a consumer `number`.
+  format: `UUID`, `Email` and dates are `string`; `DateTime(format="timestamp")` is `number`. A
+  producer `integer` satisfies a consumer `number`. A number sent with `as_string=True` can be read
+  as a `string` or as a number.
 - Object shape — open map (`Dict()`), typed map (`Dict(values=…)`) or fixed object (`Nested`): the
   producer may not be looser than the consumer
 - Required and nullable. A producer field with a `dump_default` counts as required: `dump()` always
@@ -80,7 +81,7 @@ Contracts describe what crosses the wire: producers leave out `load_only` fields
   given a timezone. A plain producer `DateTime` against either is a warning.
 
 **Not compared:** other validators (`Length`, `Range`, `Regexp`, …), `Email` / `URL` formats,
-defaults, and schema hooks.
+`Integer(strict=True)`, defaults, and schema hooks.
 
 **Type `any`, with a warning:** `Tuple`, `Method`, `Function`, `Raw`, `Constant`, `TimeDelta`,
 `Pluck`, custom fields, and `Enum(by_value=True)` with mixed value types. Their presence, `required`

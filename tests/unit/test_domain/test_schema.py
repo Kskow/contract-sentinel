@@ -34,6 +34,7 @@ class TestContractField:
                 "scores": ContractField(FieldType.OBJECT, values=ContractField(FieldType.NUMBER)),
                 "created_at": ContractField(FieldType.STRING, temporal=created_at),
                 "birthday": ContractField(FieldType.STRING, temporal=birthday),
+                "price": ContractField(FieldType.STRING, numeric_type=FieldType.NUMBER),
             },
             unknown=UnknownFieldBehaviour.IGNORE,
         )
@@ -53,6 +54,7 @@ class TestContractField:
                     "type": "string",
                     "temporal": {"kind": "date", "format": "iso"},
                 },
+                "price": {"type": "string", "numeric_type": "number"},
             },
             "unknown": "ignore",
         }
