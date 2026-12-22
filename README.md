@@ -1,6 +1,6 @@
 [![PyPI version](https://img.shields.io/pypi/v/contract-warden)](https://pypi.org/project/contract-warden/)
 [![Python versions](https://img.shields.io/pypi/pyversions/contract-warden)](https://pypi.org/project/contract-warden/)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Kskow/contract-warden/blob/main/LICENSE)
 [![CI](https://github.com/Kskow/contract-warden/actions/workflows/quality.yml/badge.svg)](https://github.com/Kskow/contract-warden/actions/workflows/quality.yml)
 
 # Contract Warden
@@ -57,6 +57,6 @@ contract-warden validate-local-contracts   # on pull requests
 
 ## Documentation
 
-- [Getting started](docs/getting-started.md) — two repositories, permissions and CI
-- [Reference](docs/reference.md) — configuration, CLI, what gets compared
-- [Contributing](contributors/contributing.md) — local setup and how to add rules, parsers or stores
+- [Getting started](https://github.com/Kskow/contract-warden/blob/main/docs/getting-started.md) — two repositories, permissions and CI
+- [Reference](https://github.com/Kskow/contract-warden/blob/main/docs/reference.md) — configuration, CLI, what gets compared
+- [Contributing](https://github.com/Kskow/contract-warden/blob/main/contributors/contributing.md) — local setup and how to add rules, parsers or stores
