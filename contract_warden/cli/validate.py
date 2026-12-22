@@ -4,9 +4,14 @@ import typer
 
 from contract_warden.cli.common import Verbose, load_project_classes
 from contract_warden.config import Config
-from contract_warden.domain.report import PairViolations, ValidationReport, ValidationStatus
+from contract_warden.domain.report import (
+    ContractReport,
+    PairViolations,
+    ValidationReport,
+    ValidationStatus,
+)
 from contract_warden.domain.rules.safe_plan import get_safe_plan
-from contract_warden.domain.rules.violation import Severity
+from contract_warden.domain.rules.violation import Severity, Violation
 from contract_warden.factory import get_class_parser, get_store
 from contract_warden.services import validate as validate_service
 
@@ -15,6 +20,13 @@ Markdown = Annotated[
     bool,
     typer.Option("--markdown", help="Format output as Markdown for use as a PR comment."),
 ]
+
+_ICONS = {
+    ValidationStatus.PASSED: ("✓", typer.colors.GREEN, "✅"),
+    ValidationStatus.FAILED: ("✗", typer.colors.RED, "❌"),
+    Severity.CRITICAL: ("✗", typer.colors.RED, "❌"),
+    Severity.WARNING: ("!", typer.colors.YELLOW, "⚠️"),
+}
 
 
 def validate_contracts(
@@ -50,41 +62,72 @@ def print_validation_report(
 
     Breaking changes come with a safe plan for *repository*, the side that changed.
     """
-    title = f"Contract Validation — {report.status}"
-    lines = ["", _colour(title, report.status, markdown), ""]
-
+    blocks = [_format_title(report, markdown)]
     for contract in report.contracts:
-        has_violations = any(pair.violations for pair in contract.pairs)
-        if not has_violations and not verbose:
+        pairs = [pair for pair in contract.pairs if pair.violations or verbose]
+        if not pairs:
             continue
-        icon = "✗" if contract.status is ValidationStatus.FAILED else "✓"
-        lines.append(_colour(f"  {icon}  {contract.topic}", contract.status, markdown))
-
-        for pair in contract.pairs:
-            if pair.violations or verbose:
-                lines.append(f"       {_pair_title(pair)}")
+        blocks.append(_format_topic(contract, markdown))
+        for pair in pairs:
+            blocks.append(_format_pair(pair, markdown))
             for violation in pair.violations:
-                location = f" @ {violation.field_path}" if violation.field_path else ""
-                lines.append(f"         [{violation.severity}] {violation.rule}{location}")
-                lines.append(f"         {violation.message}")
-                if violation.severity is Severity.CRITICAL:
-                    producer_changed = str(pair.producer_id).startswith(f"{repository}/")
-                    plan = get_safe_plan(violation.rule, producer_changed=producer_changed)
-                    lines.append(f"         Safe plan: {plan}")
+                blocks.append(_format_violation(violation, pair, repository, markdown))
 
-    _print_lines([*lines, ""], markdown)
+    text = "\n\n".join(blocks)
+    typer.echo(f"\n{text}\n")
 
 
-def _pair_title(pair: PairViolations) -> str:
-    return f"{pair.producer_id or '(none)'} vs {pair.consumer_id or '(none)'}"
+def _format_title(report: ValidationReport, markdown: bool) -> str:
+    breaking_changes = 0
+    warnings = 0
+    for contract in report.contracts:
+        for pair in contract.pairs:
+            breaking_changes += len(pair.critical_violations)
+            warnings += len(pair.violations) - len(pair.critical_violations)
+    totals = f"{_count(breaking_changes, 'breaking change')}, {_count(warnings, 'warning')}"
+
+    _, colour, emoji = _ICONS[report.status]
+    if markdown:
+        return f"### {emoji} Contract validation {report.status.lower()}\n{totals}"
+    title = typer.style(f"Contract Validation — {report.status}", fg=colour)
+    return f"{title}\n{totals}"
 
 
-def _colour(text: str, status: ValidationStatus, markdown: bool) -> str:
-    if status is ValidationStatus.FAILED and not markdown:
-        return typer.style(text, fg=typer.colors.RED)
-    return text
+def _format_topic(contract: ContractReport, markdown: bool) -> str:
+    icon = _icon(contract.status, markdown)
+    if markdown:
+        return f"#### {icon} {contract.topic}"
+    return f"{icon}  {typer.style(contract.topic, bold=True)}"
 
 
-def _print_lines(lines: list[str], markdown: bool) -> None:
-    text = "\n".join(lines)
-    typer.echo(f"```\n{text}\n```\n" if markdown else text)
+def _format_pair(pair: PairViolations, markdown: bool) -> str:
+    present_ids = [schema_id for schema_id in [pair.producer_id, pair.consumer_id] if schema_id]
+    title = " → ".join(present_ids)
+    return f"**{title}**" if markdown else f"   {title}"
+
+
+def _format_violation(
+    violation: Violation, pair: PairViolations, repository: str, markdown: bool
+) -> str:
+    icon = _icon(violation.severity, markdown)
+    if markdown:
+        text = f"- {icon} {violation.message} `{violation.rule}`"
+    else:
+        rule = typer.style(f"[{violation.rule}]", fg=typer.colors.BRIGHT_BLACK)
+        text = f"     {icon}  {violation.message}  {rule}"
+
+    if violation.severity is not Severity.CRITICAL:
+        return text
+    producer_changed = str(pair.producer_id).startswith(f"{repository}/")
+    plan = get_safe_plan(violation.rule, producer_changed=producer_changed)
+    plan_title = "  - **Safe plan:**" if markdown else "        Safe plan:"
+    return f"{text}\n{plan_title} {plan}"
+
+
+def _icon(result: ValidationStatus | Severity, markdown: bool) -> str:
+    symbol, colour, emoji = _ICONS[result]
+    return emoji if markdown else typer.style(symbol, fg=colour)
+
+
+def _count(number: int, noun: str) -> str:
+    return f"{number} {noun}" if number == 1 else f"{number} {noun}s"
