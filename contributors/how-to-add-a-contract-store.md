@@ -8,8 +8,6 @@ place that imports a cloud SDK.
 `contract_sentinel/adapters/<provider>_contract_store.py`:
 
 ```python
-from __future__ import annotations
-
 from contract_sentinel.adapters.contract_store import ContractStore
 
 
@@ -23,7 +21,7 @@ class MyProviderContractStore(ContractStore):
 
     def get_file(self, key: str) -> str | None: ...
     def put_file(self, key: str, content: str) -> None: ...
-    def list_files(self, prefix: str) -> list[str]: ...
+    def list_files(self) -> list[str]: ...
     def delete_file(self, key: str) -> None: ...
 ```
 
@@ -31,7 +29,7 @@ Rules every store follows:
 
 - Keys in and out are relative; the store adds its own prefix.
 - `get_file` returns `None` for a missing key; `delete_file` on a missing key does nothing.
-- `list_files` returns every key under the prefix, in any order.
+- `list_files` returns every key of the store, in any order.
 - SDK failures (credentials, missing bucket, denied request) are raised as `ContractStoreError`, so
   the CLI prints one line instead of a traceback. `S3ContractStore` shows how.
 
@@ -39,7 +37,7 @@ Rules every store follows:
 
 - `config.py`: add a `StoreBackend` member. Its value is what users set as `store` /
   `SENTINEL_STORE`; `Config.load()` rejects anything else.
-- `factory.py`: add a `case` to `get_store()` that imports the store lazily and turns an
+- `factory.py`: add a `case` to `get_store()` that creates the store and turns an
   `ImportError` into `MissingDependencyError`, like the S3 branch.
 - `pyproject.toml`: add the SDK as an optional extra and to `all`.
 

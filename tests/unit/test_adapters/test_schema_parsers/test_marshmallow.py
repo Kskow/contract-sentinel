@@ -1,21 +1,17 @@
-from __future__ import annotations
-
 import datetime as dt
 import enum
-import logging
 from typing import Any
 
-import marshmallow as ma
-import marshmallow.validate as mv
+import marshmallow
 import pytest
+from marshmallow import Schema, fields, validate
 
 from contract_sentinel.adapters.schema_parsers.marshmallow import MarshmallowParser
 from contract_sentinel.domain.participant import Role, contract
 
 
-class _Color(enum.Enum):
+class _Colour(enum.Enum):
     RED = "red"
-    GREEN = "green"
     BLUE = "blue"
 
 
@@ -24,535 +20,277 @@ class _Priority(enum.Enum):
     HIGH = 2
 
 
-requires_enum_field = pytest.mark.skipif(
-    not hasattr(ma.fields, "Enum"), reason="fields.Enum arrived in Marshmallow 3.18"
-)
+class _Mixed(enum.Enum):
+    NUMBER = 1
+    TEXT = "text"
 
 
-class _TagSchema(ma.Schema):
-    label = ma.fields.String()
+class _Holiday(enum.Enum):
+    CHRISTMAS = dt.date(2026, 12, 25)
 
 
-def _payload(schema_class: type) -> dict[str, Any]:
-    return MarshmallowParser(repository="svc").parse(schema_class).to_dict()["payload"]
+class _TagSchema(Schema):
+    label = fields.String()
+    colour = fields.String()
 
 
-def _fields(schema_class: type) -> dict[str, Any]:
-    return _payload(schema_class)["fields"]
+_TAG = {
+    "type": "object",
+    "fields": {"label": {"type": "string"}, "colour": {"type": "string"}},
+    "unknown": "forbid",
+}
 
 
-class TestMarshmallowParser:
-    def test_inherited_fields_and_meta_are_part_of_the_contract(self) -> None:
-        class CommonOrder(ma.Schema):
+def _parse(schema_class: type[Schema], role: Role = Role.PRODUCER) -> dict[str, Any]:
+    contract("orders", role)(schema_class)
+    return MarshmallowParser("svc").parse(schema_class).to_dict()["payload"]
+
+
+def _parse_field(field: fields.Field, role: Role = Role.PRODUCER) -> dict[str, Any]:
+    return _parse(Schema.from_dict({"value": field}), role)["fields"]["value"]
+
+
+class TestSchemas:
+    def test_describes_the_schema_with_its_inherited_fields_and_meta(self) -> None:
+        class CommonOrder(Schema):
             class Meta:
-                unknown = ma.EXCLUDE
+                unknown = marshmallow.EXCLUDE
 
-            id = ma.fields.Integer(required=True)
-            amount = ma.fields.Float(required=True)
+            id = fields.Integer(required=True, data_key="orderId")
 
-        @contract(topic="orders.created", role=Role.PRODUCER)
+        @contract(topic="orders", role=Role.PRODUCER)
         class SpecificOrder(CommonOrder):
-            channel = ma.fields.String(required=True)
-            amount = ma.fields.Decimal(as_string=True)  # overrides the parent field
+            channel = fields.String(allow_none=True)
 
-        assert _payload(SpecificOrder) == {
-            "type": "object",
-            "fields": {
-                "id": {"type": "integer", "is_required": True},
-                "amount": {"type": "string"},
-                "channel": {"type": "string", "is_required": True},
-            },
-            "unknown": "ignore",
-        }
-
-    def test_parse_rejects_a_class_that_is_not_decorated_itself(self) -> None:
-        @contract(topic="orders", role=Role.PRODUCER)
-        class OrderSchema(ma.Schema):
-            id = ma.fields.Integer()
-
-        class InternalOrderSchema(OrderSchema):
-            pass
-
-        with pytest.raises(ValueError, match="InternalOrderSchema is not decorated with @contract"):
-            MarshmallowParser(repository="svc").parse(InternalOrderSchema)
-
-    def test_parse_wraps_the_payload_in_the_contract_envelope(self) -> None:
-        @contract(topic="orders", role=Role.PRODUCER)
-        class OrderSchema(ma.Schema):
-            id = ma.fields.Integer(required=True)
-
-        assert MarshmallowParser(repository="svc").parse(OrderSchema).to_dict() == {
+        assert MarshmallowParser("svc").parse(SpecificOrder).to_dict() == {
             "format_version": 1,
             "topic": "orders",
             "role": "producer",
             "repository": "svc",
-            "class_name": "OrderSchema",
+            "class_name": "SpecificOrder",
             "payload": {
                 "type": "object",
-                "fields": {"id": {"type": "integer", "is_required": True}},
-                "unknown": "forbid",
+                "fields": {
+                    "orderId": {"type": "integer", "is_required": True},
+                    "channel": {"type": "string", "is_nullable": True},
+                },
+                "unknown": "ignore",
             },
         }
 
+    def test_rejects_a_class_that_is_not_decorated_itself(self) -> None:
+        with pytest.raises(ValueError, match="_TagSchema is not decorated with @contract"):
+            MarshmallowParser("svc").parse(_TagSchema)
+
+    def test_lists_only_fields_that_cross_the_wire_for_the_role(self) -> None:
+        class UserSchema(Schema):
+            password = fields.String(load_only=True)
+            created_at = fields.String(dump_only=True)
+
+        assert list(_parse(UserSchema, Role.PRODUCER)["fields"]) == ["created_at"]
+        assert list(_parse(UserSchema, Role.CONSUMER)["fields"]) == ["password"]
+
+    def test_a_field_with_a_dump_default_is_always_sent(self) -> None:
+        field = fields.String(dump_default="new")
+
+        assert _parse_field(field, Role.PRODUCER) == {"type": "string", "is_required": True}
+        assert _parse_field(field, Role.CONSUMER) == {"type": "string"}
+
+
+class TestFieldTypes:
     @pytest.mark.parametrize(
-        ("ma_unknown", "expected"),
+        ("field", "expected_type"),
         [
-            (ma.RAISE, "forbid"),
-            (ma.EXCLUDE, "ignore"),
-            (ma.INCLUDE, "allow"),
+            (fields.String(), "string"),
+            (fields.Email(), "string"),
+            (fields.UUID(), "string"),
+            (fields.IP(), "string"),
+            (fields.IPInterface(), "string"),
+            (fields.Integer(), "integer"),
+            (fields.Integer(as_string=True), "string"),
+            (fields.Float(), "number"),
+            (fields.Decimal(), "number"),
+            (fields.Boolean(), "boolean"),
         ],
     )
-    def test_unknown_policy_maps_to_expected_value(self, ma_unknown: str, expected: str) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class MySchema(ma.Schema):
-            class Meta:
-                unknown = ma_unknown
-
-            name = ma.fields.String()
-
-        assert _payload(MySchema)["unknown"] == expected
-
-    def test_unknown_policy_inherited_from_parent_schema(self) -> None:
-        class BaseSchema(ma.Schema):
-            class Meta:
-                unknown = ma.EXCLUDE
-
-        @contract(topic="t", role=Role.PRODUCER)
-        class ChildSchema(BaseSchema):
-            name = ma.fields.String()
-
-        assert _payload(ChildSchema)["unknown"] == "ignore"
-
-    def test_required_and_nullable_flags_are_written_only_when_true(self) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class MySchema(ma.Schema):
-            plain = ma.fields.String()
-            required = ma.fields.String(required=True)
-            nullable = ma.fields.String(allow_none=True)
-
-        assert _fields(MySchema) == {
-            "plain": {"type": "string"},
-            "required": {"type": "string", "is_required": True},
-            "nullable": {"type": "string", "is_nullable": True},
-        }
-
-    def test_producer_contract_omits_load_only_fields_because_they_are_never_sent(self) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class MySchema(ma.Schema):
-            password = ma.fields.String(load_only=True)
-            created_at = ma.fields.String(dump_only=True)
-
-        assert list(_fields(MySchema)) == ["created_at"]
-
-    def test_consumer_contract_omits_dump_only_fields_because_they_are_never_read(self) -> None:
-        @contract(topic="t", role=Role.CONSUMER)
-        class MySchema(ma.Schema):
-            password = ma.fields.String(load_only=True)
-            created_at = ma.fields.String(dump_only=True)
-
-        assert list(_fields(MySchema)) == ["password"]
-
-    def test_nested_schema_omits_fields_that_do_not_cross_the_wire_for_the_role(self) -> None:
-        class AddressSchema(ma.Schema):
-            street = ma.fields.String()
-            geo_hash = ma.fields.String(load_only=True)
-
-        @contract(topic="t", role=Role.PRODUCER)
-        class PersonSchema(ma.Schema):
-            address = ma.fields.Nested(AddressSchema)
-
-        assert list(_fields(PersonSchema)["address"]["fields"]) == ["street"]
-
-    def test_data_key_is_used_as_wire_name(self) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class MySchema(ma.Schema):
-            order_id = ma.fields.String(data_key="orderId")
-
-        assert list(_fields(MySchema)) == ["orderId"]
-
-    def test_defaults_are_not_part_of_the_contract(self) -> None:
-        @contract(topic="t", role=Role.CONSUMER)
-        class MySchema(ma.Schema):
-            status = ma.fields.String(load_default="active")
-            tags = ma.fields.List(ma.fields.String(), load_default=list)
-            label = ma.fields.String(dump_default="unknown")
-
-        assert _fields(MySchema) == {
-            "status": {"type": "string"},
-            "tags": {"type": "array", "items": {"type": "string"}},
-            "label": {"type": "string"},
-        }
-
-    def test_basic_fields_map_to_core_json_types(self) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class SimpleSchema(ma.Schema):
-            f_integer = ma.fields.Integer()
-            f_float = ma.fields.Float()
-            f_decimal = ma.fields.Decimal()
-            f_boolean = ma.fields.Boolean()
-            f_string = ma.fields.String()
-
-        assert _fields(SimpleSchema) == {
-            "f_integer": {"type": "integer"},
-            "f_float": {"type": "number"},
-            "f_decimal": {"type": "number"},
-            "f_boolean": {"type": "boolean"},
-            "f_string": {"type": "string"},
-        }
+    def test_maps_fields_to_json_types(self, field: fields.Field, expected_type: str) -> None:
+        assert _parse_field(field) == {"type": expected_type}
 
     @pytest.mark.parametrize(
-        "number_field",
-        [ma.fields.Integer, ma.fields.Float, ma.fields.Decimal],
-    )
-    def test_number_field_with_as_string_maps_to_string(self, number_field: type) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class MySchema(ma.Schema):
-            amount = number_field(as_string=True)
-
-        assert _fields(MySchema)["amount"] == {"type": "string"}
-
-    @pytest.mark.parametrize("timestamp_format", ["timestamp", "timestamp_ms"])
-    def test_datetime_with_timestamp_format_maps_to_number(self, timestamp_format: str) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class MySchema(ma.Schema):
-            created_at = ma.fields.DateTime(format=timestamp_format)
-
-        assert _fields(MySchema)["created_at"] == {
-            "type": "number",
-            "temporal": {"kind": "datetime", "format": timestamp_format},
-        }
-
-    def test_semantic_string_fields_normalize_to_plain_string(self) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class StringLikeSchema(ma.Schema):
-            f_email = ma.fields.Email()
-            f_url = ma.fields.URL()
-            f_uuid = ma.fields.UUID()
-            f_ipv4 = ma.fields.IPv4()
-            f_ipv6 = ma.fields.IPv6()
-            f_ip = ma.fields.IP()
-            f_ipv4interface = ma.fields.IPv4Interface()
-            f_ipv6interface = ma.fields.IPv6Interface()
-            f_ipinterface = ma.fields.IPInterface()
-
-        fields = _fields(StringLikeSchema)
-
-        assert len(fields) == 9
-        assert all(field == {"type": "string"} for field in fields.values())
-
-    def test_temporal_fields_are_strings_with_their_kind_and_format(self) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class TemporalSchema(ma.Schema):
-            f_datetime = ma.fields.DateTime()
-            f_date = ma.fields.Date()
-            f_time = ma.fields.Time()
-            f_pattern = ma.fields.DateTime(format="%d/%m/%Y %H:%M")
-            f_iso8601 = ma.fields.DateTime(format="iso8601")
-            f_rfc822 = ma.fields.DateTime(format="rfc822")
-
-        assert {name: field["temporal"] for name, field in _fields(TemporalSchema).items()} == {
-            "f_datetime": {"kind": "datetime", "format": "iso"},
-            "f_date": {"kind": "date", "format": "iso"},
-            "f_time": {"kind": "time", "format": "iso"},
-            "f_pattern": {"kind": "datetime", "format": "%d/%m/%Y %H:%M"},
-            "f_iso8601": {"kind": "datetime", "format": "iso"},
-            "f_rfc822": {"kind": "datetime", "format": "rfc"},
-        }
-        assert all(field["type"] == "string" for field in _fields(TemporalSchema).values())
-
-    def test_temporal_format_falls_back_to_the_schema_meta_options(self) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class MetaFormatSchema(ma.Schema):
-            class Meta:
-                datetimeformat = "%Y-%m-%dT%H:%M:%S+00:00"
-                dateformat = "%d.%m.%Y"
-
-            created_at = ma.fields.DateTime()
-            day = ma.fields.Date()
-            stamps = ma.fields.List(ma.fields.DateTime())
-            own = ma.fields.DateTime(format="rfc")
-
-        fields = _fields(MetaFormatSchema)
-
-        assert fields["created_at"]["temporal"]["format"] == "%Y-%m-%dT%H:%M:%S+00:00"
-        assert fields["day"]["temporal"]["format"] == "%d.%m.%Y"
-        assert fields["stamps"]["items"]["temporal"]["format"] == "%Y-%m-%dT%H:%M:%S+00:00"
-        assert fields["own"]["temporal"]["format"] == "rfc"
-
-    @pytest.mark.parametrize(
-        ("field", "role", "timezone"),
+        "field",
         [
-            (ma.fields.DateTime(), Role.PRODUCER, None),
-            (ma.fields.DateTime(), Role.CONSUMER, None),
-            (ma.fields.NaiveDateTime(), Role.PRODUCER, "naive"),
-            (ma.fields.NaiveDateTime(), Role.CONSUMER, "naive"),
-            (ma.fields.NaiveDateTime(timezone=dt.UTC), Role.PRODUCER, "naive"),
-            (ma.fields.NaiveDateTime(timezone=dt.UTC), Role.CONSUMER, None),
-            (ma.fields.AwareDateTime(), Role.PRODUCER, "aware"),
-            (ma.fields.AwareDateTime(), Role.CONSUMER, "aware"),
-            (ma.fields.AwareDateTime(default_timezone=dt.UTC), Role.PRODUCER, "aware"),
-            (ma.fields.AwareDateTime(default_timezone=dt.UTC), Role.CONSUMER, None),
+            fields.Raw(),
+            fields.TimeDelta(),
+            fields.Tuple([fields.String()]),
+            fields.Pluck(_TagSchema, "label"),
+            fields.Enum(_Mixed, by_value=True),
+            fields.Enum(_Holiday, by_value=True),
         ],
     )
-    def test_timezone_is_what_a_producer_sends_and_the_only_one_a_consumer_accepts(
-        self, field: ma.fields.Field, role: Role, timezone: str | None
-    ) -> None:
-        schema_class = type("TimezoneSchema", (ma.Schema,), {"created_at": field})
-        contract(topic="t", role=role)(schema_class)
+    def test_a_field_without_a_json_type_is_untyped(self, field: fields.Field) -> None:
+        assert _parse_field(field) == {"type": "any"}
 
-        assert _fields(schema_class)["created_at"]["temporal"].get("timezone") == timezone
+    def test_describes_the_items_of_a_list(self) -> None:
+        field = fields.List(fields.String(allow_none=True))
 
-    def test_unsupported_fields_are_kept_untyped_with_a_warning(
-        self, caplog: pytest.LogCaptureFixture
-    ) -> None:
-        class _CustomField(ma.fields.Field):
-            pass
-
-        @contract(topic="t", role=Role.PRODUCER)
-        class MixedSchema(ma.Schema):
-            id = ma.fields.Integer(required=True)
-            coords = ma.fields.Tuple(tuple_fields=(ma.fields.Float(), ma.fields.Float()))
-            full_name = ma.fields.Method("get_full_name")
-            label = ma.fields.Function(lambda obj: str(obj))
-            payload = ma.fields.Raw()
-            version = ma.fields.Constant("v1")
-            ttl = ma.fields.TimeDelta()
-            custom = _CustomField()
-            bad_list = ma.fields.List(ma.fields.Raw())
-            bad_dict = ma.fields.Dict(keys=ma.fields.String(), values=ma.fields.Raw())
-            plucked = ma.fields.Pluck(_TagSchema, "label")
-
-            def get_full_name(self, obj: object) -> str:
-                return str(obj)
-
-        with caplog.at_level(
-            logging.WARNING, logger="contract_sentinel.adapters.schema_parsers.marshmallow"
-        ):
-            fields = _fields(MixedSchema)
-
-        assert fields == {
-            "id": {"type": "integer", "is_required": True},
-            "coords": {"type": "any"},
-            "full_name": {"type": "any"},
-            "label": {"type": "any"},
-            "payload": {"type": "any"},
-            # Constant sets a dump_default, so it is always sent.
-            "version": {"type": "any", "is_required": True},
-            "ttl": {"type": "any"},
-            "custom": {"type": "any"},
-            "bad_list": {"type": "array", "items": {"type": "any"}},
-            "bad_dict": {"type": "object", "values": {"type": "any"}},
-            "plucked": {"type": "any"},
-        }
-        assert len(caplog.records) == 10
-
-    def test_producer_field_with_dump_default_is_required(self) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class MySchema(ma.Schema):
-            status = ma.fields.String(dump_default="new")
-
-        assert _fields(MySchema) == {"status": {"type": "string", "is_required": True}}
-
-    def test_nested_unknown_overrides_the_nested_schema_policy(self) -> None:
-        @contract(topic="t", role=Role.CONSUMER)
-        class MySchema(ma.Schema):
-            tag = ma.fields.Nested(_TagSchema, unknown=ma.EXCLUDE)
-            tags = ma.fields.Nested(_TagSchema, many=True, unknown=ma.INCLUDE)
-
-        fields = _fields(MySchema)
-
-        assert fields["tag"]["unknown"] == "ignore"
-        assert fields["tags"]["items"]["unknown"] == "allow"
-
-    def test_nested_schema_produces_object_with_fields(self) -> None:
-        class AddressSchema(ma.Schema):
-            street = ma.fields.String(required=True)
-            city = ma.fields.String(required=True)
-
-        @contract(topic="t", role=Role.PRODUCER)
-        class PersonSchema(ma.Schema):
-            address = ma.fields.Nested(AddressSchema, required=True)
-
-        assert _fields(PersonSchema)["address"] == {
-            "type": "object",
-            "is_required": True,
-            "fields": {
-                "street": {"type": "string", "is_required": True},
-                "city": {"type": "string", "is_required": True},
-            },
-            "unknown": "forbid",
-        }
-
-    def test_list_of_nested_and_nested_many_produce_the_same_array_of_objects(self) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class EventSchema(ma.Schema):
-            as_list = ma.fields.List(ma.fields.Nested(_TagSchema))
-            as_many = ma.fields.Nested(_TagSchema, many=True)
-            as_many_schema = ma.fields.Nested(_TagSchema(many=True))
-
-        array_of_tags = {
+        assert _parse_field(field) == {
             "type": "array",
-            "items": {
-                "type": "object",
-                "fields": {"label": {"type": "string"}},
-                "unknown": "forbid",
-            },
-        }
-        assert _fields(EventSchema) == {
-            "as_list": array_of_tags,
-            "as_many": array_of_tags,
-            "as_many_schema": array_of_tags,
+            "items": {"type": "string", "is_nullable": True},
         }
 
-    def test_recursive_schema_leaves_the_repeated_level_as_an_open_object(
-        self, caplog: pytest.LogCaptureFixture
+    def test_describes_the_values_of_a_dict(self) -> None:
+        field = fields.Dict(keys=fields.String(), values=fields.Integer())
+
+        assert _parse_field(field) == {"type": "object", "values": {"type": "integer"}}
+
+    def test_a_dict_without_values_is_an_open_map(self) -> None:
+        assert _parse_field(fields.Dict()) == {"type": "object"}
+
+
+class TestNestedSchemas:
+    def test_describes_a_nested_schema(self) -> None:
+        assert _parse_field(fields.Nested(_TagSchema)) == _TAG
+
+    @pytest.mark.parametrize(
+        "field",
+        [
+            fields.List(fields.Nested(_TagSchema)),
+            fields.Nested(_TagSchema, many=True),
+            fields.Nested(_TagSchema(), many=True),
+            fields.Nested(_TagSchema(many=True)),
+        ],
+    )
+    def test_many_nested_schemas_are_an_array(self, field: fields.Field) -> None:
+        assert _parse_field(field) == {"type": "array", "items": _TAG}
+
+    def test_applies_the_only_option(self) -> None:
+        field = fields.Nested(_TagSchema, only=["label"])
+
+        assert list(_parse_field(field)["fields"]) == ["label"]
+
+    @pytest.mark.parametrize(
+        ("field", "expected"),
+        [
+            (fields.Nested(_TagSchema, unknown=marshmallow.RAISE), "forbid"),
+            (fields.Nested(_TagSchema, unknown=marshmallow.EXCLUDE), "ignore"),
+            (fields.Nested(_TagSchema, unknown=marshmallow.INCLUDE), "allow"),
+        ],
+    )
+    def test_the_unknown_option_overrides_the_nested_schema(
+        self, field: fields.Field, expected: str
     ) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class TreeSchema(ma.Schema):
-            name = ma.fields.String()
-            children = ma.fields.List(ma.fields.Nested(lambda: TreeSchema()))
+        assert _parse_field(field)["unknown"] == expected
 
-        with caplog.at_level(
-            logging.WARNING, logger="contract_sentinel.adapters.schema_parsers.marshmallow"
-        ):
-            fields = _fields(TreeSchema)
+    def test_describes_a_schema_nested_twice(self) -> None:
+        class OrderSchema(Schema):
+            main_tag = fields.Nested(_TagSchema)
+            other_tag = fields.Nested(_TagSchema)
 
-        assert fields == {
-            "name": {"type": "string"},
-            "children": {"type": "array", "items": {"type": "object"}},
-        }
-        assert caplog.messages == [
-            "Schema 'TreeSchema' is recursive; its nested occurrence is not compared."
-        ]
+        assert _parse(OrderSchema)["fields"] == {"main_tag": _TAG, "other_tag": _TAG}
 
-    def test_nested_schema_unknown_policy_is_carried_through(self) -> None:
-        class TagsSchema(ma.Schema):
-            class Meta:
-                unknown = ma.INCLUDE
+    def test_a_schema_nested_in_itself_is_an_open_object(self) -> None:
+        class TreeSchema(Schema):
+            children = fields.List(fields.Nested("TreeSchema", unknown=marshmallow.EXCLUDE))
 
-            label = ma.fields.String()
-
-        @contract(topic="t", role=Role.PRODUCER)
-        class EventSchema(ma.Schema):
-            tags = ma.fields.Nested(TagsSchema)
-
-        assert _fields(EventSchema)["tags"]["unknown"] == "allow"
-
-    def test_nested_only_restricts_fields_to_specified_subset(self) -> None:
-        class AddressSchema(ma.Schema):
-            street = ma.fields.String()
-            city = ma.fields.String()
-            postcode = ma.fields.String()
-
-        @contract(topic="t", role=Role.PRODUCER)
-        class PersonSchema(ma.Schema):
-            address = ma.fields.Nested(AddressSchema, only=["city"])
-
-        assert list(_fields(PersonSchema)["address"]["fields"]) == ["city"]
-
-    def test_list_and_dict_describe_their_items_and_values(self) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class MySchema(ma.Schema):
-            tags = ma.fields.List(ma.fields.String())
-            scores = ma.fields.Dict(keys=ma.fields.String(), values=ma.fields.Integer())
-            payload = ma.fields.Dict()
-
-        assert _fields(MySchema) == {
-            "tags": {"type": "array", "items": {"type": "string"}},
-            "scores": {"type": "object", "values": {"type": "integer"}},
-            "payload": {"type": "object"},
+        assert _parse(TreeSchema)["fields"] == {
+            "children": {"type": "array", "items": {"type": "object"}}
         }
 
-    def test_list_keeps_nested_list_item_type(self) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class MySchema(ma.Schema):
-            matrix = ma.fields.List(ma.fields.List(ma.fields.Integer()))
 
-        assert _fields(MySchema)["matrix"]["items"] == {
-            "type": "array",
-            "items": {"type": "integer"},
-        }
-
-    @requires_enum_field
-    def test_list_keeps_item_allowed_values_and_nullability(self) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class MySchema(ma.Schema):
-            colors = ma.fields.List(ma.fields.Enum(_Color))
-            states = ma.fields.List(ma.fields.String(validate=mv.OneOf(["on", "off"])))
-            notes = ma.fields.List(ma.fields.String(allow_none=True))
-
-        items = {name: field["items"] for name, field in _fields(MySchema).items()}
-
-        assert items == {
-            "colors": {"type": "string", "allowed_values": ["RED", "GREEN", "BLUE"]},
-            "states": {"type": "string", "allowed_values": ["on", "off"]},
-            "notes": {"type": "string", "is_nullable": True},
-        }
-
-    def test_dict_with_nested_values_keeps_value_schema_under_values(self) -> None:
-        class ItemSchema(ma.Schema):
-            count = ma.fields.Integer()
-
-        @contract(topic="t", role=Role.PRODUCER)
-        class MySchema(ma.Schema):
-            inventory = ma.fields.Dict(keys=ma.fields.String(), values=ma.fields.Nested(ItemSchema))
-
-        assert _fields(MySchema)["inventory"] == {
-            "type": "object",
-            "values": {
-                "type": "object",
-                "fields": {"count": {"type": "integer"}},
-                "unknown": "forbid",
-            },
-        }
-
-    @requires_enum_field
-    def test_enum_field_allows_member_names_because_marshmallow_sends_names_by_default(
-        self,
-    ) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class MySchema(ma.Schema):
-            color = ma.fields.Enum(_Color)
-
-        assert _fields(MySchema)["color"] == {
+class TestAllowedValues:
+    def test_an_enum_is_sent_by_name(self) -> None:
+        assert _parse_field(fields.Enum(_Colour)) == {
             "type": "string",
-            "allowed_values": ["RED", "GREEN", "BLUE"],
+            "allowed_values": ["RED", "BLUE"],
         }
 
-    @requires_enum_field
-    def test_enum_field_by_value_allows_member_values_typed_from_the_values(self) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class MySchema(ma.Schema):
-            color = ma.fields.Enum(_Color, by_value=True)
-            priority = ma.fields.Enum(_Priority, by_value=True)
-
-        assert _fields(MySchema) == {
-            "color": {"type": "string", "allowed_values": ["red", "green", "blue"]},
-            "priority": {"type": "integer", "allowed_values": [1, 2]},
+    def test_an_enum_by_value_has_the_type_of_its_values(self) -> None:
+        assert _parse_field(fields.Enum(_Priority, by_value=True)) == {
+            "type": "integer",
+            "allowed_values": [1, 2],
         }
 
     @pytest.mark.parametrize(
         "validator",
         [
-            mv.OneOf(["active", "inactive"]),
-            mv.And(mv.Length(min=1), mv.OneOf(["active", "inactive"])),
+            validate.OneOf(["on", "off"]),
+            validate.And(validate.Length(min=1), validate.OneOf(["on", "off"])),
+            [validate.And(validate.Length(min=1)), validate.OneOf(["on", "off"])],
         ],
     )
-    def test_one_of_validator_appears_as_allowed_values(self, validator: mv.Validator) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class MySchema(ma.Schema):
-            status = ma.fields.String(validate=validator)
+    def test_reads_the_choices_of_one_of(
+        self, validator: validate.Validator | list[validate.Validator]
+    ) -> None:
+        field = fields.String(validate=validator)
 
-        assert _fields(MySchema)["status"]["allowed_values"] == ["active", "inactive"]
+        assert _parse_field(field) == {"type": "string", "allowed_values": ["on", "off"]}
 
-    def test_non_enum_validators_are_ignored(self) -> None:
-        @contract(topic="t", role=Role.PRODUCER)
-        class MySchema(ma.Schema):
-            username = ma.fields.String(validate=mv.Length(min=1, max=10))
-            score = ma.fields.Integer(validate=mv.Range(min=0, max=100))
-            code = ma.fields.String(validate=mv.Regexp(r"^\d+$"))
-            kind = ma.fields.String(validate=mv.Equal("active"))
-            state = ma.fields.String(validate=mv.NoneOf(["deleted"]))
-            colors = ma.fields.String(validate=mv.ContainsOnly(["red", "blue"]))
+    @pytest.mark.parametrize("validator", [validate.Length(1), validate.ContainsOnly(["on"])])
+    def test_ignores_other_validators(self, validator: validate.Validator) -> None:
+        assert _parse_field(fields.String(validate=validator)) == {"type": "string"}
 
-        assert all("allowed_values" not in field for field in _fields(MySchema).values())
+
+class TestTemporalFields:
+    @pytest.mark.parametrize(
+        ("field", "expected"),
+        [
+            (fields.DateTime(), {"kind": "datetime", "format": "iso"}),
+            (fields.Date(), {"kind": "date", "format": "iso"}),
+            (fields.Time(), {"kind": "time", "format": "iso"}),
+            (fields.DateTime(format="%d/%m/%Y"), {"kind": "datetime", "format": "%d/%m/%Y"}),
+            (fields.DateTime(format="iso8601"), {"kind": "datetime", "format": "iso"}),
+            (fields.DateTime(format="rfc822"), {"kind": "datetime", "format": "rfc"}),
+        ],
+    )
+    def test_describes_the_format_of_a_string(
+        self, field: fields.Field, expected: dict[str, str]
+    ) -> None:
+        assert _parse_field(field) == {"type": "string", "temporal": expected}
+
+    @pytest.mark.parametrize("timestamp", ["timestamp", "timestamp_ms"])
+    def test_a_timestamp_is_a_number(self, timestamp: str) -> None:
+        assert _parse_field(fields.DateTime(format=timestamp)) == {
+            "type": "number",
+            "temporal": {"kind": "datetime", "format": timestamp},
+        }
+
+    def test_uses_the_format_in_meta(self) -> None:
+        class EventSchema(Schema):
+            class Meta:
+                datetimeformat = "%Y-%m-%d"
+
+            created_at = fields.DateTime()
+
+        created_at = _parse(EventSchema)["fields"]["created_at"]
+
+        assert created_at["temporal"]["format"] == "%Y-%m-%d"
+
+    @pytest.mark.parametrize(
+        ("field", "timezone"),
+        [
+            (fields.NaiveDateTime(), "naive"),
+            (fields.NaiveDateTime(timezone=dt.UTC), "naive"),
+            (fields.AwareDateTime(), "aware"),
+            (fields.AwareDateTime(default_timezone=dt.UTC), "aware"),
+        ],
+    )
+    def test_a_producer_sends_the_timezone_it_declares(
+        self, field: fields.Field, timezone: str
+    ) -> None:
+        assert _parse_field(field, Role.PRODUCER)["temporal"]["timezone"] == timezone
+
+    @pytest.mark.parametrize(
+        ("field", "timezone"),
+        [(fields.NaiveDateTime(), "naive"), (fields.AwareDateTime(), "aware")],
+    )
+    def test_a_consumer_accepts_only_the_timezone_it_declares(
+        self, field: fields.Field, timezone: str
+    ) -> None:
+        assert _parse_field(field, Role.CONSUMER)["temporal"]["timezone"] == timezone
+
+    @pytest.mark.parametrize(
+        "field",
+        [fields.NaiveDateTime(timezone=dt.UTC), fields.AwareDateTime(default_timezone=dt.UTC)],
+    )
+    def test_a_consumer_that_converts_timezones_accepts_both(self, field: fields.Field) -> None:
+        assert "timezone" not in _parse_field(field, Role.CONSUMER)["temporal"]

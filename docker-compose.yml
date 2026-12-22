@@ -1,12 +1,17 @@
 services:
   app:
-    build: .
+    image: contract-sentinel-app:${PYTHON_VERSION:-3.12}
+    pull_policy: never  # built locally; not in any registry
+    build:
+      context: .
+      args:
+        PYTHON_VERSION: ${PYTHON_VERSION:-3.12}
     volumes:
       - .:/app
-    env_file:
-      - ${LOCAL_ENV_FILE:-.env}
+    env_file: .env.local
     depends_on:
-      - localstack
+      localstack:
+        condition: service_healthy
 
   localstack:
     image: localstack/localstack:4.14

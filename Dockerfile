@@ -1,20 +1,15 @@
-FROM python:3.12-slim
+ARG PYTHON_VERSION=3.12
+FROM python:${PYTHON_VERSION}-slim
 
-# Keep in step with the uv version in .github/workflows.
+# Keep in step with the uv version in .github/workflows/publish.yml.
 COPY --from=ghcr.io/astral-sh/uv:0.13.15 /uv /usr/local/bin/uv
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
-    && curl -sSf https://just.systems/install.sh | bash -s -- --to /usr/local/bin \
-    && apt-get purge -y --auto-remove curl \
-    && rm -rf /var/lib/apt/lists/*
+# Outside /app, because docker-compose.yml mounts the sources there.
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
 
 WORKDIR /app
-
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-install-project
-
 COPY . .
 RUN uv sync --frozen
-
-CMD ["bash"]

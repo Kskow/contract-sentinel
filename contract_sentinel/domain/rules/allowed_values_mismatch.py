@@ -1,12 +1,6 @@
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
-
 from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.violation import Severity, Violation
-
-if TYPE_CHECKING:
-    from contract_sentinel.domain.schema import ContractField
+from contract_sentinel.domain.schema import ContractField
 
 
 def check_allowed_values_mismatch(
@@ -24,8 +18,6 @@ def check_allowed_values_mismatch(
             rule=RuleName.ALLOWED_VALUES_MISMATCH,
             severity=Severity.CRITICAL,
             field_path=field_path,
-            producer={"allowed_values": None},
-            consumer={"allowed_values": consumer.allowed_values},
             message=(
                 f"Field '{field_path}' Producer has no allowed-values constraint"
                 " but Consumer restricts accepted values"
@@ -38,10 +30,10 @@ def check_allowed_values_mismatch(
             consumer_fix=f"Remove the allowed-values constraint from field '{field_path}'.",
         )
 
-    # A membership check rather than set difference: OneOf choices may be unhashable.
-    unexpected = [
-        value for value in producer.allowed_values if value not in consumer.allowed_values
-    ]
+    unexpected = []
+    for value in producer.allowed_values:
+        if value not in consumer.allowed_values:
+            unexpected.append(value)
     if not unexpected:
         return None
 
@@ -49,8 +41,6 @@ def check_allowed_values_mismatch(
         rule=RuleName.ALLOWED_VALUES_MISMATCH,
         severity=Severity.CRITICAL,
         field_path=field_path,
-        producer={"allowed_values": producer.allowed_values},
-        consumer={"allowed_values": consumer.allowed_values},
         message=(
             f"Field '{field_path}' Producer can emit {sorted(unexpected, key=str)!r}"
             " but Consumer does not accept those values."

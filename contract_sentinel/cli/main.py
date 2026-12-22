@@ -1,22 +1,21 @@
-from __future__ import annotations
-
-from importlib.metadata import version
 from typing import Annotated
 
 import typer
 
+from contract_sentinel import __version__
+from contract_sentinel.cli.common import SentinelGroup
 from contract_sentinel.cli.publish import publish_contracts
 from contract_sentinel.cli.validate import validate_local_contracts, validate_published_contracts
 
-app = typer.Typer(name="sentinel", help="Contract Sentinel — schema contract validation.")
-app.command("validate-local-contracts")(validate_local_contracts)
-app.command("validate-published-contracts")(validate_published_contracts)
-app.command("publish-contracts")(publish_contracts)
+app = typer.Typer(name="sentinel", cls=SentinelGroup)
+app.command()(validate_local_contracts)
+app.command()(validate_published_contracts)
+app.command()(publish_contracts)
 
 
-def _print_version(value: bool) -> None:
-    if value:
-        typer.echo(f"contract-sentinel {version('contract-sentinel')}")
+def _print_version(is_requested: bool) -> None:
+    if is_requested:
+        typer.echo(f"contract-sentinel {__version__}")
         raise typer.Exit
 
 

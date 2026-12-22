@@ -1,12 +1,6 @@
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
-
 from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.violation import Severity, Violation
-
-if TYPE_CHECKING:
-    from contract_sentinel.domain.schema import ContractField
+from contract_sentinel.domain.schema import ContractField
 
 
 def check_requirement_mismatch(
@@ -20,9 +14,7 @@ def check_requirement_mismatch(
         rule=RuleName.REQUIREMENT_MISMATCH,
         severity=Severity.CRITICAL,
         field_path=field_path,
-        producer={"is_required": producer.is_required},
-        consumer={"is_required": consumer.is_required},
         message=f"Field '{field_path}' is optional in Producer but required in Consumer.",
         producer_fix=f"Mark field '{field_path}' as required.",
-        consumer_fix=(f"Give field '{field_path}' a default value, or mark it as not required."),
+        consumer_fix=f"Give field '{field_path}' a default value, or mark it as not required.",
     )

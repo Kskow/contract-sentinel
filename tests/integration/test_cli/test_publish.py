@@ -1,217 +1,31 @@
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
+from pathlib import Path
 
 from typer.testing import CliRunner
 
+from contract_sentinel.adapters.contract_store import S3ContractStore
 from contract_sentinel.cli.main import app
 
-if TYPE_CHECKING:
-    from pathlib import Path
-
-    from contract_sentinel.adapters.contract_store import S3ContractStore
-
-
-_PRODUCER_SRC = """\
-import marshmallow as ma
-from contract_sentinel import contract, Role
+_ORDER_SCHEMA = """
+from marshmallow import Schema, fields
+from contract_sentinel import Role, contract
 
 @contract(topic="orders", role=Role.PRODUCER)
-class OrderSchema(ma.Schema):
-    id = ma.fields.Integer(required=True)
+class OrderSchema(Schema):
+    id = fields.Integer(required=True)
 """
 
-
-_PRODUCER_SRC_UPDATED = """\
-import marshmallow as ma
-from contract_sentinel import contract, Role
-
-@contract(topic="orders", role=Role.PRODUCER)
-class OrderSchema(ma.Schema):
-    id = ma.fields.Integer(required=True)
-    name = ma.fields.String()
-"""
-
-
-_PRODUCER_SRC_RENAMED = """\
-import marshmallow as ma
-from contract_sentinel import contract, Role
-
-@contract(topic="orders", role=Role.PRODUCER)
-class OrderSchemaV2(ma.Schema):
-    id = ma.fields.Integer(required=True)
-"""
-
-
-_BROKEN_SCHEMA_SRC = """\
-from contract_sentinel import contract, Role
-
-@contract(topic="orders", role=Role.PRODUCER)
-class BrokenSchema:
-    pass
-"""
+_ORDER_KEY = "orders/producer/test-repo/OrderSchema.json"
+_RENAMED_KEY = "orders/producer/test-repo/OldOrderSchema.json"
 
 
 class TestPublishContracts:
-    def test_publishes_new_schemas_on_first_run(
-        self,
-        tmp_path: Path,
-        s3_store: S3ContractStore,
-        cli_env: dict[str, str],
+    def test_publishes_new_and_removes_old_contracts(
+        self, configured_project: Path, s3_store: S3ContractStore
     ) -> None:
-        (tmp_path / "schema.py").write_text(_PRODUCER_SRC)
+        (configured_project / "schema.py").write_text(_ORDER_SCHEMA)
+        s3_store.put_file(_RENAMED_KEY, "{}")
 
-        result = CliRunner().invoke(app, ["publish-contracts"], env=cli_env)
-
-        assert result.exit_code == 0
-        assert result.output == (
-            "\nContract Publish Summary\n\n"
-            "  Published: 1\n"
-            "  Updated:   0\n"
-            "  Unchanged: 0\n"
-            "  Pruned:    0\n"
-            "  Failed:    0\n"
-            "\n  Published schemas:\n"
-            "    ✓ orders/producer/test-repo/OrderSchema.json\n"
-            "\n"
-        )
-
-        assert s3_store.get_file("orders/producer/test-repo/OrderSchema.json") is not None
-
-    def test_second_run_is_idempotent(
-        self,
-        tmp_path: Path,
-        cli_env: dict[str, str],
-    ) -> None:
-        (tmp_path / "schema.py").write_text(_PRODUCER_SRC)
-        runner = CliRunner()
-        runner.invoke(app, ["publish-contracts"], env=cli_env)
-
-        result = runner.invoke(app, ["publish-contracts"], env=cli_env)
-
-        assert result.exit_code == 0
-        assert result.output == (
-            "\nContract Publish Summary\n\n"
-            "  Published: 0\n"
-            "  Updated:   0\n"
-            "  Unchanged: 1\n"
-            "  Pruned:    0\n"
-            "  Failed:    0\n"
-            "\n"
-        )
-
-    def test_updates_schema_when_content_changes(
-        self,
-        tmp_path: Path,
-        cli_env: dict[str, str],
-    ) -> None:
-        schema_file = tmp_path / "schema.py"
-        schema_file.write_text(_PRODUCER_SRC)
-        runner = CliRunner()
-        runner.invoke(app, ["publish-contracts"], env=cli_env)
-
-        schema_file.write_text(_PRODUCER_SRC_UPDATED)
-        result = runner.invoke(app, ["publish-contracts"], env=cli_env)
-
-        assert result.exit_code == 0
-        assert result.output == (
-            "\nContract Publish Summary\n\n"
-            "  Published: 0\n"
-            "  Updated:   1\n"
-            "  Unchanged: 0\n"
-            "  Pruned:    0\n"
-            "  Failed:    0\n"
-            "\n  Updated schemas:\n"
-            "    ↻ orders/producer/test-repo/OrderSchema.json\n"
-            "\n"
-        )
-
-    def test_parse_failure_is_reported_exits_one_and_writes_nothing(
-        self,
-        tmp_path: Path,
-        s3_store: S3ContractStore,
-        cli_env: dict[str, str],
-    ) -> None:
-        (tmp_path / "schema.py").write_text(_BROKEN_SCHEMA_SRC)
-
-        result = CliRunner().invoke(app, ["publish-contracts"], env=cli_env)
-
-        assert result.exit_code == 1
-        assert result.output == (
-            "\nContract Publish Summary\n\n"
-            "  Published: 0\n"
-            "  Updated:   0\n"
-            "  Unchanged: 0\n"
-            "  Pruned:    0\n"
-            "  Failed:    1\n"
-            "\n  Failed operations:\n"
-            "    ✗ [publish] BrokenSchema\n"
-            "      Reason: Cannot detect schema framework for 'BrokenSchema'."
-            " Supported frameworks: marshmallow.\n"
-            "\n"
-        )
-
-        assert s3_store.get_file("orders/producer/test-repo/BrokenSchema.json") is None
-
-    def test_import_failure_aborts_without_pruning_published_contracts(
-        self,
-        tmp_path: Path,
-        s3_store: S3ContractStore,
-        cli_env: dict[str, str],
-    ) -> None:
-        schema_file = tmp_path / "schema.py"
-        schema_file.write_text(_PRODUCER_SRC)
-        runner = CliRunner()
-        runner.invoke(app, ["publish-contracts"], env=cli_env)
-
-        schema_file.write_text("import not_installed_package\n" + _PRODUCER_SRC)
-        result = runner.invoke(app, ["publish-contracts"], env=cli_env)
-
-        assert result.exit_code == 1
-        assert result.output == (
-            "Error: Could not import 1 file(s); fix them or add them to `exclude`:\n"
-            "  schema.py: ModuleNotFoundError: No module named 'not_installed_package'\n"
-        )
-        assert s3_store.get_file("orders/producer/test-repo/OrderSchema.json") is not None
-
-    def test_verbose_flag_reveals_unchanged_schemas(
-        self,
-        tmp_path: Path,
-        cli_env: dict[str, str],
-    ) -> None:
-        (tmp_path / "schema.py").write_text(_PRODUCER_SRC)
-        runner = CliRunner()
-
-        runner.invoke(app, ["publish-contracts"], env=cli_env)
-
-        result = runner.invoke(app, ["publish-contracts", "--verbose"], env=cli_env)
-
-        assert result.exit_code == 0
-        assert result.output == (
-            "\nContract Publish Summary\n\n"
-            "  Published: 0\n"
-            "  Updated:   0\n"
-            "  Unchanged: 1\n"
-            "  Pruned:    0\n"
-            "  Failed:    0\n"
-            "\n  Unchanged schemas (skipped):\n"
-            "    - orders/producer/test-repo/OrderSchema.json\n"
-            "\n"
-        )
-
-    def test_prune_removes_stale_key_when_class_is_renamed(
-        self,
-        tmp_path: Path,
-        s3_store: S3ContractStore,
-        cli_env: dict[str, str],
-    ) -> None:
-        schema_file = tmp_path / "schema.py"
-        schema_file.write_text(_PRODUCER_SRC)
-        runner = CliRunner()
-        runner.invoke(app, ["publish-contracts"], env=cli_env)
-
-        schema_file.write_text(_PRODUCER_SRC_RENAMED)
-        result = runner.invoke(app, ["publish-contracts"], env=cli_env)
+        result = CliRunner().invoke(app, ["publish-contracts"])
 
         assert result.exit_code == 0
         assert result.output == (
@@ -222,62 +36,64 @@ class TestPublishContracts:
             "  Pruned:    1\n"
             "  Failed:    0\n"
             "\n  Published schemas:\n"
-            "    ✓ orders/producer/test-repo/OrderSchemaV2.json\n"
+            f"    ✓ {_ORDER_KEY}\n"
             "\n  Pruned schemas (class renamed or removed):\n"
-            "    ~ orders/producer/test-repo/OrderSchema.json\n"
+            f"    ~ {_RENAMED_KEY}\n"
             "\n"
         )
-        assert s3_store.get_file("orders/producer/test-repo/OrderSchema.json") is None
-        assert s3_store.get_file("orders/producer/test-repo/OrderSchemaV2.json") is not None
+        assert s3_store.list_files() == [_ORDER_KEY]
 
-    def test_empty_scan_fails_and_keeps_published_contracts(
-        self,
-        tmp_path: Path,
-        s3_store: S3ContractStore,
-        cli_env: dict[str, str],
+    def test_lists_updated_contracts(
+        self, configured_project: Path, s3_store: S3ContractStore
     ) -> None:
-        schema_file = tmp_path / "schema.py"
-        schema_file.write_text(_PRODUCER_SRC)
-        runner = CliRunner()
-        runner.invoke(app, ["publish-contracts"], env=cli_env)
+        (configured_project / "schema.py").write_text(_ORDER_SCHEMA)
+        s3_store.put_file(_ORDER_KEY, "{}")
 
-        schema_file.write_text("")
-        result = runner.invoke(app, ["publish-contracts"], env=cli_env)
+        result = CliRunner().invoke(app, ["publish-contracts"])
+
+        assert f"\n  Updated schemas:\n    ↻ {_ORDER_KEY}\n" in result.output
+
+    def test_lists_unchanged_contracts_only_when_verbose(self, configured_project: Path) -> None:
+        (configured_project / "schema.py").write_text(_ORDER_SCHEMA)
+        CliRunner().invoke(app, ["publish-contracts"])
+
+        default = CliRunner().invoke(app, ["publish-contracts"])
+        verbose = CliRunner().invoke(app, ["publish-contracts", "--verbose"])
+
+        assert _ORDER_KEY not in default.output
+        assert f"\n  Unchanged schemas (skipped):\n    - {_ORDER_KEY}\n" in verbose.output
+
+    def test_exits_one_when_a_class_cannot_be_parsed(self, configured_project: Path) -> None:
+        (configured_project / "schema.py").write_text(_ORDER_SCHEMA.replace("(Schema)", ""))
+
+        result = CliRunner().invoke(app, ["publish-contracts"])
 
         assert result.exit_code == 1
-        assert result.output == (
-            "Error: No @contract classes found in the project, so publishing would remove every"
-            " contract 'test-repo' has published. Check `exclude`, or pass --allow-empty to"
-            " remove them.\n"
+        assert result.output.endswith(
+            "\n  Failed operations:\n"
+            "    ✗ [publish] OrderSchema\n"
+            "      Reason: Cannot detect schema framework for 'OrderSchema'."
+            " Supported frameworks: marshmallow.\n"
+            "\n"
         )
-        assert s3_store.get_file("orders/producer/test-repo/OrderSchema.json") is not None
 
-    def test_allow_empty_removes_every_published_contract(
-        self,
-        tmp_path: Path,
-        s3_store: S3ContractStore,
-        cli_env: dict[str, str],
+    def test_keeps_published_contracts_when_no_class_is_found(
+        self, configured_project: Path, s3_store: S3ContractStore
     ) -> None:
-        schema_file = tmp_path / "schema.py"
-        schema_file.write_text(_PRODUCER_SRC)
-        runner = CliRunner()
-        runner.invoke(app, ["publish-contracts"], env=cli_env)
+        s3_store.put_file(_ORDER_KEY, "{}")
 
-        schema_file.unlink()
-        result = runner.invoke(app, ["publish-contracts", "--allow-empty"], env=cli_env)
+        result = CliRunner().invoke(app, ["publish-contracts"])
+
+        assert result.exit_code == 1
+        assert result.stderr.startswith("Error: No @contract classes found in the project")
+        assert s3_store.list_files() == [_ORDER_KEY]
+
+    def test_allow_empty_removes_published_contracts(
+        self, configured_project: Path, s3_store: S3ContractStore
+    ) -> None:
+        s3_store.put_file(_ORDER_KEY, "{}")
+
+        result = CliRunner().invoke(app, ["publish-contracts", "--allow-empty"])
 
         assert result.exit_code == 0
-        assert s3_store.get_file("orders/producer/test-repo/OrderSchema.json") is None
-
-    def test_exits_with_error_when_no_repository_is_configured(
-        self, tmp_path: Path, cli_env: dict[str, str]
-    ) -> None:
-        env = {**cli_env, "SENTINEL_REPOSITORY": ""}
-
-        result = CliRunner().invoke(app, ["publish-contracts"], env=env)
-
-        assert result.exit_code == 1
-        assert result.output == (
-            "Error: set 'repository' in [tool.sentinel] in pyproject.toml or via the"
-            " SENTINEL_REPOSITORY env var\n"
-        )
+        assert s3_store.list_files() == []

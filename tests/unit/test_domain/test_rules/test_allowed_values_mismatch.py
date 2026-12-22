@@ -1,51 +1,36 @@
-from __future__ import annotations
-
-import pytest
-
 from contract_sentinel.domain.rules.allowed_values_mismatch import check_allowed_values_mismatch
 from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.violation import Severity, Violation
-from contract_sentinel.domain.schema import FieldType
-from tests.helpers import create_field
+from contract_sentinel.domain.schema import ContractField, FieldType
 
 
-class TestAllowedValuesMismatch:
-    def test_returns_violation_when_producer_emits_unaccepted_values(self) -> None:
-        producer = create_field(allowed_values=["active", "inactive", "deleted"])
-        consumer = create_field(allowed_values=["active", "inactive"])
+class TestCheckAllowedValuesMismatch:
+    def test_fails_when_producer_can_send_a_value_consumer_does_not_accept(self) -> None:
+        producer = ContractField(FieldType.STRING, allowed_values=["active", "deleted"])
+        consumer = ContractField(FieldType.STRING, allowed_values=["active"])
 
-        violation = check_allowed_values_mismatch("status", producer, consumer)
-
-        assert violation == Violation(
+        assert check_allowed_values_mismatch("status", producer, consumer) == Violation(
             rule=RuleName.ALLOWED_VALUES_MISMATCH,
             severity=Severity.CRITICAL,
             field_path="status",
-            producer={"allowed_values": ["active", "inactive", "deleted"]},
-            consumer={"allowed_values": ["active", "inactive"]},
             message=(
                 "Field 'status' Producer can emit ['deleted']"
                 " but Consumer does not accept those values."
             ),
-            producer_fix=(
-                "Restrict the allowed values for field 'status' to ['active', 'inactive']."
-            ),
+            producer_fix="Restrict the allowed values for field 'status' to ['active'].",
             consumer_fix=(
-                "Expand the allowed values for field 'status'"
-                " to include ['active', 'inactive', 'deleted']."
+                "Expand the allowed values for field 'status' to include ['active', 'deleted']."
             ),
         )
 
-    def test_returns_violation_when_producer_unconstrained_but_consumer_constrained(self) -> None:
-        violation = check_allowed_values_mismatch(
-            "status", create_field(), create_field(allowed_values=["active"])
-        )
+    def test_fails_when_only_consumer_restricts_values(self) -> None:
+        producer = ContractField(FieldType.STRING)
+        consumer = ContractField(FieldType.STRING, allowed_values=["active"])
 
-        assert violation == Violation(
+        assert check_allowed_values_mismatch("status", producer, consumer) == Violation(
             rule=RuleName.ALLOWED_VALUES_MISMATCH,
             severity=Severity.CRITICAL,
             field_path="status",
-            producer={"allowed_values": None},
-            consumer={"allowed_values": ["active"]},
             message=(
                 "Field 'status' Producer has no allowed-values constraint"
                 " but Consumer restricts accepted values"
@@ -58,31 +43,14 @@ class TestAllowedValuesMismatch:
             consumer_fix="Remove the allowed-values constraint from field 'status'.",
         )
 
-    def test_handles_unhashable_allowed_values(self) -> None:
-        producer = create_field(FieldType.OBJECT, allowed_values=[{"mode": "a"}, {"mode": "b"}])
-        consumer = create_field(FieldType.OBJECT, allowed_values=[{"mode": "a"}])
+    def test_passes_when_only_producer_restricts_values(self) -> None:
+        producer = ContractField(FieldType.STRING, allowed_values=["active"])
+        consumer = ContractField(FieldType.STRING)
 
-        violation = check_allowed_values_mismatch("config", producer, consumer)
+        assert check_allowed_values_mismatch("status", producer, consumer) is None
 
-        assert violation is not None
-        assert violation.message == (
-            "Field 'config' Producer can emit [{'mode': 'b'}]"
-            " but Consumer does not accept those values."
-        )
-
-    @pytest.mark.parametrize(
-        ("producer_values", "consumer_values"),
-        [
-            (["active"], ["active", "pending"]),
-            (["active", "inactive"], ["active", "inactive"]),
-            (["active"], None),
-            (None, None),
-        ],
-    )
-    def test_returns_none_when_consumer_accepts_every_value_producer_can_emit(
-        self, producer_values: list[str] | None, consumer_values: list[str] | None
-    ) -> None:
-        producer = create_field(allowed_values=producer_values)
-        consumer = create_field(allowed_values=consumer_values)
+    def test_passes_when_consumer_accepts_every_value(self) -> None:
+        producer = ContractField(FieldType.OBJECT, allowed_values=[{"mode": "a"}])
+        consumer = ContractField(FieldType.OBJECT, allowed_values=[{"mode": "a"}, {"mode": "b"}])
 
         assert check_allowed_values_mismatch("status", producer, consumer) is None

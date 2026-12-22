@@ -1,12 +1,6 @@
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
-
 from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.violation import Severity, Violation
-
-if TYPE_CHECKING:
-    from contract_sentinel.domain.schema import ContractField
+from contract_sentinel.domain.schema import ContractField
 
 
 def check_missing_field(field_path: str, consumer: ContractField) -> Violation | None:
@@ -18,9 +12,7 @@ def check_missing_field(field_path: str, consumer: ContractField) -> Violation |
         rule=RuleName.MISSING_FIELD,
         severity=Severity.CRITICAL,
         field_path=field_path,
-        producer={"exists": False},
-        consumer={"is_required": consumer.is_required},
         message=f"Field '{field_path}' is missing in Producer but required in Consumer.",
         producer_fix=f"Add '{field_path}' as a required field.",
-        consumer_fix=(f"Give field '{field_path}' a default value, or mark it as not required."),
+        consumer_fix=f"Give field '{field_path}' a default value, or mark it as not required.",
     )
