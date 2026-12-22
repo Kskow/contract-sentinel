@@ -1,6 +1,6 @@
 [project]
 name = "contract-warden"
-version = "0.1.1"
+version = "0.1.2"
 description = "Open-source contract testing without a central broker"
 readme = "README.md"
 license = { text = "MIT" }
