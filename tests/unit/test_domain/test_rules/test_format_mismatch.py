@@ -150,11 +150,12 @@ class TestTimezones:
             ),
         )
 
-    def test_fails_when_naive_datetimes_lose_the_offset_consumer_parses(self) -> None:
-        with_offset = _temporal("%Y-%m-%dT%H:%M:%S%z")
+    def test_fails_when_only_aware_datetimes_do_not_fit_the_format_of_consumer(self) -> None:
+        producer = _temporal("%Y-%m-%dT%H:%M:%S%z")
+        consumer = _temporal("%Y-%m-%dT%H:%M:%S")
 
-        violation = check_format_mismatch("created_at", with_offset, with_offset)
+        violation = check_format_mismatch("created_at", producer, consumer)
 
         assert violation is not None
         assert violation.rule is RuleName.TIMEZONE_MISMATCH
-        assert "cannot parse '2026-12-16T09:05:07'" in violation.message
+        assert "cannot parse '2026-12-16T09:05:07+0000'" in violation.message
