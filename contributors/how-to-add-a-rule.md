@@ -24,13 +24,10 @@ def check_my_new_rule(
         severity=Severity.CRITICAL,
         field_path=field_path,
         message=f"Field '{field_path}' ...",
-        producer_fix="...",
-        consumer_fix="...",
     )
 ```
 
-`CRITICAL` means the consumer will fail at runtime: fill in both fixes, which `--how-to-fix` prints
-as-is. `WARNING` is a smell: leave the fixes out.
+`CRITICAL` means the consumer will fail at runtime. `WARNING` is a smell.
 
 ## 2. Register it
 
@@ -42,10 +39,14 @@ Fields only one side declares never reach that list: `check_missing_field` (cons
 `check_undeclared_field` (producer-only) are called directly in `_compare_properties`. Wire a
 one-sided rule the same way.
 
+The report prints a safe plan with every `CRITICAL` violation: by default, the side that didn't change
+goes first. If your rule can only be fixed with a new field, add it to `get_safe_plan` in
+`rules/safe_plan.py`.
+
 ## 3. Test it
 
 `tests/unit/test_domain/test_rules/test_<rule_name>.py`, one class. Assert the whole `Violation`
-(fix texts included) when it fires, and `None` when it doesn't. Add the rule to
+when it fires, and `None` when it doesn't. Add the rule to
 `test_runs_every_rule_on_a_field_both_sides_declare` in `test_engine.py`.
 
 ```python

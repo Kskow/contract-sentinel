@@ -16,14 +16,6 @@ class TestCheckUndeclaredField:
                 "Field 'extra' is sent by Producer but is not declared"
                 " in Consumer (unknown=forbid)."
             ),
-            producer_fix=(
-                "Remove field 'extra' from your schema,"
-                " or rename it to match a field declared in the consumer."
-            ),
-            consumer_fix=(
-                "Declare field 'extra' in your schema,"
-                " or change the unknown field policy from 'forbid' to 'ignore' or 'allow'."
-            ),
         )
 
     @pytest.mark.parametrize(

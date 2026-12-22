@@ -17,8 +17,6 @@ class TestCheckStructureMismatch:
             message=(
                 "Field 'payload' is an open map in Producer but Consumer expects a typed map."
             ),
-            producer_fix="Change field 'payload' to a typed map.",
-            consumer_fix="Change field 'payload' to an open map.",
         )
 
     def test_fails_when_producer_sends_a_typed_map_and_consumer_reads_a_fixed_schema(self) -> None:

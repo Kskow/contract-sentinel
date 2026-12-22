@@ -29,8 +29,6 @@ def check_structure_mismatch(
             f"Field '{field_path}' is {producer_shape} in Producer"
             f" but Consumer expects {consumer_shape}."
         ),
-        producer_fix=f"Change field '{field_path}' to {consumer_shape}.",
-        consumer_fix=f"Change field '{field_path}' to {producer_shape}.",
     )
 
 

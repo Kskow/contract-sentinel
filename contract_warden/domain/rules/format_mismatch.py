@@ -25,7 +25,7 @@ _ISO_OFFSET = r"(Z|[+-]\d{2}(:?\d{2})?)?"
 def check_format_mismatch(
     field_path: str, producer: ContractField, consumer: ContractField
 ) -> Violation | None:
-    """Fails when the consumer cannot read samples written in the producer's format.
+    """Fails when the consumer cannot read samples written in the producer's format or timezone.
 
     Warns when the producer may send naive or aware datetimes and only one of them is read.
     """
@@ -34,10 +34,9 @@ def check_format_mismatch(
     if sent is None or read is None or producer.type != consumer.type:
         return None
 
+    rule = RuleName.FORMAT_MISMATCH
     severity = Severity.CRITICAL
     sent_as = f"is sent as {_describe(sent)}"
-    producer_fix = f"Send field '{field_path}' as {_describe(read)}."
-    consumer_fix = f"Read field '{field_path}' as {_describe(sent)}."
 
     if sent.format in _TIMESTAMP_UNITS:
         if sent.format == read.format:
@@ -51,32 +50,22 @@ def check_format_mismatch(
             return None
 
         value, rejected_timezone = rejections[0]
-        if rejected_timezone is Timezone.NAIVE:
-            problem = f"Consumer rejects naive datetimes like '{value}'"
-            producer_fix = (
-                f"Send timezone-aware datetimes in field '{field_path}', with a UTC offset."
-            )
-            consumer_fix = f"Accept naive datetimes in field '{field_path}'."
-        elif rejected_timezone is Timezone.AWARE:
-            problem = f"Consumer rejects timezone-aware datetimes like '{value}'"
-            producer_fix = f"Send naive datetimes in field '{field_path}', without a UTC offset."
-            consumer_fix = f"Accept timezone-aware datetimes in field '{field_path}'."
-        else:
+        if rejected_timezone is None:
             problem = f"Consumer reads {_describe(read)} and cannot parse '{value}'"
+        else:
+            rule = RuleName.TIMEZONE_MISMATCH
+            kind = "naive" if rejected_timezone is Timezone.NAIVE else "timezone-aware"
+            problem = f"Consumer rejects {kind} datetimes like '{value}'"
 
         if len(rejections) < len(sample_groups):
             severity = Severity.WARNING
             sent_as = "may be sent as naive or timezone-aware datetimes"
-            producer_fix = ""
-            consumer_fix = ""
 
     return Violation(
-        rule=RuleName.FORMAT_MISMATCH,
+        rule=rule,
         severity=severity,
         field_path=field_path,
         message=f"Field '{field_path}' {sent_as}, but {problem}.",
-        producer_fix=producer_fix,
-        consumer_fix=consumer_fix,
     )
 
 

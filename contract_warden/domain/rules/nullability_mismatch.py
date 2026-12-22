@@ -15,6 +15,4 @@ def check_nullability_mismatch(
         severity=Severity.CRITICAL,
         field_path=field_path,
         message=f"Field '{field_path}' allows null in Producer but Consumer expects a value.",
-        producer_fix=f"Remove the nullable constraint from field '{field_path}'.",
-        consumer_fix=f"Mark field '{field_path}' as nullable.",
     )

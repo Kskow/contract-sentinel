@@ -14,8 +14,6 @@ class TestCheckNullabilityMismatch:
             severity=Severity.CRITICAL,
             field_path="age",
             message="Field 'age' allows null in Producer but Consumer expects a value.",
-            producer_fix="Remove the nullable constraint from field 'age'.",
-            consumer_fix="Mark field 'age' as nullable.",
         )
 
     def test_passes_when_consumer_allows_null(self) -> None:

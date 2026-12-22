@@ -15,6 +15,4 @@ def check_requirement_mismatch(
         severity=Severity.CRITICAL,
         field_path=field_path,
         message=f"Field '{field_path}' is optional in Producer but required in Consumer.",
-        producer_fix=f"Mark field '{field_path}' as required.",
-        consumer_fix=f"Give field '{field_path}' a default value, or mark it as not required.",
     )

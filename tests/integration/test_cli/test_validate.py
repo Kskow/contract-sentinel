@@ -6,6 +6,7 @@ from typer.testing import CliRunner
 from contract_warden.adapters.contract_store import S3ContractStore
 from contract_warden.cli.main import app
 from contract_warden.domain.participant import Role
+from contract_warden.domain.rules.safe_plan import SEND_BOTH_FIELDS
 from contract_warden.domain.schema import ContractField, ContractSchema, FieldType
 from tests.helpers import create_schema
 
@@ -40,8 +41,8 @@ _FAILED_OUTPUT = (
     "       orders-service/OrderSchema vs test-repo/OrderSchema\n"
     "         [CRITICAL] TYPE_MISMATCH @ id\n"
     "         Field 'id' is a 'string' in Producer but Consumer expects a 'integer'.\n"
-    "\n"
 )
+_SAFE_PLAN = f"         Safe plan: {SEND_BOTH_FIELDS}\n"
 
 
 def _put(store: S3ContractStore, schema: ContractSchema) -> None:
@@ -69,7 +70,7 @@ class TestValidateLocalContracts:
         result = CliRunner().invoke(app, ["validate-local-contracts"])
 
         assert result.exit_code == 1
-        assert result.output == _FAILED_OUTPUT
+        assert result.output == f"{_FAILED_OUTPUT}{_SAFE_PLAN}\n"
 
     def test_dry_run_prints_violations_but_exits_zero(
         self, configured_project: Path, s3_store: S3ContractStore
@@ -80,21 +81,19 @@ class TestValidateLocalContracts:
         result = CliRunner().invoke(app, ["validate-local-contracts", "--dry-run"])
 
         assert result.exit_code == 0
-        assert result.output == _FAILED_OUTPUT
+        assert result.output == f"{_FAILED_OUTPUT}{_SAFE_PLAN}\n"
 
     def test_a_failure_is_red_except_in_markdown(
         self, configured_project: Path, s3_store: S3ContractStore
     ) -> None:
         (configured_project / "consumer.py").write_text(_LOCAL_CONSUMER)
         _put(s3_store, _INCOMPATIBLE_PRODUCER)
-        command = ["validate-local-contracts", "--how-to-fix"]
 
-        terminal = CliRunner().invoke(app, command, color=True)
-        markdown = CliRunner().invoke(app, [*command, "--markdown"], color=True)
+        terminal = CliRunner().invoke(app, ["validate-local-contracts"], color=True)
+        markdown = CliRunner().invoke(app, ["validate-local-contracts", "--markdown"], color=True)
 
         assert "\x1b[31m" in terminal.output
-        assert "Fix on your side (Consumer)" in terminal.output
-        assert markdown.output.startswith(f"```\n{_FAILED_OUTPUT}```\n\n```\n\nFix Suggestions\n")
+        assert markdown.output == f"```\n{_FAILED_OUTPUT}{_SAFE_PLAN}\n```\n\n"
 
     def test_fails_when_no_class_is_found(self, configured_project: Path) -> None:
         result = CliRunner().invoke(app, ["validate-local-contracts"])
@@ -122,18 +121,7 @@ class TestValidatePublishedContracts:
         result = CliRunner().invoke(app, ["validate-published-contracts"])
 
         assert result.exit_code == 1
-        assert result.output == _FAILED_OUTPUT
-
-    def test_how_to_fix_prints_fixes_for_both_sides(
-        self, configured_project: Path, s3_store: S3ContractStore
-    ) -> None:
-        _put(s3_store, _INCOMPATIBLE_PRODUCER)
-        _put(s3_store, _CONSUMER)
-
-        result = CliRunner().invoke(app, ["validate-published-contracts", "--how-to-fix"])
-
-        assert "Fix on Producer side" in result.output
-        assert "Fix on Consumer side" in result.output
+        assert result.output == f"{_FAILED_OUTPUT}\n"
 
     def test_needs_no_repository_name(self, project: Path, s3_bucket: str) -> None:
         (project / "pyproject.toml").write_text(

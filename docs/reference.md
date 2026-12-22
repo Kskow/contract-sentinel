@@ -48,13 +48,27 @@ SSO. `AWS_DEFAULT_REGION` and `AWS_ENDPOINT_URL` work as usual. Never put creden
 | Flag | Commands | Effect |
 |---|---|---|
 | `--verbose` | all | Also list unchanged / passing contracts without warnings |
-| `--how-to-fix` | `validate-*` | Add copy-paste fixes for each failing pair |
 | `--markdown` | `validate-*` | Format the report for a PR comment |
 | `--dry-run` | `validate-*` | Report, but always exit 0 |
 | `--allow-empty` | `publish-contracts`, `validate-local-contracts` | Accept a scan with no `@contract` classes; publishing then removes all of this repository's contracts |
 
 Exit code `1` means a breaking change, a failed publish, or an error; otherwise `0`. Warnings don't fail,
 but they are always listed. `contract-warden --version` prints the installed version.
+
+### Safe plans
+
+`validate-local-contracts` adds a safe plan to every breaking change. Deploy each step before you start
+the next one.
+
+| What breaks | Safe plan |
+|---|---|
+| A type or format changes, or the producer renames or removes a field | Send the new field next to the old one, and remove the old one when no consumer reads it |
+| Datetimes change between naive and timezone-aware | Consumer accepts both first (a plain `DateTime()`), then the producer changes, then the consumer can accept only the new kind |
+| The producer sends more than before: null, a missing field, a new value, an undeclared field or a looser object shape | Consumer first, then the producer |
+| The consumer accepts less than before, or needs a new field | Producer first, then the consumer |
+
+"Producer first" means changing what is really sent: marking a field `required` is not enough, because
+`dump()` doesn't check it.
 
 ## What gets compared
 

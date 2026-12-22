@@ -25,10 +25,4 @@ def check_type_mismatch(
             f"Field '{field_path}' is a '{producer.type}' in Producer"
             f" but Consumer expects a '{consumer.type}'."
         ),
-        producer_fix=(
-            f"Change the type of field '{field_path}' from '{producer.type}' to '{consumer.type}'."
-        ),
-        consumer_fix=(
-            f"Change the type of field '{field_path}' from '{consumer.type}' to '{producer.type}'."
-        ),
     )

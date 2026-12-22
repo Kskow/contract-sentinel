@@ -92,7 +92,7 @@ jobs:
           aws-region: eu-west-1
 
       - if: github.event_name == 'pull_request'
-        run: contract-warden validate-local-contracts --how-to-fix --markdown >> "$GITHUB_STEP_SUMMARY"
+        run: contract-warden validate-local-contracts --markdown >> "$GITHUB_STEP_SUMMARY"
 
       - if: github.event_name == 'push'
         run: |
@@ -112,9 +112,11 @@ Contract Validation — FAILED
        orders-service/OrderCreated vs billing-service/OrderCreatedEvent
          [CRITICAL] MISSING_FIELD @ amount
          Field 'amount' is missing in Producer but required in Consumer.
+         Safe plan: send the new field next to the old one, and remove the old one when no consumer reads it.
 ```
 
-`--how-to-fix` adds a fix for each side; see the [CLI](reference.md#cli) for other flags.
+The [safe plan](reference.md#safe-plans) tells who has to deploy first. See the [CLI](reference.md#cli)
+for flags.
 
 ## Try it on LocalStack
 
@@ -125,4 +127,4 @@ aws s3 mb s3://acme-contracts
 ```
 
 Then run step 4 by hand, rename the field as in step 6, and check it with
-`contract-warden validate-local-contracts --how-to-fix`.
+`contract-warden validate-local-contracts`.

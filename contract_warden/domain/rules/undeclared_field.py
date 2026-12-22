@@ -18,12 +18,4 @@ def check_undeclared_field(
             f"Field '{field_path}' is sent by Producer but is not declared"
             " in Consumer (unknown=forbid)."
         ),
-        producer_fix=(
-            f"Remove field '{field_path}' from your schema,"
-            " or rename it to match a field declared in the consumer."
-        ),
-        consumer_fix=(
-            f"Declare field '{field_path}' in your schema,"
-            " or change the unknown field policy from 'forbid' to 'ignore' or 'allow'."
-        ),
     )
