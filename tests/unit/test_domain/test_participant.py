@@ -11,6 +11,16 @@ class TestContract:
 
         assert get_contract_meta(OrderSchema) == ContractMeta("orders", Role.PRODUCER)
 
+    def test_accepts_the_role_as_text(self) -> None:
+        @contract(topic="orders", role="producer")  # ty: ignore[invalid-argument-type]
+        class OrderSchema:
+            pass
+
+        meta = get_contract_meta(OrderSchema)
+
+        assert meta is not None
+        assert meta.role is Role.PRODUCER
+
     def test_does_not_mark_a_subclass(self) -> None:
         @contract(topic="orders", role=Role.PRODUCER)
         class OrderSchema:
