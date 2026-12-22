@@ -48,14 +48,14 @@ def _put(store: S3ContractStore, schema: ContractSchema) -> None:
     store.put_file(schema.to_store_key(), json.dumps(schema.to_dict()))
 
 
-class TestValidateLocalContracts:
+class TestValidateContracts:
     def test_passes_when_schemas_are_compatible(
         self, configured_project: Path, s3_store: S3ContractStore
     ) -> None:
         (configured_project / "consumer.py").write_text(_LOCAL_CONSUMER)
         _put(s3_store, _COMPATIBLE_PRODUCER)
 
-        result = CliRunner().invoke(app, ["validate-local-contracts", "--verbose"])
+        result = CliRunner().invoke(app, ["validate-contracts", "--verbose"])
 
         assert result.exit_code == 0
         assert result.output == _PASSED_OUTPUT
@@ -66,7 +66,7 @@ class TestValidateLocalContracts:
         (configured_project / "consumer.py").write_text(_LOCAL_CONSUMER)
         _put(s3_store, _INCOMPATIBLE_PRODUCER)
 
-        result = CliRunner().invoke(app, ["validate-local-contracts"])
+        result = CliRunner().invoke(app, ["validate-contracts"])
 
         assert result.exit_code == 1
         assert result.output == _FAILED_OUTPUT
@@ -77,7 +77,7 @@ class TestValidateLocalContracts:
         (configured_project / "consumer.py").write_text(_LOCAL_CONSUMER)
         _put(s3_store, _INCOMPATIBLE_PRODUCER)
 
-        result = CliRunner().invoke(app, ["validate-local-contracts", "--dry-run"])
+        result = CliRunner().invoke(app, ["validate-contracts", "--dry-run"])
 
         assert result.exit_code == 0
         assert result.output == _FAILED_OUTPUT
@@ -88,14 +88,14 @@ class TestValidateLocalContracts:
         (configured_project / "consumer.py").write_text(_LOCAL_CONSUMER)
         _put(s3_store, _INCOMPATIBLE_PRODUCER)
 
-        terminal = CliRunner().invoke(app, ["validate-local-contracts"], color=True)
-        markdown = CliRunner().invoke(app, ["validate-local-contracts", "--markdown"], color=True)
+        terminal = CliRunner().invoke(app, ["validate-contracts"], color=True)
+        markdown = CliRunner().invoke(app, ["validate-contracts", "--markdown"], color=True)
 
         assert "\x1b[31m" in terminal.output
         assert markdown.output == f"```\n{_FAILED_OUTPUT}```\n\n"
 
     def test_fails_when_no_class_is_found(self, configured_project: Path) -> None:
-        result = CliRunner().invoke(app, ["validate-local-contracts"])
+        result = CliRunner().invoke(app, ["validate-contracts"])
 
         assert result.exit_code == 1
         assert result.stderr == (
@@ -104,7 +104,7 @@ class TestValidateLocalContracts:
         )
 
     def test_allow_empty_passes_when_no_class_is_found(self, configured_project: Path) -> None:
-        result = CliRunner().invoke(app, ["validate-local-contracts", "--allow-empty"])
+        result = CliRunner().invoke(app, ["validate-contracts", "--allow-empty"])
 
         assert result.exit_code == 0
         assert result.stderr == f"No @contract classes found under {configured_project}.\n"

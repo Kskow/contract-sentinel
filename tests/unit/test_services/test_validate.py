@@ -14,7 +14,7 @@ from contract_warden.domain.report import ValidationReport, ValidationStatus
 from contract_warden.domain.rules.rule import RuleName
 from contract_warden.domain.schema import ContractField, ContractSchema, FieldType
 from contract_warden.factory import get_class_parser
-from contract_warden.services.validate import validate_local_contracts
+from contract_warden.services.validate import validate_contracts
 from tests.helpers import InMemoryStore, create_schema
 
 
@@ -54,9 +54,9 @@ def _store_with_old_format(schema: ContractSchema) -> InMemoryStore:
     return store
 
 
-def _validate_local(store: InMemoryStore, *classes: type) -> ValidationReport:
+def _validate(store: InMemoryStore, *classes: type) -> ValidationReport:
     parse = get_class_parser("test-repo")
-    return validate_local_contracts(store, parse, list(classes), "test-repo")
+    return validate_contracts(store, parse, list(classes), "test-repo")
 
 
 def _pair_ids(report: ValidationReport) -> list[tuple[str, str | None, str | None]]:
@@ -67,7 +67,7 @@ def _pair_ids(report: ValidationReport) -> list[tuple[str, str | None, str | Non
     return pair_ids
 
 
-class TestValidateLocalContracts:
+class TestValidateContracts:
     def test_compares_a_local_schema_with_its_published_counterparts(self) -> None:
         store = InMemoryStore(
             _published(Role.CONSUMER),
@@ -77,7 +77,7 @@ class TestValidateLocalContracts:
         store.files["payments/producer/other-repo/OrderSchema.json"] = "{not json"
         store.files["README.txt"] = "not a contract"
 
-        report = _validate_local(store, OrderSchema)
+        report = _validate(store, OrderSchema)
 
         assert _pair_ids(report) == [
             ("orders", "test-repo/OrderSchema", "other-repo/OrderSchema"),
@@ -87,12 +87,12 @@ class TestValidateLocalContracts:
     def test_fails_when_a_counterpart_is_incompatible(self) -> None:
         store = InMemoryStore(_published(Role.CONSUMER, id_type=FieldType.STRING))
 
-        assert _validate_local(store, OrderSchema).status is ValidationStatus.FAILED
+        assert _validate(store, OrderSchema).status is ValidationStatus.FAILED
 
     def test_local_schemas_replace_what_the_repository_has_published(self) -> None:
         outdated = _published(Role.CONSUMER, repository="test-repo", id_type=FieldType.STRING)
 
-        report = _validate_local(InMemoryStore(outdated), OrderSchema, OrderEventSchema)
+        report = _validate(InMemoryStore(outdated), OrderSchema, OrderEventSchema)
 
         assert _pair_ids(report) == [
             ("orders", "test-repo/OrderSchema", "test-repo/OrderEventSchema"),
@@ -101,7 +101,7 @@ class TestValidateLocalContracts:
         assert report.status is ValidationStatus.PASSED
 
     def test_does_not_compare_local_schemas_of_different_topics(self) -> None:
-        report = _validate_local(InMemoryStore(), OrderSchema, PaymentSchema)
+        report = _validate(InMemoryStore(), OrderSchema, PaymentSchema)
 
         assert _pair_ids(report) == [
             ("orders", "test-repo/OrderSchema", None),
@@ -111,7 +111,7 @@ class TestValidateLocalContracts:
     def test_warns_about_a_counterpart_in_another_format(self) -> None:
         store = _store_with_old_format(_published(Role.CONSUMER))
 
-        report = _validate_local(store, OrderSchema)
+        report = _validate(store, OrderSchema)
 
         assert _pair_ids(report) == [
             ("orders", "test-repo/OrderSchema", None),
@@ -122,11 +122,11 @@ class TestValidateLocalContracts:
 
     def test_raises_when_there_are_no_classes(self) -> None:
         with pytest.raises(NoContractsFoundError, match="pass --allow-empty"):
-            _validate_local(InMemoryStore())
+            _validate(InMemoryStore())
 
     def test_raises_naming_the_class_that_cannot_be_parsed(self) -> None:
         with pytest.raises(SchemaParseError) as error:
-            _validate_local(InMemoryStore(), BrokenSchema)
+            _validate(InMemoryStore(), BrokenSchema)
 
         assert str(error.value).startswith(
             f"Could not parse {__name__}.BrokenSchema: UnsupportedFrameworkError: "
@@ -137,12 +137,12 @@ class TestValidateLocalContracts:
         store.files["orders/consumer/svc/OrderSchema.json"] = "{not json"
 
         with pytest.raises(InvalidContractError, match="orders/consumer/svc/OrderSchema"):
-            _validate_local(store, OrderSchema)
+            _validate(store, OrderSchema)
 
     @patch.object(InMemoryStore, "get_file", new=MagicMock(return_value=None))
     def test_skips_a_contract_deleted_after_it_was_listed(self) -> None:
         store = InMemoryStore(_published(Role.CONSUMER))
 
-        report = _validate_local(store, OrderSchema)
+        report = _validate(store, OrderSchema)
 
         assert _pair_ids(report) == [("orders", "test-repo/OrderSchema", None)]

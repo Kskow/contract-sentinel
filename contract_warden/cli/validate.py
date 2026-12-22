@@ -17,7 +17,7 @@ Markdown = Annotated[
 ]
 
 
-def validate_local_contracts(
+def validate_contracts(
     dry_run: DryRun = False,
     verbose: Verbose = False,
     markdown: Markdown = False,
@@ -29,7 +29,7 @@ def validate_local_contracts(
     """Validate local schemas against their published counterparts."""
     config = Config.load()
     repository = config.require_repository()
-    report = validate_service.validate_local_contracts(
+    report = validate_service.validate_contracts(
         get_store(config),
         get_class_parser(repository),
         load_project_classes(config),

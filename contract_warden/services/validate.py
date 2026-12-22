@@ -19,7 +19,7 @@ from contract_warden.domain.schema import ContractKey, ContractSchema
 logger = logging.getLogger(__name__)
 
 
-def validate_local_contracts(
+def validate_contracts(
     store: ContractStore,
     parse: Callable[[type], ContractSchema],
     classes: list[type],

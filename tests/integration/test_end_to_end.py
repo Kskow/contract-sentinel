@@ -57,17 +57,17 @@ class TestTwoRepositories:
         exit_code, output = _run_contract_warden(orders, "publish-contracts")
         assert exit_code == 0, output
 
-        exit_code, output = _run_contract_warden(billing, "validate-local-contracts")
+        exit_code, output = _run_contract_warden(billing, "validate-contracts")
         assert exit_code == 0, output
 
         exit_code, output = _run_contract_warden(billing, "publish-contracts")
         assert exit_code == 0, output
 
-        exit_code, output = _run_contract_warden(orders, "validate-local-contracts", "--verbose")
+        exit_code, output = _run_contract_warden(orders, "validate-contracts", "--verbose")
         assert exit_code == 0, output
         assert "✓  orders.created\n       orders-service/OrderCreated vs billing-service" in output
 
         (orders / "events.py").write_text(_PRODUCER.replace("amount", "total"))
-        exit_code, output = _run_contract_warden(orders, "validate-local-contracts")
+        exit_code, output = _run_contract_warden(orders, "validate-contracts")
         assert exit_code == 1, output
         assert "[CRITICAL] MISSING_FIELD @ amount" in output

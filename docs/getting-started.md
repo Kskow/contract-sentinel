@@ -58,8 +58,8 @@ class OrderCreatedEvent(Schema):
 ## 4. Publish once
 
 ```bash
-contract-warden publish-contracts         # in each repository, from main
-contract-warden validate-local-contracts  # from either: PASSED
+contract-warden publish-contracts   # in each repository, from main
+contract-warden validate-contracts  # from either: PASSED
 ```
 
 Until both sides are published, validation passes with a `COUNTERPART_MISMATCH` warning.
@@ -92,7 +92,7 @@ jobs:
           aws-region: eu-west-1
 
       - if: github.event_name == 'pull_request'
-        run: contract-warden validate-local-contracts --markdown >> "$GITHUB_STEP_SUMMARY"
+        run: contract-warden validate-contracts --markdown >> "$GITHUB_STEP_SUMMARY"
 
       - if: github.event_name == 'push'
         run: contract-warden publish-contracts
@@ -125,4 +125,4 @@ aws s3 mb s3://acme-contracts
 ```
 
 Then run step 4 by hand, rename the field as in step 6, and check it with
-`contract-warden validate-local-contracts`.
+`contract-warden validate-contracts`.
