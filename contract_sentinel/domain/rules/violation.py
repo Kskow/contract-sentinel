@@ -1,33 +1,23 @@
-from __future__ import annotations
-
-import dataclasses
+from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any
 
-if TYPE_CHECKING:
-    from contract_sentinel.domain.rules.rule import RuleName
+from contract_sentinel.domain.rules.rule import RuleName
 
 
 class Severity(StrEnum):
-    """CRITICAL violations fail validation; WARNING violations are reported only."""
+    """CRITICAL violations fail validation; WARNING violations are only reported."""
 
     CRITICAL = "CRITICAL"
     WARNING = "WARNING"
 
 
-@dataclasses.dataclass
+@dataclass
 class Violation:
-    """One broken expectation between a producer and a consumer.
-
-    ``producer_fix`` / ``consumer_fix`` are copy-paste instructions for each side; they are
-    empty for WARNING violations, which need no fix.
-    """
+    """One broken expectation between a producer and a consumer. Warnings carry no fixes."""
 
     rule: RuleName
     severity: Severity
     field_path: str
-    producer: dict[str, Any]
-    consumer: dict[str, Any]
     message: str
     producer_fix: str = ""
     consumer_fix: str = ""

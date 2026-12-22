@@ -1,19 +1,14 @@
-from __future__ import annotations
-
-from typing import TYPE_CHECKING, Annotated
+from typing import Annotated
 
 import typer
 
-from contract_sentinel.cli.common import Verbose, class_loader, reports_errors
+from contract_sentinel.cli.common import Verbose, load_project_classes
 from contract_sentinel.config import Config
 from contract_sentinel.factory import get_class_parser, get_store
-from contract_sentinel.services.publish import publish_contracts as service_publish_contracts
-
-if TYPE_CHECKING:
-    from contract_sentinel.services.publish import PublishReport
+from contract_sentinel.services import publish as publish_service
+from contract_sentinel.services.publish import PublishReport
 
 
-@reports_errors
 def publish_contracts(
     verbose: Verbose = False,
     allow_empty: Annotated[
@@ -28,48 +23,47 @@ def publish_contracts(
     """Publish local schemas to the contract store."""
     config = Config.load()
     repository = config.require_repository()
-    report = service_publish_contracts(
+    report = publish_service.publish_contracts(
         get_store(config),
         get_class_parser(repository),
-        class_loader(config),
+        load_project_classes(config),
         repository,
         allow_empty=allow_empty,
     )
-    _print_publish_report(report, verbose=verbose)
+    _print_report(report, verbose)
     if report.failed:
         raise typer.Exit(code=1)
 
 
-def _print_publish_report(report: PublishReport, *, verbose: bool = False) -> None:
-    """Print a PublishReport to stdout in a human-readable format."""
-    lines = [
-        "",
-        typer.style("Contract Publish Summary", fg=typer.colors.CYAN),
-        "",
-        f"  Published: {len(report.published)}",
-        f"  Updated:   {len(report.updated)}",
-        f"  Unchanged: {len(report.unchanged)}",
-        f"  Pruned:    {len(report.pruned)}",
-        f"  Failed:    {len(report.failed)}",
-    ]
-    for title, colour, icon, keys in (
-        ("Published schemas:", typer.colors.GREEN, "✓", report.published),
-        ("Updated schemas:", typer.colors.YELLOW, "↻", report.updated),
-        ("Pruned schemas (class renamed or removed):", typer.colors.YELLOW, "~", report.pruned),
-    ):
-        if keys:
-            lines += ["", typer.style(f"  {title}", fg=colour)]
-            lines += [f"    {icon} {key}" for key in keys]
+def _print_report(report: PublishReport, verbose: bool) -> None:
+    typer.echo()
+    typer.secho("Contract Publish Summary", fg=typer.colors.CYAN)
+    typer.echo()
+    typer.echo(f"  Published: {len(report.published)}")
+    typer.echo(f"  Updated:   {len(report.updated)}")
+    typer.echo(f"  Unchanged: {len(report.unchanged)}")
+    typer.echo(f"  Pruned:    {len(report.pruned)}")
+    typer.echo(f"  Failed:    {len(report.failed)}")
 
+    _print_keys("Published schemas:", typer.colors.GREEN, "✓", report.published)
+    _print_keys("Updated schemas:", typer.colors.YELLOW, "↻", report.updated)
+    _print_keys(
+        "Pruned schemas (class renamed or removed):", typer.colors.YELLOW, "~", report.pruned
+    )
     if report.failed:
-        lines += ["", typer.style("  Failed operations:", fg=typer.colors.RED)]
+        typer.secho("\n  Failed operations:", fg=typer.colors.RED)
         for failure in report.failed:
-            lines.append(f"    ✗ [{failure.operation}] {failure.key}")
-            lines.append(f"      Reason: {failure.reason}")
+            typer.echo(f"    ✗ [{failure.operation}] {failure.key}")
+            typer.echo(f"      Reason: {failure.reason}")
+    if verbose:
+        _print_keys(
+            "Unchanged schemas (skipped):", typer.colors.BRIGHT_BLACK, "-", report.unchanged
+        )
+    typer.echo()
 
-    if verbose and report.unchanged:
-        lines += ["", typer.style("  Unchanged schemas (skipped):", fg=typer.colors.BRIGHT_BLACK)]
-        lines += [f"    - {key}" for key in report.unchanged]
 
-    lines.append("")
-    typer.echo("\n".join(lines))
+def _print_keys(title: str, colour: str, icon: str, keys: list[str]) -> None:
+    if keys:
+        typer.secho(f"\n  {title}", fg=colour)
+        for key in keys:
+            typer.echo(f"    {icon} {key}")

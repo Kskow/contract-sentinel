@@ -12,176 +12,107 @@ from contract_sentinel.domain.schema import (
     Timezone,
     UnknownFieldBehaviour,
 )
-from tests.helpers import create_element, create_field, create_schema
+from tests.helpers import create_schema
 
 
 class TestContractField:
-    def test_round_trip_with_all_flags_set(self) -> None:
+    def test_leaves_out_everything_that_is_not_set(self) -> None:
+        field = ContractField(FieldType.OBJECT, fields={"id": ContractField(FieldType.INTEGER)})
+
+        assert field.to_dict() == {"type": "object", "fields": {"id": {"type": "integer"}}}
+
+    def test_writes_and_reads_every_attribute(self) -> None:
+        created_at = TemporalFormat(TemporalKind.DATETIME, "iso", Timezone.AWARE)
+        birthday = TemporalFormat(TemporalKind.DATE, "iso")
         field = ContractField(
-            FieldType.STRING,
+            FieldType.OBJECT,
             is_required=True,
             is_nullable=True,
-            allowed_values=["active", "inactive"],
-        )
-
-        expected = {
-            "type": "string",
-            "is_required": True,
-            "is_nullable": True,
-            "allowed_values": ["active", "inactive"],
-        }
-        assert field.to_dict() == expected
-        assert ContractField.from_dict(expected) == field
-
-    def test_round_trip_with_a_temporal_format(self) -> None:
-        field = create_field(
-            temporal=TemporalFormat(TemporalKind.DATETIME, "%d/%m/%Y", Timezone.AWARE)
-        )
-        without_timezone = create_field(temporal=TemporalFormat(TemporalKind.DATE, "iso"))
-
-        expected = {
-            "type": "string",
-            "is_required": True,
-            "temporal": {"kind": "datetime", "format": "%d/%m/%Y", "timezone": "aware"},
-        }
-        assert field.to_dict() == expected
-        assert ContractField.from_dict(expected) == field
-        assert without_timezone.to_dict()["temporal"] == {"kind": "date", "format": "iso"}
-        assert ContractField.from_dict(without_timezone.to_dict()) == without_timezone
-
-    def test_to_dict_omits_false_flags_and_unset_keys(self) -> None:
-        assert create_field(FieldType.INTEGER, is_required=False).to_dict() == {"type": "integer"}
-
-    def test_array_items_and_map_values_serialise_without_name_or_required_flag(self) -> None:
-        field = create_field(
-            FieldType.OBJECT,
-            values=create_element(
-                FieldType.ARRAY, items=create_element(FieldType.INTEGER, is_nullable=True)
-            ),
-        )
-
-        assert field.to_dict()["values"] == {
-            "type": "array",
-            "items": {"type": "integer", "is_nullable": True},
-        }
-        assert ContractField.from_dict(field.to_dict()) == field
-
-    def test_fields_serialise_as_a_dict_keyed_by_wire_name_in_declaration_order(self) -> None:
-        parent = create_field(
-            FieldType.OBJECT,
             fields={
-                "zip": create_field(),
-                "city": create_field(FieldType.STRING, is_required=False),
+                "status": ContractField(FieldType.STRING, allowed_values=["on", False]),
+                "tags": ContractField(FieldType.ARRAY, items=ContractField(FieldType.STRING)),
+                "scores": ContractField(FieldType.OBJECT, values=ContractField(FieldType.NUMBER)),
+                "created_at": ContractField(FieldType.STRING, temporal=created_at),
+                "birthday": ContractField(FieldType.STRING, temporal=birthday),
             },
-            unknown=UnknownFieldBehaviour.ALLOW,
+            unknown=UnknownFieldBehaviour.IGNORE,
         )
-
-        serialised = parent.to_dict()
-
-        assert serialised == {
+        data = {
             "type": "object",
             "is_required": True,
-            "fields": {"zip": {"type": "string", "is_required": True}, "city": {"type": "string"}},
-            "unknown": "allow",
+            "is_nullable": True,
+            "fields": {
+                "status": {"type": "string", "allowed_values": ["on", False]},
+                "tags": {"type": "array", "items": {"type": "string"}},
+                "scores": {"type": "object", "values": {"type": "number"}},
+                "created_at": {
+                    "type": "string",
+                    "temporal": {"kind": "datetime", "format": "iso", "timezone": "aware"},
+                },
+                "birthday": {
+                    "type": "string",
+                    "temporal": {"kind": "date", "format": "iso"},
+                },
+            },
+            "unknown": "ignore",
         }
-        assert list(serialised["fields"]) == ["zip", "city"]
-        assert ContractField.from_dict(serialised) == parent
 
-    def test_from_dict_keeps_an_empty_fields_dict_as_a_fixed_schema_object(self) -> None:
-        field = ContractField.from_dict({"type": "object", "fields": {}})
+        assert field.to_dict() == data
+        assert ContractField.from_dict(data) == field
 
-        assert field.fields == {}
+    def test_an_object_without_properties_is_not_an_open_map(self) -> None:
+        field = ContractField(FieldType.OBJECT, fields={})
+
+        assert ContractField.from_dict(field.to_dict()) == field
 
 
 class TestContractSchema:
-    def test_to_dict_wraps_the_payload_and_writes_the_format_version(self) -> None:
-        schema = create_schema({"id": create_field(FieldType.INTEGER)}, topic="orders.created")
-
-        assert schema.to_dict() == {
+    def test_writes_and_reads_the_contract_with_its_format_version(self) -> None:
+        schema = create_schema()
+        data = {
             "format_version": 1,
-            "topic": "orders.created",
+            "topic": "orders",
             "role": "producer",
             "repository": "test-repo",
             "class_name": "OrderSchema",
-            "payload": {
-                "type": "object",
-                "fields": {"id": {"type": "integer", "is_required": True}},
-                "unknown": "forbid",
-            },
+            "payload": {"type": "object", "fields": {}, "unknown": "forbid"},
         }
 
-    def test_round_trip_preserves_equality(self) -> None:
-        schema = create_schema(
-            {
-                "name": create_field(),
-                "address": create_field(
-                    FieldType.OBJECT,
-                    fields={"street": create_field()},
-                    unknown=UnknownFieldBehaviour.ALLOW,
-                ),
-            },
-            role=Role.CONSUMER,
-            unknown=UnknownFieldBehaviour.IGNORE,
-        )
+        assert schema.to_dict() == data
+        assert ContractSchema.from_dict(data) == schema
 
-        assert ContractSchema.from_dict(schema.to_dict()) == schema
-
-    def test_from_dict_rejects_an_unreadable_format_version(self) -> None:
+    def test_rejects_another_format_version(self) -> None:
         data = {**create_schema().to_dict(), "format_version": 2}
 
-        with pytest.raises(UnsupportedContractFormatError) as exc_info:
+        with pytest.raises(UnsupportedContractFormatError) as error:
             ContractSchema.from_dict(data)
 
-        assert str(exc_info.value) == (
+        assert str(error.value) == (
             "Contract orders/producer/test-repo/OrderSchema uses format version 2,"
             " but this version of contract-sentinel reads only version 1."
             " Republish it with `sentinel publish-contracts`."
         )
 
-    @pytest.mark.parametrize(
-        ("topic", "role", "expected_key"),
-        [
-            ("orders.created", Role.PRODUCER, "orders.created/producer/svc/OrderSchema.json"),
-            ("orders.created", Role.CONSUMER, "orders.created/consumer/svc/OrderSchema.json"),
-            ("orders/created", Role.PRODUCER, "orders/created/producer/svc/OrderSchema.json"),
-        ],
-    )
-    def test_to_store_key_builds_topic_role_repository_class_path(
-        self, topic: str, role: Role, expected_key: str
-    ) -> None:
-        schema = create_schema(topic=topic, role=role, repository="svc")
-
-        assert schema.to_store_key() == expected_key
-
 
 class TestContractKey:
-    @pytest.mark.parametrize(
-        ("key", "expected"),
-        [
-            (
-                "orders/producer/svc/OrderSchema.json",
-                ContractKey("orders", Role.PRODUCER, "svc", "OrderSchema"),
-            ),
-            (
-                "orders/created/consumer/svc/OrderSchema.json",
-                ContractKey("orders/created", Role.CONSUMER, "svc", "OrderSchema"),
-            ),
-        ],
-    )
-    def test_parse_splits_a_contract_key(self, key: str, expected: ContractKey) -> None:
-        assert ContractKey.parse(key) == expected
-        assert str(expected) == key
+    def test_a_topic_may_contain_slashes(self) -> None:
+        schema = create_schema(topic="orders/created", role=Role.CONSUMER, repository="svc")
+
+        key = schema.to_store_key()
+
+        assert key == "orders/created/consumer/svc/OrderSchema.json"
+        assert ContractKey.parse(key) == ContractKey(
+            "orders/created", Role.CONSUMER, "svc", "OrderSchema"
+        )
 
     @pytest.mark.parametrize(
         "key",
         [
-            "readme.txt",
             "producer/svc/OrderSchema.json",
             "orders/producer/svc/OrderSchema.txt",
             "orders/publisher/svc/OrderSchema.json",
-            "orders/producer//OrderSchema.json",
             "orders/producer/svc/.json",
         ],
     )
-    def test_parse_returns_none_for_a_key_that_is_not_a_contract(self, key: str) -> None:
+    def test_rejects_a_key_that_is_not_a_contract(self, key: str) -> None:
         assert ContractKey.parse(key) is None

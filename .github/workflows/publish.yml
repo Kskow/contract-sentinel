@@ -2,8 +2,7 @@ name: Publish
 
 on:
   push:
-    tags:
-      - "v*"
+    tags: ["v*"]
 
 jobs:
   quality:
@@ -16,27 +15,12 @@ jobs:
     permissions:
       id-token: write
       contents: read
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Set up uv
-        uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "0.13.15"
-          python-version: "3.12"
-
-      - name: Check the tag matches the project version
-        run: |
-          project_version="$(uv version --short)"
-          if [ "${GITHUB_REF_NAME#v}" != "$project_version" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match version $project_version in pyproject.toml." >&2
-            exit 1
-          fi
-
-      - name: Build
-        run: uv build
-
-      - name: Publish
-        run: uv publish --trusted-publishing always
+      - name: Check that the tag matches the project version
+        run: test "$GITHUB_REF_NAME" = "v$(uv version --short)"
+      - run: uv build
+      - run: uv publish --trusted-publishing always

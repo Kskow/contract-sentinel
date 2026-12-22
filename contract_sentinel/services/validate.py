@@ -1,10 +1,9 @@
-from __future__ import annotations
-
 import json
 import logging
 from collections import defaultdict
-from typing import TYPE_CHECKING
+from collections.abc import Callable
 
+from contract_sentinel.adapters.contract_store import ContractStore
 from contract_sentinel.domain.errors import (
     InvalidContractError,
     NoContractsFoundError,
@@ -12,15 +11,10 @@ from contract_sentinel.domain.errors import (
     UnsupportedContractFormatError,
 )
 from contract_sentinel.domain.participant import Role
-from contract_sentinel.domain.report import ContractReport, PairViolations, ValidationReport
+from contract_sentinel.domain.report import PairViolations, ValidationReport
 from contract_sentinel.domain.rules.engine import validate_contract
 from contract_sentinel.domain.rules.unsupported_format import unsupported_format_violation
 from contract_sentinel.domain.schema import ContractKey, ContractSchema
-
-if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Iterator
-
-    from contract_sentinel.adapters.contract_store import ContractStore
 
 logger = logging.getLogger(__name__)
 
@@ -28,103 +22,103 @@ logger = logging.getLogger(__name__)
 def validate_local_contracts(
     store: ContractStore,
     parse: Callable[[type], ContractSchema],
-    loader: Callable[[], list[type]],
+    classes: list[type],
     repository: str,
     *,
     allow_empty: bool = False,
 ) -> ValidationReport:
-    """Validate local schemas against their counterparts: published ones and local ones.
+    """Compare local schemas with each other and with what other repositories have published.
 
-    The local scan replaces everything *repository* has published, so its published contracts
-    are left out. A scan that finds no classes raises ``NoContractsFoundError`` unless
-    *allow_empty*, so a misconfigured project fails CI instead of passing with nothing checked.
+    A scan without classes raises unless *allow_empty*, so that a misconfigured project fails CI.
     """
-    classes = loader()
     if not classes and not allow_empty:
         raise NoContractsFoundError(
             "No @contract classes found in the project. Check `exclude`, or pass --allow-empty."
         )
-    local_schemas = [_parse(parse, cls) for cls in classes]
-    topics = {schema.topic for schema in local_schemas}
-    keys = _contract_keys(store)
-    published, skipped = _read_published(
-        store, (key for key in keys if key.topic in topics and key.repository != repository)
-    )
-    pool = published + local_schemas
-    reports: list[ContractReport] = []
-    for local in local_schemas:
-        counterparts = [s for s in pool if s.topic == local.topic and s.role != local.role]
-        report = validate_contract(local.topic, [local, *counterparts])
-        report.pairs += skipped.get(local.topic, [])
+    local_schemas = [_parse_class(parse, cls) for cls in classes]
+    local_topics = {schema.topic for schema in local_schemas}
+
+    published_keys = []
+    for key in _list_contract_keys(store):
+        # The local schemas replace everything this repository has published.
+        if key.topic in local_topics and key.repository != repository:
+            published_keys.append(key)
+    published_schemas, unreadable_pairs = _read_contracts(store, published_keys)
+
+    reports = []
+    for local_schema in local_schemas:
+        topic = local_schema.topic
+        schemas = [local_schema]
+        for schema in published_schemas + local_schemas:
+            if schema.topic == topic and schema.role is not local_schema.role:
+                schemas.append(schema)
+        report = validate_contract(topic, schemas)
+        report.pairs += unreadable_pairs[topic]
         reports.append(report)
-    return ValidationReport(contracts=reports)
+    return ValidationReport(reports)
 
 
 def validate_published_contracts(store: ContractStore) -> ValidationReport:
-    """Validate all contracts already published to the store against each other."""
-    published, skipped = _read_published(store, _contract_keys(store))
-    by_topic: dict[str, list[ContractSchema]] = defaultdict(list)
-    for schema in published:
-        by_topic[schema.topic].append(schema)
-    reports: list[ContractReport] = []
-    for topic in dict.fromkeys([*by_topic, *skipped]):
-        report = validate_contract(topic, by_topic[topic])
-        report.pairs += skipped.get(topic, [])
+    """Compare all published contracts with each other."""
+    schemas, unreadable_pairs = _read_contracts(store, _list_contract_keys(store))
+    schemas_by_topic = defaultdict(list)
+    for schema in schemas:
+        schemas_by_topic[schema.topic].append(schema)
+
+    reports = []
+    for topic in sorted({*schemas_by_topic, *unreadable_pairs}):
+        report = validate_contract(topic, schemas_by_topic[topic])
+        report.pairs += unreadable_pairs[topic]
         reports.append(report)
-    return ValidationReport(contracts=reports)
+    return ValidationReport(reports)
 
 
-def _read_published(
-    store: ContractStore, keys: Iterable[ContractKey]
-) -> tuple[list[ContractSchema], dict[str, list[PairViolations]]]:
-    """Return the readable contracts, and per topic a warning pair for each unreadable one."""
-    schemas: list[ContractSchema] = []
-    skipped: dict[str, list[PairViolations]] = defaultdict(list)
-    for key in keys:
-        try:
-            schema = _load(store, key)
-        except UnsupportedContractFormatError as exc:
-            schema_id = f"{key.repository}/{key.class_name}"
-            is_producer = key.role is Role.PRODUCER
-            pair = PairViolations(
-                producer_id=schema_id if is_producer else None,
-                consumer_id=None if is_producer else schema_id,
-                violations=[unsupported_format_violation(str(exc))],
-            )
-            skipped[key.topic].append(pair)
-            continue
-        if schema is not None:
-            schemas.append(schema)
-    return schemas, skipped
-
-
-def _parse(parse: Callable[[type], ContractSchema], cls: type) -> ContractSchema:
+def _parse_class(parse: Callable[[type], ContractSchema], cls: type) -> ContractSchema:
     try:
         return parse(cls)
-    except Exception as exc:
+    except Exception as error:
         raise SchemaParseError(
-            f"Could not parse {cls.__module__}.{cls.__qualname__}: {type(exc).__name__}: {exc}"
-        ) from exc
+            f"Could not parse {cls.__module__}.{cls.__qualname__}: {type(error).__name__}: {error}"
+        ) from error
 
 
-def _contract_keys(store: ContractStore) -> Iterator[ContractKey]:
-    """Yield every contract key in the store, sorted; other objects are skipped with a warning."""
-    for raw_key in sorted(store.list_files("")):
-        if (key := ContractKey.parse(raw_key)) is None:
-            logger.warning("Ignoring '%s' in the store: not a contract.", raw_key)
+def _list_contract_keys(store: ContractStore) -> list[ContractKey]:
+    contract_keys = []
+    for key in sorted(store.list_files()):
+        contract_key = ContractKey.parse(key)
+        if contract_key is None:
+            logger.warning("Ignoring '%s' in the store: not a contract.", key)
         else:
-            yield key
+            contract_keys.append(contract_key)
+    return contract_keys
 
 
-def _load(store: ContractStore, key: ContractKey) -> ContractSchema | None:
-    # None when the contract was deleted between listing and reading, e.g. by a concurrent prune.
-    content = store.get_file(str(key))
-    if content is None:
-        return None
-    try:
-        return ContractSchema.from_dict(json.loads(content))
-    except (ValueError, KeyError, TypeError, AttributeError) as exc:
-        raise InvalidContractError(
-            f"Stored contract {key} is not valid: {type(exc).__name__}: {exc}."
-            " Delete it or republish it with `sentinel publish-contracts`."
-        ) from exc
+def _read_contracts(
+    store: ContractStore, keys: list[ContractKey]
+) -> tuple[list[ContractSchema], dict[str, list[PairViolations]]]:
+    """Return the contracts, and by topic a warning for each one in an unsupported format."""
+    schemas = []
+    unreadable_pairs = defaultdict(list)
+    for key in keys:
+        content = store.get_file(str(key))
+        if content is None:  # deleted since it was listed
+            continue
+        try:
+            schemas.append(ContractSchema.from_dict(json.loads(content)))
+        except UnsupportedContractFormatError as error:
+            unreadable_pairs[key.topic].append(_unreadable_pair(key, str(error)))
+        except (ValueError, KeyError, TypeError, AttributeError) as error:
+            raise InvalidContractError(
+                f"Stored contract {key} is not valid: {type(error).__name__}: {error}."
+                " Delete it or republish it with `sentinel publish-contracts`."
+            ) from error
+    return schemas, unreadable_pairs
+
+
+def _unreadable_pair(key: ContractKey, reason: str) -> PairViolations:
+    schema_id = f"{key.repository}/{key.class_name}"
+    return PairViolations(
+        producer_id=schema_id if key.role is Role.PRODUCER else None,
+        consumer_id=schema_id if key.role is Role.CONSUMER else None,
+        violations=[unsupported_format_violation(reason)],
+    )

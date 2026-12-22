@@ -8,8 +8,6 @@ A parser turns a framework's schema class into a `ContractSchema`. It lives in
 `contract_sentinel/adapters/schema_parsers/<framework>.py`:
 
 ```python
-from __future__ import annotations
-
 import my_framework  # an optional extra: factory.py imports this module lazily
 
 from contract_sentinel.adapters.schema_parsers.parser import SchemaParser

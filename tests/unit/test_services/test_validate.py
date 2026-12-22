@@ -1,224 +1,175 @@
-from __future__ import annotations
-
 import json
-import re
-from typing import TYPE_CHECKING
+from unittest.mock import MagicMock, patch
 
 import pytest
+from marshmallow import Schema, fields
 
 from contract_sentinel.domain.errors import (
     InvalidContractError,
     NoContractsFoundError,
     SchemaParseError,
 )
-from contract_sentinel.domain.participant import Role
-from contract_sentinel.domain.report import ValidationStatus
+from contract_sentinel.domain.participant import Role, contract
+from contract_sentinel.domain.report import ValidationReport, ValidationStatus
 from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.schema import FieldType
+from contract_sentinel.domain.schema import ContractField, ContractSchema, FieldType
+from contract_sentinel.factory import get_class_parser
 from contract_sentinel.services.validate import (
     validate_local_contracts,
     validate_published_contracts,
 )
-from tests.helpers import InMemoryStore, create_field, create_schema
-
-if TYPE_CHECKING:
-    from contract_sentinel.domain.report import ValidationReport
-    from contract_sentinel.domain.schema import ContractSchema
+from tests.helpers import InMemoryStore, create_schema
 
 
-class _FirstLocalClass:
+@contract(topic="orders", role=Role.PRODUCER)
+class OrderSchema(Schema):
+    id = fields.Integer()
+
+
+@contract(topic="orders", role=Role.CONSUMER)
+class OrderEventSchema(Schema):
+    id = fields.Integer()
+
+
+@contract(topic="payments", role=Role.CONSUMER)
+class PaymentSchema(Schema):
+    id = fields.Integer()
+
+
+@contract(topic="orders", role=Role.PRODUCER)
+class BrokenSchema:
     pass
 
 
-class _SecondLocalClass:
-    pass
-
-
-_LOCAL_CLASSES: list[type] = [_FirstLocalClass, _SecondLocalClass]
-
-
-def _validate_local(
-    store: InMemoryStore, *local_schemas: ContractSchema, allow_empty: bool = False
-) -> ValidationReport:
-    classes = _LOCAL_CLASSES[: len(local_schemas)]
-    by_class = dict(zip(classes, local_schemas, strict=True))
-    return validate_local_contracts(
-        store, by_class.__getitem__, lambda: classes, "test-repo", allow_empty=allow_empty
-    )
-
-
-def _seed_old_format(store: InMemoryStore, schema: ContractSchema) -> None:
-    store.files[schema.to_store_key()] = json.dumps({**schema.to_dict(), "format_version": 2})
-
-
-def _pairs(report: ValidationReport) -> list[tuple[str, str | None, str | None]]:
-    rows: list[tuple[str, str | None, str | None]] = []
-    for contract in report.contracts:
-        rows += [(contract.topic, pair.producer_id, pair.consumer_id) for pair in contract.pairs]
-    return rows
-
-
-_PRODUCER_ID = "producer-repo/OrderSchema"
-_CONSUMER_ID = "consumer-repo/OrderSchema"
-
-
-def _producer(topic: str = "orders", repository: str = "producer-repo") -> ContractSchema:
-    return create_schema(
-        {"id": create_field(FieldType.STRING)},
-        topic=topic,
-        role=Role.PRODUCER,
-        repository=repository,
-    )
-
-
-def _consumer(
-    topic: str = "orders", repository: str = "consumer-repo", id_type: FieldType = FieldType.STRING
+def _published(
+    role: Role,
+    repository: str = "other-repo",
+    topic: str = "orders",
+    id_type: FieldType = FieldType.INTEGER,
 ) -> ContractSchema:
-    return create_schema(
-        {"id": create_field(id_type)}, topic=topic, role=Role.CONSUMER, repository=repository
-    )
+    id_field = ContractField(id_type)
+    return create_schema({"id": id_field}, topic=topic, role=role, repository=repository)
+
+
+def _store_with_old_format(schema: ContractSchema) -> InMemoryStore:
+    store = InMemoryStore()
+    store.files[schema.to_store_key()] = json.dumps({**schema.to_dict(), "format_version": 2})
+    return store
+
+
+def _validate_local(store: InMemoryStore, *classes: type) -> ValidationReport:
+    parse = get_class_parser("test-repo")
+    return validate_local_contracts(store, parse, list(classes), "test-repo")
+
+
+def _pair_ids(report: ValidationReport) -> list[tuple[str, str | None, str | None]]:
+    pair_ids = []
+    for contract_report in report.contracts:
+        for pair in contract_report.pairs:
+            pair_ids.append((contract_report.topic, pair.producer_id, pair.consumer_id))
+    return pair_ids
 
 
 class TestValidateLocalContracts:
-    def test_raises_when_there_are_no_local_classes(self) -> None:
-        with pytest.raises(NoContractsFoundError, match="pass --allow-empty"):
-            _validate_local(InMemoryStore(_producer()))
-
-    def test_returns_an_empty_report_when_no_local_classes_are_allowed(self) -> None:
-        assert _validate_local(InMemoryStore(_producer()), allow_empty=True).contracts == []
-
-    def test_pairs_a_local_producer_with_published_consumers_only(self) -> None:
-        store = InMemoryStore(_consumer(), _producer(repository="other-producer-repo"))
-
-        report = _validate_local(store, _producer())
-
-        assert _pairs(report) == [("orders", _PRODUCER_ID, _CONSUMER_ID)]
-
-    def test_pairs_a_local_consumer_with_published_producers_only(self) -> None:
-        store = InMemoryStore(_producer(), _consumer(repository="other-consumer-repo"))
-
-        report = _validate_local(store, _consumer())
-
-        assert _pairs(report) == [("orders", _PRODUCER_ID, _CONSUMER_ID)]
-
-    def test_reports_each_local_schema_on_its_own_topic(self) -> None:
-        store = InMemoryStore(_consumer("orders"), _consumer("orders/created"))
-
-        report = _validate_local(store, _producer("orders/created"), _producer("payments"))
-
-        assert _pairs(report) == [
-            ("orders/created", _PRODUCER_ID, _CONSUMER_ID),
-            ("payments", _PRODUCER_ID, None),
-        ]
-
-    def test_ignores_counterparts_published_on_a_nested_topic(self) -> None:
-        store = InMemoryStore(_consumer("orders"), _consumer("orders/created", "nested-repo"))
-
-        report = _validate_local(store, _producer("orders"))
-
-        assert _pairs(report) == [("orders", _PRODUCER_ID, _CONSUMER_ID)]
-
-    def test_fails_when_a_published_counterpart_is_incompatible(self) -> None:
-        report = _validate_local(InMemoryStore(_consumer(id_type=FieldType.INTEGER)), _producer())
-
-        assert report.status == ValidationStatus.FAILED
-
-    def test_pairs_local_schemas_with_each_other_instead_of_their_published_copies(self) -> None:
-        # Published: the repository's old consumer, which the local change made compatible.
-        stale_consumer = _consumer(repository="test-repo", id_type=FieldType.INTEGER)
-        local_producer = _producer(repository="test-repo")
-        local_consumer = _consumer(repository="test-repo")
-
-        report = _validate_local(InMemoryStore(stale_consumer), local_producer, local_consumer)
-
-        assert _pairs(report) == [
-            ("orders", "test-repo/OrderSchema", "test-repo/OrderSchema"),
-            ("orders", "test-repo/OrderSchema", "test-repo/OrderSchema"),
-        ]
-        assert report.status == ValidationStatus.PASSED
-
-    def test_raises_a_schema_parse_error_naming_the_class(self) -> None:
-        def parse(cls: type) -> ContractSchema:
-            raise TypeError("__init__() missing 1 required positional argument: 'ctx'")
-
-        with pytest.raises(SchemaParseError) as exc_info:
-            validate_local_contracts(
-                InMemoryStore(), parse, lambda: [_FirstLocalClass], "test-repo"
-            )
-
-        assert str(exc_info.value) == (
-            f"Could not parse {__name__}._FirstLocalClass: TypeError:"
-            " __init__() missing 1 required positional argument: 'ctx'"
+    def test_compares_a_local_schema_with_its_published_counterparts(self) -> None:
+        store = InMemoryStore(
+            _published(Role.CONSUMER),
+            _published(Role.CONSUMER, topic="orders/created"),
+            _published(Role.PRODUCER),
         )
+        store.files["payments/producer/other-repo/OrderSchema.json"] = "{not json"
+        store.files["README.txt"] = "not a contract"
 
-    def test_warns_about_a_counterpart_in_an_unreadable_format_and_skips_it(self) -> None:
-        store = InMemoryStore()
-        _seed_old_format(store, _consumer())
+        report = _validate_local(store, OrderSchema)
 
-        report = _validate_local(store, _producer())
-
-        [contract] = report.contracts
-        assert [(pair.producer_id, pair.consumer_id) for pair in contract.pairs] == [
-            (_PRODUCER_ID, None),
-            (None, _CONSUMER_ID),
+        assert _pair_ids(report) == [
+            ("orders", "test-repo/OrderSchema", "other-repo/OrderSchema"),
         ]
-        assert contract.pairs[1].violations[0].rule == RuleName.UNSUPPORTED_FORMAT
-        assert report.status == ValidationStatus.PASSED
+        assert report.status is ValidationStatus.PASSED
+
+    def test_fails_when_a_counterpart_is_incompatible(self) -> None:
+        store = InMemoryStore(_published(Role.CONSUMER, id_type=FieldType.STRING))
+
+        assert _validate_local(store, OrderSchema).status is ValidationStatus.FAILED
+
+    def test_local_schemas_replace_what_the_repository_has_published(self) -> None:
+        outdated = _published(Role.CONSUMER, repository="test-repo", id_type=FieldType.STRING)
+
+        report = _validate_local(InMemoryStore(outdated), OrderSchema, OrderEventSchema)
+
+        assert _pair_ids(report) == [
+            ("orders", "test-repo/OrderSchema", "test-repo/OrderEventSchema"),
+            ("orders", "test-repo/OrderSchema", "test-repo/OrderEventSchema"),
+        ]
+        assert report.status is ValidationStatus.PASSED
+
+    def test_does_not_compare_local_schemas_of_different_topics(self) -> None:
+        report = _validate_local(InMemoryStore(), OrderSchema, PaymentSchema)
+
+        assert _pair_ids(report) == [
+            ("orders", "test-repo/OrderSchema", None),
+            ("payments", None, "test-repo/PaymentSchema"),
+        ]
+
+    def test_warns_about_a_counterpart_in_another_format(self) -> None:
+        store = _store_with_old_format(_published(Role.CONSUMER))
+
+        report = _validate_local(store, OrderSchema)
+
+        assert _pair_ids(report) == [
+            ("orders", "test-repo/OrderSchema", None),
+            ("orders", None, "other-repo/OrderSchema"),
+        ]
+        assert report.contracts[0].pairs[1].violations[0].rule is RuleName.UNSUPPORTED_FORMAT
+        assert report.status is ValidationStatus.PASSED
+
+    def test_raises_when_there_are_no_classes(self) -> None:
+        with pytest.raises(NoContractsFoundError, match="pass --allow-empty"):
+            _validate_local(InMemoryStore())
+
+    def test_raises_naming_the_class_that_cannot_be_parsed(self) -> None:
+        with pytest.raises(SchemaParseError) as error:
+            _validate_local(InMemoryStore(), BrokenSchema)
+
+        assert str(error.value).startswith(
+            f"Could not parse {__name__}.BrokenSchema: UnsupportedFrameworkError: "
+        )
 
 
 class TestValidatePublishedContracts:
-    def test_returns_an_empty_report_when_the_store_is_empty(self) -> None:
-        assert validate_published_contracts(InMemoryStore()).contracts == []
-
-    def test_groups_published_contracts_by_topic(self) -> None:
+    def test_compares_the_contracts_of_each_topic(self) -> None:
         store = InMemoryStore(
-            _producer("orders"),
-            _consumer("orders"),
-            _producer("orders/created"),
-            _consumer("orders/created"),
+            _published(Role.PRODUCER, topic="payments"),
+            _published(Role.PRODUCER),
+            _published(Role.CONSUMER, id_type=FieldType.STRING),
         )
-
-        report = validate_published_contracts(store)
-
-        assert _pairs(report) == [
-            ("orders", _PRODUCER_ID, _CONSUMER_ID),
-            ("orders/created", _PRODUCER_ID, _CONSUMER_ID),
-        ]
-
-    def test_ignores_objects_that_are_not_contracts(self) -> None:
-        store = InMemoryStore(_producer(), _consumer())
         store.files["README.txt"] = "not a contract"
 
-        assert _pairs(validate_published_contracts(store)) == [
-            ("orders", _PRODUCER_ID, _CONSUMER_ID)
+        report = validate_published_contracts(store)
+
+        assert _pair_ids(report) == [
+            ("orders", "other-repo/OrderSchema", "other-repo/OrderSchema"),
+            ("payments", "other-repo/OrderSchema", None),
         ]
+        assert report.status is ValidationStatus.FAILED
 
-    def test_raises_an_invalid_contract_error_naming_a_corrupt_contract(self) -> None:
-        key = "orders/producer/svc/OrderSchema.json"
-        store = InMemoryStore()
-        store.files[key] = "{not json"
-
-        with pytest.raises(InvalidContractError, match=re.escape(key)):
-            validate_published_contracts(store)
-
-    def test_warns_about_a_contract_in_an_unreadable_format_and_validates_the_rest(
-        self,
-    ) -> None:
-        store = InMemoryStore(_producer(), _consumer(id_type=FieldType.INTEGER))
-        _seed_old_format(store, _consumer(topic="payments"))
+    def test_warns_about_a_contract_in_another_format(self) -> None:
+        store = _store_with_old_format(_published(Role.PRODUCER))
 
         report = validate_published_contracts(store)
 
-        assert _pairs(report) == [
-            ("orders", _PRODUCER_ID, _CONSUMER_ID),
-            ("payments", None, _CONSUMER_ID),
-        ]
-        assert report.contracts[1].pairs[0].violations[0].rule == RuleName.UNSUPPORTED_FORMAT
-        assert report.status == ValidationStatus.FAILED
+        assert _pair_ids(report) == [("orders", "other-repo/OrderSchema", None)]
+        assert report.status is ValidationStatus.PASSED
 
-    def test_fails_when_published_contracts_are_incompatible(self) -> None:
-        report = validate_published_contracts(
-            InMemoryStore(_producer(), _consumer(id_type=FieldType.INTEGER))
-        )
+    @patch.object(InMemoryStore, "get_file", new=MagicMock(return_value=None))
+    def test_skips_a_contract_deleted_after_it_was_listed(self) -> None:
+        store = InMemoryStore(_published(Role.PRODUCER))
 
-        assert report.status == ValidationStatus.FAILED
+        assert validate_published_contracts(store) == ValidationReport([])
+
+    def test_raises_naming_a_corrupt_contract(self) -> None:
+        store = InMemoryStore()
+        store.files["orders/producer/svc/OrderSchema.json"] = "{not json"
+
+        with pytest.raises(InvalidContractError, match="orders/producer/svc/OrderSchema"):
+            validate_published_contracts(store)

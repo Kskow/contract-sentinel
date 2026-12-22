@@ -8,18 +8,12 @@ No I/O, no SDK imports.
 `contract_sentinel/domain/rules/<rule_name>.py`:
 
 ```python
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
-
 from contract_sentinel.domain.rules.rule import RuleName
 from contract_sentinel.domain.rules.violation import Severity, Violation
-
-if TYPE_CHECKING:
-    from contract_sentinel.domain.schema import ContractField
+from contract_sentinel.domain.schema import ContractField
 
 
-def check_my_new(
+def check_my_new_rule(
     field_path: str, producer: ContractField, consumer: ContractField
 ) -> Violation | None:
     # field_path comes from the engine, e.g. "address.city", "tags[]" or "scores{}".
@@ -29,8 +23,6 @@ def check_my_new(
         rule=RuleName.MY_NEW_RULE,
         severity=Severity.CRITICAL,
         field_path=field_path,
-        producer={...},   # only what this rule looks at
-        consumer={...},
         message=f"Field '{field_path}' ...",
         producer_fix="...",
         consumer_fix="...",
@@ -38,33 +30,33 @@ def check_my_new(
 ```
 
 `CRITICAL` means the consumer will fail at runtime: fill in both fixes, which `--how-to-fix` prints
-as-is. `WARNING` is a smell: leave the fixes empty.
+as-is. `WARNING` is a smell: leave the fixes out.
 
 ## 2. Register it
 
 - Add `MY_NEW_RULE = "MY_NEW_RULE"` to `RuleName` in `rules/rule.py`.
-- Append `check_my_new` to `MATCHED_FIELD_RULES` in `rules/engine.py`. The engine runs that list for
-  every field both sides declare.
+- Append `check_my_new_rule` to `MATCHED_FIELD_RULES` in `rules/engine.py`. The engine runs that list
+  for every field both sides declare.
 
 Fields only one side declares never reach that list: `check_missing_field` (consumer-only) and
-`check_undeclared_field` (producer-only) are called directly in `_validate_properties`. Wire a
+`check_undeclared_field` (producer-only) are called directly in `_compare_properties`. Wire a
 one-sided rule the same way.
 
 ## 3. Test it
 
-`tests/unit/test_domain/test_rules/test_<rule_name>.py`, one class, fields built with
-`create_field()` from `tests/helpers.py`. Assert the whole `Violation` (fix texts included) when it
-fires, and `None` when it doesn't:
+`tests/unit/test_domain/test_rules/test_<rule_name>.py`, one class. Assert the whole `Violation`
+(fix texts included) when it fires, and `None` when it doesn't. Add the rule to
+`test_runs_every_rule_on_a_field_both_sides_declare` in `test_engine.py`.
 
 ```python
-class TestCheckMyNew:
-    def test_returns_violation_when_condition_is_met(self) -> None:
-        violation = check_my_new("field", create_field(...), create_field(...))
+class TestCheckMyNewRule:
+    def test_fails_when_condition_is_met(self) -> None:
+        producer = ContractField(FieldType.STRING, ...)
+        consumer = ContractField(FieldType.STRING, ...)
 
-        assert violation == Violation(rule=RuleName.MY_NEW_RULE, ...)
-
-    def test_returns_none_when_compatible(self) -> None:
-        assert check_my_new("field", create_field(...), create_field(...)) is None
+        assert check_my_new_rule("field", producer, consumer) == Violation(
+            rule=RuleName.MY_NEW_RULE, ...
+        )
 ```
 
 Then run `just check`.

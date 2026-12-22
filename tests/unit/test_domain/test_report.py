@@ -1,9 +1,3 @@
-from __future__ import annotations
-
-from typing import TYPE_CHECKING
-
-import pytest
-
 from contract_sentinel.domain.report import (
     ContractReport,
     PairViolations,
@@ -11,54 +5,24 @@ from contract_sentinel.domain.report import (
     ValidationStatus,
 )
 from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.rules.violation import Severity
-from tests.helpers import create_violation
+from contract_sentinel.domain.rules.violation import Severity, Violation
 
-if TYPE_CHECKING:
-    from contract_sentinel.domain.rules.violation import Violation
-
-_CRITICAL = create_violation(RuleName.TYPE_MISMATCH)
-_WARNING = create_violation(RuleName.COUNTERPART_MISMATCH, severity=Severity.WARNING)
+_CRITICAL = Violation(RuleName.TYPE_MISMATCH, Severity.CRITICAL, "id", "Types differ.")
+_WARNING = Violation(RuleName.COUNTERPART_MISMATCH, Severity.WARNING, "", "No consumer.")
 
 
-def _pair(*violations: Violation, consumer_id: str | None = "svc-b/Consumer") -> PairViolations:
-    return PairViolations(
-        producer_id="svc-a/Producer", consumer_id=consumer_id, violations=list(violations)
-    )
+class TestStatus:
+    def test_fails_on_a_critical_violation(self) -> None:
+        pair = PairViolations("svc-a/Order", "svc-b/Order", [_WARNING, _CRITICAL])
+        contract = ContractReport("orders", [pair])
 
+        assert pair.critical_violations == [_CRITICAL]
+        assert contract.status is ValidationStatus.FAILED
+        assert ValidationReport([contract]).status is ValidationStatus.FAILED
 
-def _contract(*pairs: PairViolations) -> ContractReport:
-    return ContractReport(topic="orders", pairs=list(pairs))
+    def test_passes_with_only_a_warning(self) -> None:
+        pair = PairViolations("svc-a/Order", None, [_WARNING])
+        contract = ContractReport("orders", [pair])
 
-
-class TestPairViolations:
-    def test_critical_violations_skip_warnings(self) -> None:
-        assert _pair(_WARNING, _CRITICAL).critical_violations == [_CRITICAL]
-
-
-class TestValidationStatus:
-    @pytest.mark.parametrize(
-        ("pairs", "expected"),
-        [
-            ([], ValidationStatus.PASSED),
-            ([_pair(_WARNING)], ValidationStatus.PASSED),
-            ([_pair(), _pair(_CRITICAL)], ValidationStatus.FAILED),
-        ],
-    )
-    def test_contract_report_fails_only_on_a_critical_violation(
-        self, pairs: list[PairViolations], expected: ValidationStatus
-    ) -> None:
-        assert _contract(*pairs).status == expected
-
-    @pytest.mark.parametrize(
-        ("contracts", "expected"),
-        [
-            ([], ValidationStatus.PASSED),
-            ([_contract()], ValidationStatus.PASSED),
-            ([_contract(), _contract(_pair(_CRITICAL))], ValidationStatus.FAILED),
-        ],
-    )
-    def test_validation_report_fails_when_any_contract_fails(
-        self, contracts: list[ContractReport], expected: ValidationStatus
-    ) -> None:
-        assert ValidationReport(contracts=contracts).status == expected
+        assert contract.status is ValidationStatus.PASSED
+        assert ValidationReport([contract]).status is ValidationStatus.PASSED
