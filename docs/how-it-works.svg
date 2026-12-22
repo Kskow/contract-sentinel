@@ -7,7 +7,7 @@
     .title { font-size: 17px; font-weight: 600; }
     .note { font-size: 13px; fill: #59636e; }
     .command { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 14px; font-weight: 600; }
-    .contract { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 13px; }
+    .contract { font-size: 13px; }
     .result { font-size: 14px; font-weight: 600; }
     .middle { text-anchor: middle; }
     .panel { fill: #f6f8fa; stroke: #d1d9e0; }
@@ -38,7 +38,7 @@
   <!-- orders-service -->
   <rect class="panel" x="12" y="12" width="256" height="366" rx="8"/>
   <text class="title" x="24" y="38">orders-service</text>
-  <text class="note" x="24" y="58">produces orders</text>
+  <text class="note" x="24" y="58">produces OrderCreated</text>
 
   <rect class="box" x="24" y="72" width="232" height="84" rx="6"/>
   <text class="note" x="36" y="96">On a pull request</text>
@@ -66,16 +66,16 @@
   <text class="title middle" x="420" y="140">Your S3 bucket</text>
   <rect class="orders" x="346" y="160" width="148" height="54" rx="6"/>
   <text class="note middle" x="420" y="182">orders-service</text>
-  <text class="contract middle" x="420" y="202">OrderCreated</text>
+  <text class="contract middle" x="420" y="202">producer contract</text>
   <rect class="billing" x="346" y="226" width="148" height="54" rx="6"/>
   <text class="note middle" x="420" y="248">billing-service</text>
-  <text class="contract middle" x="420" y="268">OrderCreatedEvent</text>
+  <text class="contract middle" x="420" y="268">consumer contract</text>
   <text class="note middle" x="420" y="318">no broker to run</text>
 
   <!-- billing-service -->
   <rect class="panel" x="572" y="12" width="256" height="366" rx="8"/>
   <text class="title" x="584" y="38">billing-service</text>
-  <text class="note" x="584" y="58">consumes orders</text>
+  <text class="note" x="584" y="58">consumes OrderCreated</text>
 
   <rect class="box" x="584" y="72" width="232" height="84" rx="6"/>
   <text class="note" x="596" y="96">On a pull request</text>
