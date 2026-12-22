@@ -32,48 +32,43 @@ class S3ContractStore(ContractStore):
         import boto3  # an optional extra
 
         self._bucket = bucket
-        self._prefix = prefix
+        self._prefix = f"{prefix}/"
         self._client = boto3.client("s3")
 
     def get_file(self, key: str) -> str | None:
         with self._reporting_errors("read", key):
             try:
-                response = self._client.get_object(Bucket=self._bucket, Key=self._full_key(key))
+                response = self._client.get_object(Bucket=self._bucket, Key=self._prefix + key)
             except self._client.exceptions.NoSuchKey:
                 return None
             return response["Body"].read().decode()
 
     def put_file(self, key: str, content: str) -> None:
         with self._reporting_errors("write", key):
-            self._client.put_object(
-                Bucket=self._bucket, Key=self._full_key(key), Body=content.encode()
-            )
+            body = content.encode()
+            self._client.put_object(Bucket=self._bucket, Key=self._prefix + key, Body=body)
 
     def list_files(self) -> list[str]:
         paginator = self._client.get_paginator("list_objects_v2")
-        pages = paginator.paginate(Bucket=self._bucket, Prefix=self._full_key(""))
         keys = []
         with self._reporting_errors("list", ""):
-            for page in pages:
+            for page in paginator.paginate(Bucket=self._bucket, Prefix=self._prefix):
                 for stored_object in page.get("Contents", []):
-                    keys.append(stored_object["Key"].removeprefix(self._full_key("")))
+                    keys.append(stored_object["Key"].removeprefix(self._prefix))
         return keys
 
     def delete_file(self, key: str) -> None:
         with self._reporting_errors("delete", key):
-            self._client.delete_object(Bucket=self._bucket, Key=self._full_key(key))
-
-    def _full_key(self, key: str) -> str:
-        return f"{self._prefix}/{key}"
+            self._client.delete_object(Bucket=self._bucket, Key=self._prefix + key)
 
     @contextmanager
     def _reporting_errors(self, operation: str, key: str) -> Generator[None]:
-        """Turn missing credentials, an unknown bucket or a denied request into one line."""
+        """Turn an AWS error into a ContractStoreError."""
         from botocore.exceptions import BotoCoreError, ClientError
 
         try:
             yield
         except (BotoCoreError, ClientError) as error:
             raise ContractStoreError(
-                f"S3 {operation} of s3://{self._bucket}/{self._full_key(key)} failed: {error}"
+                f"S3 {operation} of s3://{self._bucket}/{self._prefix}{key} failed: {error}"
             ) from error

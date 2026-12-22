@@ -50,10 +50,7 @@ class TestContractField:
                     "type": "string",
                     "temporal": {"kind": "datetime", "format": "iso", "timezone": "aware"},
                 },
-                "birthday": {
-                    "type": "string",
-                    "temporal": {"kind": "date", "format": "iso"},
-                },
+                "birthday": {"type": "string", "temporal": {"kind": "date", "format": "iso"}},
                 "price": {"type": "string", "numeric_type": "number"},
             },
             "unknown": "ignore",

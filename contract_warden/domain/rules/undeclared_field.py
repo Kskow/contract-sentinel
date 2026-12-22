@@ -1,5 +1,4 @@
-from contract_warden.domain.rules.rule import RuleName
-from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.rules.violation import RuleName, Severity, Violation
 from contract_warden.domain.schema import UnknownFieldBehaviour
 
 
@@ -9,13 +8,8 @@ def check_undeclared_field(
     """Fails when the producer sends a field the consumer does not declare and forbids."""
     if unknown is not UnknownFieldBehaviour.FORBID:
         return None
-
-    return Violation(
-        rule=RuleName.UNDECLARED_FIELD,
-        severity=Severity.CRITICAL,
-        field_path=field_path,
-        message=(
-            f"Field '{field_path}' is sent by Producer but is not declared"
-            " in Consumer (unknown=forbid)."
-        ),
+    message = (
+        f"Field '{field_path}' is sent by Producer but is not declared in Consumer"
+        " (unknown=forbid)."
     )
+    return Violation(RuleName.UNDECLARED_FIELD, Severity.CRITICAL, field_path, message)

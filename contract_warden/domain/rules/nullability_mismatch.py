@@ -1,5 +1,4 @@
-from contract_warden.domain.rules.rule import RuleName
-from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.rules.violation import RuleName, Severity, Violation
 from contract_warden.domain.schema import ContractField
 
 
@@ -9,10 +8,5 @@ def check_nullability_mismatch(
     """Fails when the producer allows null but the consumer does not."""
     if not producer.is_nullable or consumer.is_nullable:
         return None
-
-    return Violation(
-        rule=RuleName.NULLABILITY_MISMATCH,
-        severity=Severity.CRITICAL,
-        field_path=field_path,
-        message=f"Field '{field_path}' allows null in Producer but Consumer expects a value.",
-    )
+    message = f"Field '{field_path}' allows null in Producer but Consumer expects a value."
+    return Violation(RuleName.NULLABILITY_MISMATCH, Severity.CRITICAL, field_path, message)

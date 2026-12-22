@@ -1,8 +1,7 @@
 import pytest
 
 from contract_warden.domain.rules.format_mismatch import check_format_mismatch
-from contract_warden.domain.rules.rule import RuleName
-from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.rules.violation import RuleName, Severity, Violation
 from contract_warden.domain.schema import (
     ContractField,
     FieldType,
@@ -65,15 +64,13 @@ class TestCompatibleFormats:
 class TestUnreadableFormats:
     def test_fails_when_consumer_pattern_cannot_read_microseconds(self) -> None:
         consumer = _temporal("%Y-%m-%dT%H:%M:%S")
+        message = (
+            "Field 'created_at' is sent as ISO 8601 datetimes, but Consumer reads datetimes"
+            " in format '%Y-%m-%dT%H:%M:%S' and cannot parse '2026-12-16T09:05:07.123456'."
+        )
 
         assert check_format_mismatch("created_at", _temporal(), consumer) == Violation(
-            rule=RuleName.FORMAT_MISMATCH,
-            severity=Severity.CRITICAL,
-            field_path="created_at",
-            message=(
-                "Field 'created_at' is sent as ISO 8601 datetimes, but Consumer reads datetimes"
-                " in format '%Y-%m-%dT%H:%M:%S' and cannot parse '2026-12-16T09:05:07.123456'."
-            ),
+            RuleName.FORMAT_MISMATCH, Severity.CRITICAL, "created_at", message
         )
 
     @pytest.mark.parametrize(
@@ -105,49 +102,45 @@ class TestUnreadableFormats:
         )
 
     def test_fails_when_timestamp_units_differ(self) -> None:
+        message = (
+            "Field 'created_at' is sent as POSIX timestamps in seconds, but Consumer reads"
+            " POSIX timestamps in milliseconds."
+        )
+
         assert check_format_mismatch("created_at", _TIMESTAMP, _TIMESTAMP_MS) == Violation(
-            rule=RuleName.FORMAT_MISMATCH,
-            severity=Severity.CRITICAL,
-            field_path="created_at",
-            message=(
-                "Field 'created_at' is sent as POSIX timestamps in seconds, but Consumer reads"
-                " POSIX timestamps in milliseconds."
-            ),
+            RuleName.FORMAT_MISMATCH, Severity.CRITICAL, "created_at", message
         )
 
 
 class TestTimezones:
     def test_fails_when_producer_sends_naive_and_consumer_reads_aware_datetimes(self) -> None:
+        message = (
+            "Field 'created_at' is sent as ISO 8601 datetimes, but Consumer rejects naive"
+            " datetimes like '2026-12-16T09:05:07'."
+        )
+
         assert check_format_mismatch("created_at", _NAIVE, _AWARE) == Violation(
-            rule=RuleName.TIMEZONE_MISMATCH,
-            severity=Severity.CRITICAL,
-            field_path="created_at",
-            message=(
-                "Field 'created_at' is sent as ISO 8601 datetimes, but Consumer rejects naive"
-                " datetimes like '2026-12-16T09:05:07'."
-            ),
+            RuleName.TIMEZONE_MISMATCH, Severity.CRITICAL, "created_at", message
         )
 
     def test_fails_when_producer_sends_aware_and_consumer_reads_naive_datetimes(self) -> None:
+        message = (
+            "Field 'created_at' is sent as ISO 8601 datetimes, but Consumer rejects"
+            " timezone-aware datetimes like '2026-12-16T09:05:07+00:00'."
+        )
+
         assert check_format_mismatch("created_at", _AWARE, _NAIVE) == Violation(
-            rule=RuleName.TIMEZONE_MISMATCH,
-            severity=Severity.CRITICAL,
-            field_path="created_at",
-            message=(
-                "Field 'created_at' is sent as ISO 8601 datetimes, but Consumer rejects"
-                " timezone-aware datetimes like '2026-12-16T09:05:07+00:00'."
-            ),
+            RuleName.TIMEZONE_MISMATCH, Severity.CRITICAL, "created_at", message
         )
 
     def test_fails_when_producer_may_send_datetimes_consumer_rejects(self) -> None:
+        message = (
+            "Field 'created_at' may be sent as naive or timezone-aware datetimes, but"
+            " Consumer rejects timezone-aware datetimes like '2026-12-16T09:05:07+00:00'."
+        )
+
         assert check_format_mismatch("created_at", _temporal(), _NAIVE) == Violation(
-            rule=RuleName.TIMEZONE_MISMATCH,
-            severity=Severity.CRITICAL,
-            field_path="created_at",
-            message=(
-                "Field 'created_at' may be sent as naive or timezone-aware datetimes, but"
-                " Consumer rejects timezone-aware datetimes like '2026-12-16T09:05:07+00:00'."
-            ),
+            RuleName.TIMEZONE_MISMATCH, Severity.CRITICAL, "created_at", message
         )
 
     def test_fails_when_only_aware_datetimes_do_not_fit_the_format_of_consumer(self) -> None:

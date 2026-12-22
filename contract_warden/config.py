@@ -8,22 +8,12 @@ from typing import Any, Self
 
 from contract_warden.domain.errors import ConfigurationError
 
-DEFAULT_S3_PREFIX = "contract_tests"
-
 DEFAULT_EXCLUDE_PATTERNS = [
-    r"(^|/)\.venv/",
-    r"(^|/)venv/",
-    r"(^|/)__pycache__/",
-    r"(^|/)site-packages/",
-    r"(^|/)node_modules/",
-    r"(^|/)\.git/",
-    r"(^|/)\.tox/",
-    r"(^|/)\.nox/",
-    r"(^|/)\.(mypy|pytest|ruff)_cache/",
+    r"(^|/)(\.venv|venv|site-packages|node_modules|__pycache__)/",
+    r"(^|/)\.(git|tox|nox|mypy_cache|pytest_cache|ruff_cache)/",
     r"\.egg-info/",
     # Build output at the top level holds copies of the sources.
-    r"^build/",
-    r"^dist/",
+    r"^(build|dist)/",
 ]
 
 _STRING_SETTINGS = ["repository", "s3_bucket", "s3_prefix", "store"]
@@ -37,7 +27,7 @@ class StoreBackend(StrEnum):
 class Config:
     repository: str | None = None
     s3_bucket: str | None = None
-    s3_prefix: str = DEFAULT_S3_PREFIX
+    s3_prefix: str = "contract_tests"
     store: StoreBackend = StoreBackend.S3
     exclude: list[str] = field(default_factory=DEFAULT_EXCLUDE_PATTERNS.copy)
     # The directory scanned for @contract classes.
@@ -52,14 +42,14 @@ class Config:
         return cls(
             repository=_read_setting("repository", table),
             s3_bucket=_read_setting("s3_bucket", table),
-            s3_prefix=s3_prefix or DEFAULT_S3_PREFIX,
-            store=_parse_store(_read_setting("store", table) or StoreBackend.S3),
+            s3_prefix=s3_prefix or cls.s3_prefix,
+            store=_parse_store(_read_setting("store", table) or cls.store),
             exclude=[*DEFAULT_EXCLUDE_PATTERNS, *table.get("exclude", [])],
             root=root,
         )
 
     def require_repository(self) -> str:
-        """Return the repository name; commands that scan local schemas need it."""
+        """Return the repository name, or raise when it is missing or invalid."""
         if not self.repository:
             raise ConfigurationError(
                 "set 'repository' in [tool.contract-warden] in pyproject.toml or via the"
@@ -72,14 +62,14 @@ class Config:
 
 
 def _read_setting(name: str, table: dict[str, Any]) -> str | None:
-    """A non-empty environment variable wins, so CI can override the committed settings."""
+    """A non-empty environment variable wins over the committed settings."""
     return os.environ.get(f"CONTRACT_WARDEN_{name.upper()}") or table.get(name)
 
 
 def _read_contract_warden_table() -> tuple[dict[str, Any], Path]:
-    """Return the nearest ``[tool.contract-warden]`` table and the directory of its pyproject.toml.
+    """Search upwards for a ``[tool.contract-warden]`` table; return it with its directory.
 
-    The search goes up from the current directory. Without a match: no settings and that directory.
+    Without one, return no settings and the current directory.
     """
     current_directory = Path.cwd()
     for directory in [current_directory, *current_directory.parents]:
@@ -98,8 +88,8 @@ def _read_contract_warden_table() -> tuple[dict[str, Any], Path]:
 
 
 def _validate_contract_warden_table(table: dict[str, Any]) -> None:
-    valid_keys = sorted([*_STRING_SETTINGS, "exclude"])
-    unknown_keys = sorted(set(table) - set(valid_keys))
+    valid_keys = ["exclude", *_STRING_SETTINGS]
+    unknown_keys = sorted(table.keys() - valid_keys)
     if unknown_keys:
         raise ConfigurationError(
             f"Unknown key(s) in [tool.contract-warden]: {', '.join(unknown_keys)}."

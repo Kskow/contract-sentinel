@@ -1,5 +1,4 @@
-from contract_warden.domain.rules.rule import RuleName
-from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.rules.violation import RuleName, Severity, Violation
 from contract_warden.domain.schema import ContractSchema
 
 
@@ -15,10 +14,4 @@ def check_counterpart_mismatch(
         message = f"Topic '{topic}' has {len(consumers)} consumer(s) but no matching producer."
     else:
         return None
-
-    return Violation(
-        rule=RuleName.COUNTERPART_MISMATCH,
-        severity=Severity.WARNING,
-        field_path="",
-        message=message,
-    )
+    return Violation(RuleName.COUNTERPART_MISMATCH, Severity.WARNING, "", message)

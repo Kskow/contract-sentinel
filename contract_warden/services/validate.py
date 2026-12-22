@@ -13,7 +13,7 @@ from contract_warden.domain.errors import (
 from contract_warden.domain.participant import Role
 from contract_warden.domain.report import ContractReport, PairViolations, ValidationReport
 from contract_warden.domain.rules.engine import validate_contract
-from contract_warden.domain.rules.unsupported_format import unsupported_format_violation
+from contract_warden.domain.rules.violation import RuleName, Severity, Violation
 from contract_warden.domain.schema import ContractKey, ContractSchema
 
 logger = logging.getLogger(__name__)
@@ -37,23 +37,16 @@ def validate_contracts(
         )
     local_schemas = [_parse_class(parse, cls) for cls in classes]
     local_topics = {schema.topic for schema in local_schemas}
-
-    published_keys = []
-    for key in _list_contract_keys(store):
-        # The local schemas replace everything this repository has published.
-        if key.topic in local_topics and key.repository != repository:
-            published_keys.append(key)
-    published_schemas, unreadable_pairs = _read_contracts(store, published_keys)
+    published_schemas, unreadable_pairs = _read_contracts(store, local_topics, repository)
+    schemas = published_schemas + local_schemas
 
     reports: dict[str, ContractReport] = {}
     for local_schema in local_schemas:
         topic = local_schema.topic
-        schemas = [local_schema]
-        for schema in published_schemas + local_schemas:
-            if schema.is_counterpart_of(local_schema):
-                schemas.append(schema)
+        counterparts = [schema for schema in schemas if schema.is_counterpart_of(local_schema)]
+        pairs = validate_contract(topic, [local_schema, *counterparts]).pairs
         report = reports.setdefault(topic, ContractReport(topic, []))
-        for pair in validate_contract(topic, schemas).pairs + unreadable_pairs[topic]:
+        for pair in pairs + unreadable_pairs[topic]:
             if pair not in report.pairs:
                 report.pairs.append(pair)
     return ValidationReport(list(reports.values()))
@@ -68,25 +61,23 @@ def _parse_class(parse: Callable[[type], ContractSchema], cls: type) -> Contract
         ) from error
 
 
-def _list_contract_keys(store: ContractStore) -> list[ContractKey]:
-    contract_keys = []
-    for key in sorted(store.list_files()):
-        contract_key = ContractKey.parse(key)
-        if contract_key is None:
-            logger.warning("Ignoring '%s' in the store: not a contract.", key)
-        else:
-            contract_keys.append(contract_key)
-    return contract_keys
-
-
 def _read_contracts(
-    store: ContractStore, keys: list[ContractKey]
+    store: ContractStore, topics: set[str], repository: str
 ) -> tuple[list[ContractSchema], dict[str, list[PairViolations]]]:
-    """Return the contracts, and by topic a warning for each one in an unsupported format."""
+    """Return the contracts on *topics*, and by topic a warning for each in an unsupported format.
+
+    Those of *repository* itself are skipped: its local schemas replace them.
+    """
     schemas = []
     unreadable_pairs = defaultdict(list)
-    for key in keys:
-        content = store.get_file(str(key))
+    for file in sorted(store.list_files()):
+        key = ContractKey.parse(file)
+        if key is None:
+            logger.warning("Ignoring '%s' in the store: not a contract.", file)
+            continue
+        if key.topic not in topics or key.repository == repository:
+            continue
+        content = store.get_file(file)
         if content is None:  # deleted since it was listed
             continue
         try:
@@ -103,8 +94,7 @@ def _read_contracts(
 
 def _unreadable_pair(key: ContractKey, reason: str) -> PairViolations:
     schema_id = f"{key.repository}/{key.class_name}"
-    return PairViolations(
-        producer_id=schema_id if key.role is Role.PRODUCER else None,
-        consumer_id=schema_id if key.role is Role.CONSUMER else None,
-        violations=[unsupported_format_violation(reason)],
-    )
+    violation = Violation(RuleName.UNSUPPORTED_FORMAT, Severity.WARNING, "", reason)
+    if key.role is Role.PRODUCER:
+        return PairViolations(schema_id, None, [violation])
+    return PairViolations(None, schema_id, [violation])

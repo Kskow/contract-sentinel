@@ -1,6 +1,5 @@
-from contract_warden.domain.rules.rule import RuleName
 from contract_warden.domain.rules.structure_mismatch import check_structure_mismatch
-from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.rules.violation import RuleName, Severity, Violation
 from contract_warden.domain.schema import ContractField, FieldType
 
 _OPEN_MAP = ContractField(FieldType.OBJECT)
@@ -10,13 +9,10 @@ _FIXED_SCHEMA = ContractField(FieldType.OBJECT, fields={"id": ContractField(Fiel
 
 class TestCheckStructureMismatch:
     def test_fails_when_producer_sends_an_open_map_and_consumer_reads_a_typed_map(self) -> None:
+        message = "Field 'payload' is an open map in Producer but Consumer expects a typed map."
+
         assert check_structure_mismatch("payload", _OPEN_MAP, _TYPED_MAP) == Violation(
-            rule=RuleName.STRUCTURE_MISMATCH,
-            severity=Severity.CRITICAL,
-            field_path="payload",
-            message=(
-                "Field 'payload' is an open map in Producer but Consumer expects a typed map."
-            ),
+            RuleName.STRUCTURE_MISMATCH, Severity.CRITICAL, "payload", message
         )
 
     def test_fails_when_producer_sends_a_typed_map_and_consumer_reads_a_fixed_schema(self) -> None:

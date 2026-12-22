@@ -8,8 +8,7 @@ No I/O, no SDK imports.
 `contract_warden/domain/rules/<rule_name>.py`:
 
 ```python
-from contract_warden.domain.rules.rule import RuleName
-from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.rules.violation import RuleName, Severity, Violation
 from contract_warden.domain.schema import ContractField
 
 
@@ -19,19 +18,15 @@ def check_my_new_rule(
     # field_path comes from the engine, e.g. "address.city", "tags[]" or "scores{}".
     if ...:  # compatible
         return None
-    return Violation(
-        rule=RuleName.MY_NEW_RULE,
-        severity=Severity.CRITICAL,
-        field_path=field_path,
-        message=f"Field '{field_path}' ...",
-    )
+    message = f"Field '{field_path}' ..."
+    return Violation(RuleName.MY_NEW_RULE, Severity.CRITICAL, field_path, message)
 ```
 
 `CRITICAL` means the consumer will fail at runtime. `WARNING` is a smell.
 
 ## 2. Register it
 
-- Add `MY_NEW_RULE = "MY_NEW_RULE"` to `RuleName` in `rules/rule.py`.
+- Add `MY_NEW_RULE = "MY_NEW_RULE"` to `RuleName` in `rules/violation.py`.
 - Append `check_my_new_rule` to `MATCHED_FIELD_RULES` in `rules/engine.py`. The engine runs that list
   for every field both sides declare.
 
@@ -56,7 +51,7 @@ class TestCheckMyNewRule:
         consumer = ContractField(FieldType.STRING, ...)
 
         assert check_my_new_rule("field", producer, consumer) == Violation(
-            rule=RuleName.MY_NEW_RULE, ...
+            RuleName.MY_NEW_RULE, Severity.CRITICAL, "field", "Field 'field' ..."
         )
 ```
 

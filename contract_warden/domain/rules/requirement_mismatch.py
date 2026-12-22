@@ -1,5 +1,4 @@
-from contract_warden.domain.rules.rule import RuleName
-from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.rules.violation import RuleName, Severity, Violation
 from contract_warden.domain.schema import ContractField
 
 
@@ -9,10 +8,5 @@ def check_requirement_mismatch(
     """Fails when a field is optional in the producer but required in the consumer."""
     if producer.is_required or not consumer.is_required:
         return None
-
-    return Violation(
-        rule=RuleName.REQUIREMENT_MISMATCH,
-        severity=Severity.CRITICAL,
-        field_path=field_path,
-        message=f"Field '{field_path}' is optional in Producer but required in Consumer.",
-    )
+    message = f"Field '{field_path}' is optional in Producer but required in Consumer."
+    return Violation(RuleName.REQUIREMENT_MISMATCH, Severity.CRITICAL, field_path, message)

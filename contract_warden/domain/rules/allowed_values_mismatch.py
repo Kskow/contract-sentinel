@@ -1,43 +1,26 @@
-from contract_warden.domain.rules.rule import RuleName
-from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.rules.violation import RuleName, Severity, Violation
 from contract_warden.domain.schema import ContractField
 
 
 def check_allowed_values_mismatch(
     field_path: str, producer: ContractField, consumer: ContractField
 ) -> Violation | None:
-    """Fails when the producer can emit a value outside the consumer's allowed values.
-
-    Consumer-driven: a producer restriction the consumer doesn't declare is ignored.
-    """
-    if consumer.allowed_values is None:
+    """Fails when the producer can send a value the consumer does not accept."""
+    accepted = consumer.allowed_values
+    if accepted is None:
         return None
 
     if producer.allowed_values is None:
-        return Violation(
-            rule=RuleName.ALLOWED_VALUES_MISMATCH,
-            severity=Severity.CRITICAL,
-            field_path=field_path,
-            message=(
-                f"Field '{field_path}' Producer has no allowed-values constraint"
-                " but Consumer restricts accepted values"
-                " — Producer may emit values Consumer will reject."
-            ),
+        message = (
+            f"Field '{field_path}' Producer has no allowed-values constraint but Consumer restricts"
+            " accepted values — Producer may emit values Consumer will reject."
         )
-
-    unexpected = []
-    for value in producer.allowed_values:
-        if value not in consumer.allowed_values:
-            unexpected.append(value)
-    if not unexpected:
-        return None
-
-    return Violation(
-        rule=RuleName.ALLOWED_VALUES_MISMATCH,
-        severity=Severity.CRITICAL,
-        field_path=field_path,
-        message=(
+    else:
+        unexpected = [value for value in producer.allowed_values if value not in accepted]
+        if not unexpected:
+            return None
+        message = (
             f"Field '{field_path}' Producer can emit {sorted(unexpected, key=str)!r}"
             " but Consumer does not accept those values."
-        ),
-    )
+        )
+    return Violation(RuleName.ALLOWED_VALUES_MISMATCH, Severity.CRITICAL, field_path, message)

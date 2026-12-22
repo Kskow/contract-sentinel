@@ -1,6 +1,7 @@
 from typing import Annotated
 
 import typer
+from typer import colors
 
 from contract_warden.cli.common import Verbose, load_project_classes
 from contract_warden.config import Config
@@ -36,29 +37,23 @@ def publish_contracts(
 
 
 def _print_report(report: PublishReport, verbose: bool) -> None:
-    typer.echo()
-    typer.secho("Contract Publish Summary", fg=typer.colors.CYAN)
-    typer.echo()
+    typer.secho("\nContract Publish Summary\n", fg=colors.CYAN)
     typer.echo(f"  Published: {len(report.published)}")
     typer.echo(f"  Updated:   {len(report.updated)}")
     typer.echo(f"  Unchanged: {len(report.unchanged)}")
     typer.echo(f"  Pruned:    {len(report.pruned)}")
     typer.echo(f"  Failed:    {len(report.failed)}")
 
-    _print_keys("Published schemas:", typer.colors.GREEN, "✓", report.published)
-    _print_keys("Updated schemas:", typer.colors.YELLOW, "↻", report.updated)
-    _print_keys(
-        "Pruned schemas (class renamed or removed):", typer.colors.YELLOW, "~", report.pruned
-    )
+    _print_keys("Published schemas:", colors.GREEN, "✓", report.published)
+    _print_keys("Updated schemas:", colors.YELLOW, "↻", report.updated)
+    _print_keys("Pruned schemas (class renamed or removed):", colors.YELLOW, "~", report.pruned)
     if report.failed:
-        typer.secho("\n  Failed operations:", fg=typer.colors.RED)
+        typer.secho("\n  Failed operations:", fg=colors.RED)
         for failure in report.failed:
             typer.echo(f"    ✗ [{failure.operation}] {failure.key}")
             typer.echo(f"      Reason: {failure.reason}")
     if verbose:
-        _print_keys(
-            "Unchanged schemas (skipped):", typer.colors.BRIGHT_BLACK, "-", report.unchanged
-        )
+        _print_keys("Unchanged schemas (skipped):", colors.BRIGHT_BLACK, "-", report.unchanged)
     typer.echo()
 
 

@@ -12,8 +12,7 @@ from contract_warden.services import validate as validate_service
 
 DryRun = Annotated[bool, typer.Option("--dry-run", help="Print the report but always exit 0.")]
 Markdown = Annotated[
-    bool,
-    typer.Option("--markdown", help="Format output as Markdown for use as a PR comment."),
+    bool, typer.Option("--markdown", help="Format output as Markdown for use as a PR comment.")
 ]
 
 _TERMINAL = {
@@ -43,8 +42,7 @@ def validate_contracts(
     verbose: Verbose = False,
     markdown: Markdown = False,
     allow_empty: Annotated[
-        bool,
-        typer.Option("--allow-empty", help="Pass when no @contract classes are found."),
+        bool, typer.Option("--allow-empty", help="Pass when no @contract classes are found.")
     ] = False,
 ) -> None:
     """Validate local schemas against their published counterparts."""

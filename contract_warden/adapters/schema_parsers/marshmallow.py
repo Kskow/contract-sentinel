@@ -43,8 +43,7 @@ _UNKNOWN_POLICIES = {
 class MarshmallowParser(SchemaParser):
     """Parses Marshmallow 3.18+ and 4 schemas.
 
-    A field without a JSON type (Method, Tuple, Raw, a custom field, …) gets type ANY and a warning:
-    its presence is compared, its type is not.
+    A field without a JSON type (Method, Tuple, Raw, a custom field, …) gets type ANY and a warning.
     """
 
     def __init__(self, repository: str) -> None:
@@ -80,17 +79,15 @@ class MarshmallowParser(SchemaParser):
         self._schemas_in_progress.add(schema_class)
         for name, field in wire_fields.items():
             wire_name = name if field.data_key is None else field.data_key
-            contract_fields[wire_name] = self._parse_field(field, role)
-            contract_fields[wire_name].is_required = self._is_required(field, role)
+            contract_field = self._parse_field(field, role)
+            # dump() always sends a field with a dump_default.
+            always_sent = role is Role.PRODUCER and field.dump_default is not marshmallow.missing
+            contract_field.is_required = field.required or always_sent
+            contract_fields[wire_name] = contract_field
         self._schemas_in_progress.remove(schema_class)
         return ContractField(
             FieldType.OBJECT, fields=contract_fields, unknown=_UNKNOWN_POLICIES[schema.unknown]
         )
-
-    def _is_required(self, field: fields.Field, role: Role) -> bool:
-        # dump() always sends a field with a dump_default.
-        always_sent = role is Role.PRODUCER and field.dump_default is not marshmallow.missing
-        return field.required or always_sent
 
     def _parse_field(self, field: fields.Field, role: Role) -> ContractField:
         contract_field = self._parse_type(field, role)
@@ -101,9 +98,9 @@ class MarshmallowParser(SchemaParser):
                 type(field).__name__,
             )
         contract_field.is_nullable = field.allow_none
-        one_of_choices = self._find_one_of_choices(field.validators)
-        if one_of_choices is not None:
-            contract_field.allowed_values = one_of_choices
+        choices = self._find_one_of_choices(field.validators)
+        if choices is not None:
+            contract_field.allowed_values = choices
         return contract_field
 
     def _parse_type(self, field: fields.Field, role: Role) -> ContractField:
@@ -115,7 +112,9 @@ class MarshmallowParser(SchemaParser):
         if isinstance(field, fields.List):
             return ContractField(FieldType.ARRAY, items=self._parse_field(field.inner, role))
         if isinstance(field, fields.Mapping):
-            return self._parse_mapping(field, role)
+            # Keys are ignored: they are always strings in JSON.
+            values = self._parse_field(field.value_field, role) if field.value_field else None
+            return ContractField(FieldType.OBJECT, values=values)
         if isinstance(field, fields.Enum):
             return self._parse_enum(field)
         if isinstance(field, fields.Number):
@@ -143,12 +142,6 @@ class MarshmallowParser(SchemaParser):
             return ContractField(FieldType.ARRAY, items=nested_object)
         return nested_object
 
-    def _parse_mapping(self, field: fields.Mapping, role: Role) -> ContractField:
-        # Keys are ignored: they are always strings in JSON.
-        if field.value_field is None:
-            return ContractField(FieldType.OBJECT)
-        return ContractField(FieldType.OBJECT, values=self._parse_field(field.value_field, role))
-
     def _parse_enum(self, field: fields.Enum) -> ContractField:
         if not field.by_value:
             names = [member.name for member in field.enum]
@@ -156,10 +149,9 @@ class MarshmallowParser(SchemaParser):
 
         values = [member.value for member in field.enum]
         value_types = {type(value) for value in values}
-        if len(value_types) == 1:
-            value_type = value_types.pop()
-            if value_type in _ENUM_VALUE_TYPES:
-                return ContractField(_ENUM_VALUE_TYPES[value_type], allowed_values=values)
+        for value_type, field_type in _ENUM_VALUE_TYPES.items():
+            if value_types == {value_type}:
+                return ContractField(field_type, allowed_values=values)
         # Mixed or non-JSON values have no single type on the wire.
         return ContractField(FieldType.ANY)
 
@@ -184,24 +176,23 @@ class MarshmallowParser(SchemaParser):
 
     def _timezone(self, field: fields.DateTime, role: Role) -> Timezone | None:
         """What a producer sends, or all a consumer accepts. None: either."""
-        is_consumer = role is Role.CONSUMER
         # A consumer given a timezone converts, so it accepts both naive and aware datetimes.
         if isinstance(field, fields.NaiveDateTime):
-            return None if is_consumer and field.timezone else Timezone.NAIVE
+            return None if role is Role.CONSUMER and field.timezone else Timezone.NAIVE
         if isinstance(field, fields.AwareDateTime):
-            return None if is_consumer and field.default_timezone else Timezone.AWARE
+            return None if role is Role.CONSUMER and field.default_timezone else Timezone.AWARE
         return None
 
     def _find_one_of_choices(self, validators: list[Any]) -> list[Any] | None:
         """Return the choices of the first OneOf, searching inside And() too."""
         for validator in validators:
+            # ContainsOnly subclasses OneOf but constrains the items of a list.
+            if isinstance(validator, validate.ContainsOnly):
+                continue
+            if isinstance(validator, validate.OneOf):
+                return list(validator.choices)
             if isinstance(validator, validate.And):
                 choices = self._find_one_of_choices(validator.validators)
                 if choices is not None:
                     return choices
-            # ContainsOnly subclasses OneOf but constrains the items of a list.
-            elif isinstance(validator, validate.OneOf) and not isinstance(
-                validator, validate.ContainsOnly
-            ):
-                return list(validator.choices)
         return None

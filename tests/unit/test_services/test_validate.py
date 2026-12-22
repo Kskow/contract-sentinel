@@ -11,7 +11,7 @@ from contract_warden.domain.errors import (
 )
 from contract_warden.domain.participant import Role, contract
 from contract_warden.domain.report import ValidationReport, ValidationStatus
-from contract_warden.domain.rules.rule import RuleName
+from contract_warden.domain.rules.violation import RuleName
 from contract_warden.domain.schema import ContractField, ContractSchema, FieldType
 from contract_warden.factory import get_class_parser
 from contract_warden.services.validate import validate_contracts
@@ -51,17 +51,11 @@ class BrokenSchema:
 def _published(
     role: Role,
     repository: str = "other-repo",
-    topic: str = "orders",
     id_type: FieldType = FieldType.INTEGER,
     message_type: str | None = None,
 ) -> ContractSchema:
-    return create_schema(
-        {"id": ContractField(id_type)},
-        topic=topic,
-        role=role,
-        repository=repository,
-        message_type=message_type,
-    )
+    fields = {"id": ContractField(id_type)}
+    return create_schema(fields, role=role, repository=repository, message_type=message_type)
 
 
 def _store_with_old_format(schema: ContractSchema) -> InMemoryStore:
@@ -87,7 +81,7 @@ class TestValidateContracts:
     def test_compares_a_local_schema_with_its_published_counterparts(self) -> None:
         store = InMemoryStore(
             _published(Role.CONSUMER),
-            _published(Role.CONSUMER, topic="orders/created"),
+            create_schema(topic="orders/created", role=Role.CONSUMER, repository="other-repo"),
             _published(Role.PRODUCER),
         )
         store.files["payments/producer/other-repo/OrderSchema.json"] = "{not json"
@@ -95,9 +89,7 @@ class TestValidateContracts:
 
         report = _validate(store, OrderSchema)
 
-        assert _pair_ids(report) == [
-            ("orders", "test-repo/OrderSchema", "other-repo/OrderSchema"),
-        ]
+        assert _pair_ids(report) == [("orders", "test-repo/OrderSchema", "other-repo/OrderSchema")]
         assert report.status is ValidationStatus.PASSED
 
     def test_fails_when_a_counterpart_is_incompatible(self) -> None:
@@ -111,7 +103,7 @@ class TestValidateContracts:
         report = _validate(InMemoryStore(outdated), OrderSchema, OrderEventSchema)
 
         assert _pair_ids(report) == [
-            ("orders", "test-repo/OrderSchema", "test-repo/OrderEventSchema"),
+            ("orders", "test-repo/OrderSchema", "test-repo/OrderEventSchema")
         ]
         assert report.status is ValidationStatus.PASSED
 
@@ -146,6 +138,14 @@ class TestValidateContracts:
         ]
         assert report.contracts[0].pairs[1].violations[0].rule is RuleName.UNSUPPORTED_FORMAT
         assert report.status is ValidationStatus.PASSED
+
+    def test_warns_about_a_producer_in_another_format(self) -> None:
+        report = _validate(_store_with_old_format(_published(Role.PRODUCER)), OrderEventSchema)
+
+        assert _pair_ids(report) == [
+            ("orders", None, "test-repo/OrderEventSchema"),
+            ("orders", "other-repo/OrderSchema", None),
+        ]
 
     def test_raises_when_there_are_no_classes(self) -> None:
         with pytest.raises(NoContractsFoundError, match="pass --allow-empty"):
