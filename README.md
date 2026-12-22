@@ -21,7 +21,7 @@ Contract testing for Python services **without a broker**. Contract Warden reads
 | | Supported | Planned |
 |---|---|---|
 | Schemas | Marshmallow 3.18+ & 4 | Pydantic |
-| Stores | AWS S3 | — |
+| Stores | AWS S3 | GCS, Azure Blob |
 | Validation | Deterministic diff | AI semantic audit |
 
 ## Installation
