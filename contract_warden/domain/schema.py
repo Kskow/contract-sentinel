@@ -148,11 +148,11 @@ class ContractSchema:
     """A contract published by one participant. ``payload`` is the message itself, an object."""
 
     topic: str
+    message_type: str | None
     role: Role
     repository: str
     class_name: str
     payload: ContractField
-    message_type: str | None = None
 
     def is_counterpart_of(self, other: ContractSchema) -> bool:
         """Tell whether one side reads what the other sends. No message type means every type."""
@@ -182,9 +182,9 @@ class ContractSchema:
             )
         return cls(
             topic=data["topic"],
+            message_type=data.get("message_type"),
             role=Role(data["role"]),
             repository=data["repository"],
             class_name=data["class_name"],
             payload=ContractField.from_dict(data["payload"]),
-            message_type=data.get("message_type"),
         )

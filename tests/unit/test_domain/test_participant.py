@@ -9,15 +9,15 @@ class TestContract:
         class OrderSchema:
             pass
 
-        assert get_contract_meta(OrderSchema) == ContractMeta("orders", Role.PRODUCER)
+        assert get_contract_meta(OrderSchema) == ContractMeta("orders", None, Role.PRODUCER)
 
     def test_marks_a_class_with_its_message_type(self) -> None:
-        @contract(topic="orders", role=Role.PRODUCER, message_type="OrderCreated")
+        @contract(topic="orders", message_type="OrderCreated", role=Role.PRODUCER)
         class OrderSchema:
             pass
 
         assert get_contract_meta(OrderSchema) == ContractMeta(
-            "orders", Role.PRODUCER, "OrderCreated"
+            "orders", "OrderCreated", Role.PRODUCER
         )
 
     def test_accepts_the_role_as_text(self) -> None:

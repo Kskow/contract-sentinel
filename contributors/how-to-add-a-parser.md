@@ -39,11 +39,11 @@ class MyFrameworkParser(SchemaParser):
 
         return ContractSchema(
             topic=meta.topic,
+            message_type=meta.message_type,
             role=meta.role,
             repository=self._repository,
             class_name=cls.__name__,
             payload=ContractField(FieldType.OBJECT, fields=fields, unknown=<UnknownFieldBehaviour>),
-            message_type=meta.message_type,
         )
 ```
 

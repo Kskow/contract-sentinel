@@ -38,7 +38,7 @@
   <!-- orders-service -->
   <rect class="panel" x="12" y="12" width="256" height="366" rx="8"/>
   <text class="title" x="24" y="38">orders-service</text>
-  <text class="note" x="24" y="58">produces orders.created</text>
+  <text class="note" x="24" y="58">produces orders</text>
 
   <rect class="box" x="24" y="72" width="232" height="84" rx="6"/>
   <text class="note" x="36" y="96">On a pull request</text>
@@ -75,7 +75,7 @@
   <!-- billing-service -->
   <rect class="panel" x="572" y="12" width="256" height="366" rx="8"/>
   <text class="title" x="584" y="38">billing-service</text>
-  <text class="note" x="584" y="58">consumes orders.created</text>
+  <text class="note" x="584" y="58">consumes orders</text>
 
   <rect class="box" x="584" y="72" width="232" height="84" rx="6"/>
   <text class="note" x="596" y="96">On a pull request</text>

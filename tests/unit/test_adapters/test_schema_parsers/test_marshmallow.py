@@ -58,13 +58,14 @@ class TestSchemas:
 
             id = fields.Integer(required=True, data_key="orderId")
 
-        @contract(topic="orders", role=Role.PRODUCER, message_type="OrderCreated")
+        @contract(topic="orders", message_type="OrderCreated", role=Role.PRODUCER)
         class SpecificOrder(CommonOrder):
             channel = fields.String(allow_none=True)
 
         assert MarshmallowParser("svc").parse(SpecificOrder).to_dict() == {
             "format_version": 1,
             "topic": "orders",
+            "message_type": "OrderCreated",
             "role": "producer",
             "repository": "svc",
             "class_name": "SpecificOrder",
@@ -76,7 +77,6 @@ class TestSchemas:
                 },
                 "unknown": "ignore",
             },
-            "message_type": "OrderCreated",
         }
 
     def test_rejects_a_class_that_is_not_decorated_itself(self) -> None:

@@ -1,7 +1,7 @@
 # Getting started: two repositories
 
-A producer (`orders-service`) and a consumer (`billing-service`) exchange an `orders.created`
-message. Both share one S3 bucket; there is no server to run.
+A producer (`orders-service`) and a consumer (`billing-service`) exchange messages on
+the `orders` topic. Both share one S3 bucket; there is no server to run.
 
 ## 1. Create the shared bucket
 
@@ -34,7 +34,7 @@ from marshmallow import Schema, fields
 from contract_warden import contract, Role
 
 
-@contract(topic="orders.created", role=Role.PRODUCER)
+@contract(topic="orders", role=Role.PRODUCER)
 class OrderCreated(Schema):
     id = fields.Integer(required=True)
     amount = fields.Float(required=True)
@@ -46,7 +46,7 @@ from marshmallow import EXCLUDE, Schema, fields
 from contract_warden import contract, Role
 
 
-@contract(topic="orders.created", role=Role.CONSUMER)
+@contract(topic="orders", role=Role.CONSUMER)
 class OrderCreatedEvent(Schema):
     class Meta:
         unknown = EXCLUDE  # ignore producer fields billing doesn't read
@@ -110,7 +110,7 @@ An `orders-service` PR that renames `amount` to `total` fails. The report is on 
 Contract Validation — FAILED
 1 breaking change, 0 warnings
 
-✗  orders.created
+✗  orders
 
    orders-service/OrderCreated → billing-service/OrderCreatedEvent
 

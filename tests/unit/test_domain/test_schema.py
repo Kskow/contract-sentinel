@@ -74,11 +74,11 @@ class TestContractSchema:
         data = {
             "format_version": 1,
             "topic": "orders",
+            "message_type": "OrderCreated",
             "role": "producer",
             "repository": "test-repo",
             "class_name": "OrderSchema",
             "payload": {"type": "object", "fields": {}, "unknown": "forbid"},
-            "message_type": "OrderCreated",
         }
 
         assert schema.to_dict() == data

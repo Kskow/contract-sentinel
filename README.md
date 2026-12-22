@@ -46,7 +46,7 @@ from marshmallow import Schema, fields
 from contract_warden import contract, Role
 
 
-@contract(topic="orders.created", role=Role.PRODUCER)
+@contract(topic="orders", role=Role.PRODUCER)
 class OrderCreated(Schema):
     id = fields.Integer(required=True)
     amount = fields.Float(required=True)

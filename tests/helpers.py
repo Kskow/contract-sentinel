@@ -40,11 +40,11 @@ def create_schema(
     fields: dict[str, ContractField] | None = None,
     *,
     topic: str = "orders",
+    message_type: str | None = None,
     role: Role = Role.PRODUCER,
     repository: str = "test-repo",
     class_name: str = "OrderSchema",
-    message_type: str | None = None,
     unknown: UnknownFieldBehaviour = UnknownFieldBehaviour.FORBID,
 ) -> ContractSchema:
     payload = ContractField(FieldType.OBJECT, fields=fields or {}, unknown=unknown)
-    return ContractSchema(topic, role, repository, class_name, payload, message_type)
+    return ContractSchema(topic, message_type, role, repository, class_name, payload)
