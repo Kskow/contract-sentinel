@@ -9,8 +9,12 @@ def check_type_mismatch(
     """Fails when the consumer cannot read the type the producer sends."""
     if producer.type == consumer.type or FieldType.ANY in (producer.type, consumer.type):
         return None
+    # A number sent as a string, like "12.50", is still read as a number.
+    value_type = producer.numeric_type or producer.type
+    if value_type == consumer.type:
+        return None
     # Every JSON integer is a valid number. The reverse is not true.
-    if producer.type is FieldType.INTEGER and consumer.type is FieldType.NUMBER:
+    if value_type is FieldType.INTEGER and consumer.type is FieldType.NUMBER:
         return None
 
     return Violation(

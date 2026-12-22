@@ -107,7 +107,6 @@ class TestFieldTypes:
             (fields.IP(), "string"),
             (fields.IPInterface(), "string"),
             (fields.Integer(), "integer"),
-            (fields.Integer(as_string=True), "string"),
             (fields.Float(), "number"),
             (fields.Decimal(), "number"),
             (fields.Boolean(), "boolean"),
@@ -115,6 +114,12 @@ class TestFieldTypes:
     )
     def test_maps_fields_to_json_types(self, field: fields.Field, expected_type: str) -> None:
         assert _parse_field(field) == {"type": expected_type}
+
+    def test_a_consumer_reads_a_number_with_or_without_as_string(self) -> None:
+        field = fields.Decimal(as_string=True)
+
+        assert _parse_field(field, Role.PRODUCER) == {"type": "string", "numeric_type": "number"}
+        assert _parse_field(field, Role.CONSUMER) == {"type": "number"}
 
     @pytest.mark.parametrize(
         "field",

@@ -118,7 +118,7 @@ class MarshmallowParser(SchemaParser):
         if isinstance(field, fields.Enum):
             return self._parse_enum(field)
         if isinstance(field, fields.Number):
-            return self._parse_number(field)
+            return self._parse_number(field, role)
         if isinstance(field, fields.Boolean):
             return ContractField(FieldType.BOOLEAN)
         # Before DateTime: Date and Time subclass it in Marshmallow 3.
@@ -162,12 +162,12 @@ class MarshmallowParser(SchemaParser):
         # Mixed or non-JSON values have no single type on the wire.
         return ContractField(FieldType.ANY)
 
-    def _parse_number(self, field: fields.Number) -> ContractField:
-        if field.as_string:
-            return ContractField(FieldType.STRING)
-        if isinstance(field, fields.Integer):
-            return ContractField(FieldType.INTEGER)
-        return ContractField(FieldType.NUMBER)
+    def _parse_number(self, field: fields.Number, role: Role) -> ContractField:
+        number_type = FieldType.INTEGER if isinstance(field, fields.Integer) else FieldType.NUMBER
+        # as_string only changes what dump() sends: load() reads numbers and strings alike.
+        if field.as_string and role is Role.PRODUCER:
+            return ContractField(FieldType.STRING, numeric_type=number_type)
+        return ContractField(number_type)
 
     def _parse_temporal(
         self,
