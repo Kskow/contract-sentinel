@@ -14,8 +14,6 @@ class TestCheckRequirementMismatch:
             severity=Severity.CRITICAL,
             field_path="status",
             message="Field 'status' is optional in Producer but required in Consumer.",
-            producer_fix="Mark field 'status' as required.",
-            consumer_fix="Give field 'status' a default value, or mark it as not required.",
         )
 
     def test_passes_when_producer_always_sends_the_field(self) -> None:

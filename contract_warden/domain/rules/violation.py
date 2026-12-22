@@ -13,11 +13,9 @@ class Severity(StrEnum):
 
 @dataclass
 class Violation:
-    """One broken expectation between a producer and a consumer. Warnings carry no fixes."""
+    """One broken expectation between a producer and a consumer."""
 
     rule: RuleName
     severity: Severity
     field_path: str
     message: str
-    producer_fix: str = ""
-    consumer_fix: str = ""

@@ -13,8 +13,6 @@ class TestCheckMissingField:
             severity=Severity.CRITICAL,
             field_path="email",
             message="Field 'email' is missing in Producer but required in Consumer.",
-            producer_fix="Add 'email' as a required field.",
-            consumer_fix="Give field 'email' a default value, or mark it as not required.",
         )
 
     def test_passes_when_the_field_is_optional(self) -> None:

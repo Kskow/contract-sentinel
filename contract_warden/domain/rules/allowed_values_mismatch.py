@@ -23,11 +23,6 @@ def check_allowed_values_mismatch(
                 " but Consumer restricts accepted values"
                 " — Producer may emit values Consumer will reject."
             ),
-            producer_fix=(
-                f"Add an allowed-values constraint to field '{field_path}'"
-                f" whose values are a subset of {consumer.allowed_values}."
-            ),
-            consumer_fix=f"Remove the allowed-values constraint from field '{field_path}'.",
         )
 
     unexpected = []
@@ -44,12 +39,5 @@ def check_allowed_values_mismatch(
         message=(
             f"Field '{field_path}' Producer can emit {sorted(unexpected, key=str)!r}"
             " but Consumer does not accept those values."
-        ),
-        producer_fix=(
-            f"Restrict the allowed values for field '{field_path}' to {consumer.allowed_values}."
-        ),
-        consumer_fix=(
-            f"Expand the allowed values for field '{field_path}'"
-            f" to include {producer.allowed_values}."
         ),
     )

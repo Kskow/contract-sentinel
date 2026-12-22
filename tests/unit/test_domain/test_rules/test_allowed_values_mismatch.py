@@ -17,10 +17,6 @@ class TestCheckAllowedValuesMismatch:
                 "Field 'status' Producer can emit ['deleted']"
                 " but Consumer does not accept those values."
             ),
-            producer_fix="Restrict the allowed values for field 'status' to ['active'].",
-            consumer_fix=(
-                "Expand the allowed values for field 'status' to include ['active', 'deleted']."
-            ),
         )
 
     def test_fails_when_only_consumer_restricts_values(self) -> None:
@@ -36,11 +32,6 @@ class TestCheckAllowedValuesMismatch:
                 " but Consumer restricts accepted values"
                 " — Producer may emit values Consumer will reject."
             ),
-            producer_fix=(
-                "Add an allowed-values constraint to field 'status'"
-                " whose values are a subset of ['active']."
-            ),
-            consumer_fix="Remove the allowed-values constraint from field 'status'.",
         )
 
     def test_passes_when_only_producer_restricts_values(self) -> None:

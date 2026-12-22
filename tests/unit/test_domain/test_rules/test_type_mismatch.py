@@ -16,8 +16,6 @@ class TestCheckTypeMismatch:
             severity=Severity.CRITICAL,
             field_path="id",
             message="Field 'id' is a 'number' in Producer but Consumer expects a 'integer'.",
-            producer_fix="Change the type of field 'id' from 'number' to 'integer'.",
-            consumer_fix="Change the type of field 'id' from 'integer' to 'number'.",
         )
 
     def test_fails_when_producer_sends_a_string_and_consumer_reads_a_number(self) -> None:

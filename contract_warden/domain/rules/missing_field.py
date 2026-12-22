@@ -13,6 +13,4 @@ def check_missing_field(field_path: str, consumer: ContractField) -> Violation |
         severity=Severity.CRITICAL,
         field_path=field_path,
         message=f"Field '{field_path}' is missing in Producer but required in Consumer.",
-        producer_fix=f"Add '{field_path}' as a required field.",
-        consumer_fix=f"Give field '{field_path}' a default value, or mark it as not required.",
     )
