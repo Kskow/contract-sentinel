@@ -44,7 +44,8 @@ build-backend = "hatchling.build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-n auto"
+# One worker per CPU, but starting more than 4 takes longer than the tests do.
+addopts = "-n auto --maxprocesses=4"
 
 [dependency-groups]
 dev = [
