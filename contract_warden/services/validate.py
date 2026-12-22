@@ -19,7 +19,7 @@ from contract_warden.domain.schema import ContractKey, ContractSchema
 logger = logging.getLogger(__name__)
 
 
-def validate_local_contracts(
+def validate_contracts(
     store: ContractStore,
     parse: Callable[[type], ContractSchema],
     classes: list[type],
@@ -53,21 +53,6 @@ def validate_local_contracts(
             if schema.topic == topic and schema.role is not local_schema.role:
                 schemas.append(schema)
         report = validate_contract(topic, schemas)
-        report.pairs += unreadable_pairs[topic]
-        reports.append(report)
-    return ValidationReport(reports)
-
-
-def validate_published_contracts(store: ContractStore) -> ValidationReport:
-    """Compare all published contracts with each other."""
-    schemas, unreadable_pairs = _read_contracts(store, _list_contract_keys(store))
-    schemas_by_topic = defaultdict(list)
-    for schema in schemas:
-        schemas_by_topic[schema.topic].append(schema)
-
-    reports = []
-    for topic in sorted({*schemas_by_topic, *unreadable_pairs}):
-        report = validate_contract(topic, schemas_by_topic[topic])
         report.pairs += unreadable_pairs[topic]
         reports.append(report)
     return ValidationReport(reports)

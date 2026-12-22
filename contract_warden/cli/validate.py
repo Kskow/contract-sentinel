@@ -17,7 +17,7 @@ Markdown = Annotated[
 ]
 
 
-def validate_local_contracts(
+def validate_contracts(
     dry_run: DryRun = False,
     verbose: Verbose = False,
     markdown: Markdown = False,
@@ -29,7 +29,7 @@ def validate_local_contracts(
     """Validate local schemas against their published counterparts."""
     config = Config.load()
     repository = config.require_repository()
-    report = validate_service.validate_local_contracts(
+    report = validate_service.validate_contracts(
         get_store(config),
         get_class_parser(repository),
         load_project_classes(config),
@@ -39,37 +39,16 @@ def validate_local_contracts(
     if not report.contracts:
         typer.echo(f"No @contract classes found under {config.root}.", err=True)
     print_validation_report(report, repository, verbose=verbose, markdown=markdown)
-    _exit_if_failed(report, dry_run)
-
-
-def validate_published_contracts(
-    dry_run: DryRun = False,
-    verbose: Verbose = False,
-    markdown: Markdown = False,
-) -> None:
-    """Validate all published contracts against each other."""
-    report = validate_service.validate_published_contracts(get_store(Config.load()))
-    if not report.contracts:
-        typer.echo("No published contracts found in the store.", err=True)
-    print_validation_report(report, verbose=verbose, markdown=markdown)
-    _exit_if_failed(report, dry_run)
-
-
-def _exit_if_failed(report: ValidationReport, dry_run: bool) -> None:
     if report.status is ValidationStatus.FAILED and not dry_run:
         raise typer.Exit(code=1)
 
 
 def print_validation_report(
-    report: ValidationReport,
-    repository: str | None = None,
-    *,
-    verbose: bool = False,
-    markdown: bool = False,
+    report: ValidationReport, repository: str, *, verbose: bool = False, markdown: bool = False
 ) -> None:
     """Print every violation; passed contracts and pairs are listed only with *verbose*.
 
-    Breaking changes made in *repository* come with a safe plan.
+    Breaking changes come with a safe plan for *repository*, the side that changed.
     """
     title = f"Contract Validation — {report.status}"
     lines = ["", _colour(title, report.status, markdown), ""]
@@ -88,7 +67,7 @@ def print_validation_report(
                 location = f" @ {violation.field_path}" if violation.field_path else ""
                 lines.append(f"         [{violation.severity}] {violation.rule}{location}")
                 lines.append(f"         {violation.message}")
-                if repository is not None and violation.severity is Severity.CRITICAL:
+                if violation.severity is Severity.CRITICAL:
                     producer_changed = str(pair.producer_id).startswith(f"{repository}/")
                     plan = get_safe_plan(violation.rule, producer_changed=producer_changed)
                     lines.append(f"         Safe plan: {plan}")

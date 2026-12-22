@@ -42,7 +42,7 @@
 
   <rect class="box" x="24" y="72" width="232" height="84" rx="6"/>
   <text class="note" x="36" y="96">On a pull request</text>
-  <text class="command" x="36" y="119">validate-local-contracts</text>
+  <text class="command" x="36" y="119">validate-contracts</text>
   <text class="note" x="36" y="142">against billing-service's contract</text>
 
   <path class="step-line" d="M140 156 V174 H79 V191" marker-end="url(#step-arrow)"/>
@@ -79,7 +79,7 @@
 
   <rect class="box" x="584" y="72" width="232" height="84" rx="6"/>
   <text class="note" x="596" y="96">On a pull request</text>
-  <text class="command" x="596" y="119">validate-local-contracts</text>
+  <text class="command" x="596" y="119">validate-contracts</text>
   <text class="note" x="596" y="142">against orders-service's contract</text>
 
   <path class="step-line" d="M700 156 V174 H639 V191" marker-end="url(#step-arrow)"/>

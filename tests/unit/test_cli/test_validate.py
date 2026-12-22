@@ -27,7 +27,7 @@ _FAILED_REPORT = ValidationReport(
 
 class TestPrintValidationReport:
     def test_lists_only_contracts_with_violations(self, capsys: pytest.CaptureFixture[str]) -> None:
-        print_validation_report(_FAILED_REPORT)
+        print_validation_report(_FAILED_REPORT, "svc-a")
 
         assert capsys.readouterr().out == (
             "\nContract Validation — FAILED\n"
@@ -36,20 +36,23 @@ class TestPrintValidationReport:
             "       svc-a/Order vs svc-b/Order\n"
             "         [CRITICAL] NULLABILITY_MISMATCH @ id\n"
             "         Null is rejected.\n"
+            f"         Safe plan: {CONSUMER_FIRST}\n"
             "         [WARNING] COUNTERPART_MISMATCH\n"
             "         No consumer.\n"
             "\n"
         )
 
     def test_verbose_lists_passed_contracts_too(self, capsys: pytest.CaptureFixture[str]) -> None:
-        print_validation_report(_FAILED_REPORT, verbose=True)
+        print_validation_report(_FAILED_REPORT, "svc-a", verbose=True)
 
         assert "  ✓  orders\n       svc-a/Order vs svc-c/Order\n" in capsys.readouterr().out
 
     def test_lists_a_passed_contract_with_a_warning(
         self, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        print_validation_report(ValidationReport([ContractReport("orders", [_WARNING_PAIR])]))
+        report = ValidationReport([ContractReport("orders", [_WARNING_PAIR])])
+
+        print_validation_report(report, "svc-a")
 
         assert capsys.readouterr().out == (
             "\nContract Validation — PASSED\n"
@@ -61,25 +64,16 @@ class TestPrintValidationReport:
             "\n"
         )
 
-    @pytest.mark.parametrize(
-        ("repository", "plan"), [("svc-a", CONSUMER_FIRST), ("svc-b", PRODUCER_FIRST)]
-    )
-    def test_adds_a_safe_plan_to_a_breaking_change_of_the_repository(
-        self, capsys: pytest.CaptureFixture[str], repository: str, plan: str
+    def test_the_safe_plan_is_for_the_given_repository(
+        self, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        print_validation_report(_FAILED_REPORT, repository)
+        print_validation_report(_FAILED_REPORT, "svc-b")
 
-        assert capsys.readouterr().out.endswith(
-            "         Null is rejected.\n"
-            f"         Safe plan: {plan}\n"
-            "         [WARNING] COUNTERPART_MISMATCH\n"
-            "         No consumer.\n"
-            "\n"
-        )
+        assert f"Safe plan: {PRODUCER_FIRST}\n" in capsys.readouterr().out
 
     def test_markdown_puts_the_report_in_a_code_block(
         self, capsys: pytest.CaptureFixture[str]
     ) -> None:
-        print_validation_report(ValidationReport([]), markdown=True)
+        print_validation_report(ValidationReport([]), "svc-a", markdown=True)
 
         assert capsys.readouterr().out == "```\n\nContract Validation — PASSED\n\n\n```\n\n"

@@ -5,11 +5,10 @@ import typer
 from contract_warden import __version__
 from contract_warden.cli.common import ContractWardenGroup
 from contract_warden.cli.publish import publish_contracts
-from contract_warden.cli.validate import validate_local_contracts, validate_published_contracts
+from contract_warden.cli.validate import validate_contracts
 
 app = typer.Typer(name="contract-warden", cls=ContractWardenGroup)
-app.command()(validate_local_contracts)
-app.command()(validate_published_contracts)
+app.command()(validate_contracts)
 app.command()(publish_contracts)
 
 
