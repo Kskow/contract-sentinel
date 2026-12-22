@@ -18,6 +18,8 @@ Contract testing for Python services **without a broker**. Contract Warden reads
    - **On merge to main**, `publish-contracts` stores its contracts in S3.
    - **On a PR**, `validate-local-contracts` compares its schemas with the other side's published contracts and exits `1` on a breaking change.
 
+![Two services publish their contracts to a shared S3 bucket on merge to main, and validate pull requests against each other's contracts](https://raw.githubusercontent.com/Kskow/contract-warden/main/docs/how-it-works.svg)
+
 | | Supported | Planned |
 |---|---|---|
 | Schemas | Marshmallow 3.18+ & 4 | Pydantic |
