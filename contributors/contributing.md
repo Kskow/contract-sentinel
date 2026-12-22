@@ -7,6 +7,7 @@ just check                         # lint, format, types and tests — the same 
 PYTHON_VERSION=3.15 just check     # on another Python version; the default is 3.12
 just fix                           # auto-fix lint and reformat
 just test -n0 --pdb                # tests only; arguments go to pytest
+just test-wheel                    # end-to-end test on the built wheel, with the newest dependencies
 just docker-shell                  # shell inside the app container
 ```
 
