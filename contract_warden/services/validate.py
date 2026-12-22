@@ -71,14 +71,12 @@ def _read_contracts(
     schemas = []
     unreadable_pairs = defaultdict(list)
     for file in sorted(store.list_files()):
-        key = ContractKey.parse(file)
-        if key is None:
+        if (key := ContractKey.parse(file)) is None:
             logger.warning("Ignoring '%s' in the store: not a contract.", file)
             continue
         if key.topic not in topics or key.repository == repository:
             continue
-        content = store.get_file(file)
-        if content is None:  # deleted since it was listed
+        if (content := store.get_file(file)) is None:  # deleted since it was listed
             continue
         try:
             schemas.append(ContractSchema.from_dict(json.loads(content)))

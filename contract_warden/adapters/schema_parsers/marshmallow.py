@@ -51,8 +51,7 @@ class MarshmallowParser(SchemaParser):
         self._schemas_in_progress: set[type] = set()
 
     def parse(self, cls: type) -> ContractSchema:
-        meta = get_contract_meta(cls)
-        if meta is None:
+        if (meta := get_contract_meta(cls)) is None:
             raise ValueError(f"{cls.__name__} is not decorated with @contract.")
         return ContractSchema(
             topic=meta.topic,
@@ -98,8 +97,7 @@ class MarshmallowParser(SchemaParser):
                 type(field).__name__,
             )
         contract_field.is_nullable = field.allow_none
-        choices = self._find_one_of_choices(field.validators)
-        if choices is not None:
+        if (choices := self._find_one_of_choices(field.validators)) is not None:
             contract_field.allowed_values = choices
         return contract_field
 

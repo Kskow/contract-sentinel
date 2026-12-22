@@ -28,8 +28,7 @@ def validate_contract(topic: str, schemas: list[ContractSchema]) -> ContractRepo
     producers = [schema for schema in schemas if schema.role is Role.PRODUCER]
     consumers = [schema for schema in schemas if schema.role is Role.CONSUMER]
 
-    violation = check_counterpart_mismatch(producers, consumers)
-    if violation is not None:
+    if (violation := check_counterpart_mismatch(producers, consumers)) is not None:
         ids = ", ".join([_schema_id(schema) for schema in schemas])
         pair = PairViolations(ids if producers else None, ids if consumers else None, [violation])
         return ContractReport(topic, [pair])

@@ -6,8 +6,7 @@ def check_allowed_values_mismatch(
     field_path: str, producer: ContractField, consumer: ContractField
 ) -> Violation | None:
     """Fails when the producer can send a value the consumer does not accept."""
-    accepted = consumer.allowed_values
-    if accepted is None:
+    if (accepted := consumer.allowed_values) is None:
         return None
 
     if producer.allowed_values is None:

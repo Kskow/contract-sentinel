@@ -80,8 +80,7 @@ def _read_contract_warden_table() -> tuple[dict[str, Any], Path]:
             document = tomllib.loads(pyproject.read_text("utf-8"))
         except tomllib.TOMLDecodeError as error:
             raise ConfigurationError(f"{pyproject} is not valid TOML: {error}.") from None
-        table = document.get("tool", {}).get("contract-warden")
-        if table is not None:
+        if (table := document.get("tool", {}).get("contract-warden")) is not None:
             _validate_contract_warden_table(table)
             return table, directory
     return {}, current_directory
@@ -89,8 +88,7 @@ def _read_contract_warden_table() -> tuple[dict[str, Any], Path]:
 
 def _validate_contract_warden_table(table: dict[str, Any]) -> None:
     valid_keys = ["exclude", *_STRING_SETTINGS]
-    unknown_keys = sorted(table.keys() - valid_keys)
-    if unknown_keys:
+    if unknown_keys := sorted(table.keys() - valid_keys):
         raise ConfigurationError(
             f"Unknown key(s) in [tool.contract-warden]: {', '.join(unknown_keys)}."
             f" Valid keys: {', '.join(valid_keys)}."

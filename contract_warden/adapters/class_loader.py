@@ -63,8 +63,7 @@ def _is_excluded(relative_path: str, exclude: Sequence[str]) -> bool:
 def _import_file(file: Path, root: Path) -> ModuleType:
     """Import *file* under the name Python gives it, unless another file already did."""
     module_name = _module_name(file, root)
-    existing = sys.modules.get(module_name)
-    if existing is not None:
+    if (existing := sys.modules.get(module_name)) is not None:
         existing_file = getattr(existing, "__file__", None)
         if existing_file and Path(existing_file).resolve() == file.resolve():
             return existing
