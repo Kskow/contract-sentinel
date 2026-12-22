@@ -1,10 +1,10 @@
 [project]
 name = "contract-warden"
-version = "0.0.1"
+version = "0.1.0"
 description = "Open-source contract testing without a central broker"
 readme = "README.md"
 license = { text = "MIT" }
-authors = [{ name = "Kskow", email = "k.skowronski1993@gmail.com" }]
+authors = [{ name = "Kskow" }]
 keywords = ["contract testing", "schema validation", "marshmallow", "API contracts", "testing"]
 classifiers = [
     "Development Status :: 3 - Alpha",
