@@ -27,7 +27,7 @@ def contract[T](
 
     Usage::
 
-        @contract(topic="orders.created", role=Role.PRODUCER)
+        @contract(topic="orders", message_type="OrderCreated", role=Role.PRODUCER)
         class OrderSchema(Schema):
             ...
     """

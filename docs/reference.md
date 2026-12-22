@@ -114,7 +114,7 @@ enforce `required`, `allow_none` or `OneOf`.
 **Marshmallow versions:** 3.18 and later, including 4.
 
 **Message types:** when one topic carries several, name each with
-`@contract(topic="orders", role=Role.PRODUCER, message_type="OrderCreated")`. Only schemas of the same
+`@contract(topic="orders", message_type="OrderCreated", role=Role.PRODUCER)`. Only schemas of the same
 type are compared, so spell it the same on both sides. A schema without a `message_type` is compared
 with every type on the topic, which fits a consumer that reads them all with one schema. A type
 nobody reads, or nobody sends, gets a `COUNTERPART_MISMATCH` warning.

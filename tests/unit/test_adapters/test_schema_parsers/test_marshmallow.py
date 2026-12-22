@@ -58,7 +58,7 @@ class TestSchemas:
 
             id = fields.Integer(required=True, data_key="orderId")
 
-        @contract(topic="orders", role=Role.PRODUCER, message_type="OrderCreated")
+        @contract(topic="orders", message_type="OrderCreated", role=Role.PRODUCER)
         class SpecificOrder(CommonOrder):
             channel = fields.String(allow_none=True)
 

@@ -28,12 +28,12 @@ class OrderEventSchema(Schema):
     id = fields.Integer()
 
 
-@contract(topic="orders", role=Role.PRODUCER, message_type="OrderCreated")
+@contract(topic="orders", message_type="OrderCreated", role=Role.PRODUCER)
 class OrderCreatedSchema(Schema):
     id = fields.Integer()
 
 
-@contract(topic="orders", role=Role.PRODUCER, message_type="OrderCancelled")
+@contract(topic="orders", message_type="OrderCancelled", role=Role.PRODUCER)
 class OrderCancelledSchema(Schema):
     id = fields.String()
 

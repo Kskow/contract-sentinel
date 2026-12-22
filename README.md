@@ -46,13 +46,13 @@ from marshmallow import Schema, fields
 from contract_warden import contract, Role
 
 
-@contract(topic="orders.created", role=Role.PRODUCER)
+@contract(topic="orders", message_type="OrderCreated", role=Role.PRODUCER)
 class OrderCreated(Schema):
     id = fields.Integer(required=True)
     amount = fields.Float(required=True)
 ```
 
-A topic with several message types? Add `message_type="OrderCreated"` on both sides
+`message_type` is optional: it tells apart the messages of a topic that carries several
 ([how it works](https://github.com/Kskow/contract-warden/blob/main/docs/reference.md#what-gets-compared)).
 
 ```bash
