@@ -1,0 +1,109 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 390" width="840" height="390" role="img" aria-labelledby="title desc">
+  <title id="title">How Contract Warden works</title>
+  <desc id="desc">On a pull request, orders-service and billing-service each validate their schemas against the other's contract in a shared S3 bucket. A breaking change fails the pull request. A compatible one passes, and on merge to main the service publishes its own contract to the bucket.</desc>
+
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; fill: #1f2328; }
+    .title { font-size: 17px; font-weight: 600; }
+    .note { font-size: 13px; fill: #59636e; }
+    .command { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 14px; font-weight: 600; }
+    .contract { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 13px; }
+    .result { font-size: 14px; font-weight: 600; }
+    .middle { text-anchor: middle; }
+    .panel { fill: #f6f8fa; stroke: #d1d9e0; }
+    .box { fill: #ffffff; stroke: #d1d9e0; }
+    .orders { fill: #ddf4ff; stroke: #0969da; }
+    .billing { fill: #fff8c5; stroke: #9a6700; }
+    .pass { fill: #dafbe1; stroke: #1a7f37; }
+    .fail { fill: #ffebe9; stroke: #cf222e; }
+    .orders-line { fill: none; stroke: #0969da; stroke-width: 2; }
+    .billing-line { fill: none; stroke: #9a6700; stroke-width: 2; }
+    .step-line { fill: none; stroke: #59636e; stroke-width: 1.5; }
+  </style>
+
+  <defs>
+    <marker id="orders-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#0969da"/>
+    </marker>
+    <marker id="billing-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#9a6700"/>
+    </marker>
+    <marker id="step-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#59636e"/>
+    </marker>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="839" height="389" rx="8" fill="#ffffff" stroke="#d1d9e0"/>
+
+  <!-- orders-service -->
+  <rect class="panel" x="12" y="12" width="256" height="366" rx="8"/>
+  <text class="title" x="24" y="38">orders-service</text>
+  <text class="note" x="24" y="58">produces orders.created</text>
+
+  <rect class="box" x="24" y="72" width="232" height="84" rx="6"/>
+  <text class="note" x="36" y="96">On a pull request</text>
+  <text class="command" x="36" y="119">validate-local-contracts</text>
+  <text class="note" x="36" y="142">against billing-service's contract</text>
+
+  <path class="step-line" d="M140 156 V174 H79 V191" marker-end="url(#step-arrow)"/>
+  <path class="step-line" d="M140 174 H201 V191" marker-end="url(#step-arrow)"/>
+  <rect class="pass" x="24" y="192" width="110" height="54" rx="6"/>
+  <text class="result middle" x="79" y="215">Compatible</text>
+  <text class="note middle" x="79" y="234">PR passes</text>
+  <rect class="fail" x="146" y="192" width="110" height="54" rx="6"/>
+  <text class="result middle" x="201" y="215">Breaking</text>
+  <text class="note middle" x="201" y="234">PR fails</text>
+
+  <path class="step-line" d="M79 246 V281" marker-end="url(#step-arrow)"/>
+  <rect class="box" x="24" y="282" width="232" height="84" rx="6"/>
+  <text class="note" x="36" y="306">On merge to main</text>
+  <text class="command" x="36" y="329">publish-contracts</text>
+  <text class="note" x="36" y="352">stores its own contract</text>
+
+  <!-- S3 bucket: the arrows enter above and below the contracts, so none seems to belong to one -->
+  <path class="panel" d="M336 86 V352 A84 14 0 0 0 504 352 V86"/>
+  <ellipse class="box" cx="420" cy="86" rx="84" ry="14"/>
+  <text class="title middle" x="420" y="140">Your S3 bucket</text>
+  <rect class="orders" x="346" y="160" width="148" height="54" rx="6"/>
+  <text class="note middle" x="420" y="182">orders-service</text>
+  <text class="contract middle" x="420" y="202">OrderCreated</text>
+  <rect class="billing" x="346" y="226" width="148" height="54" rx="6"/>
+  <text class="note middle" x="420" y="248">billing-service</text>
+  <text class="contract middle" x="420" y="268">OrderCreatedEvent</text>
+  <text class="note middle" x="420" y="318">no broker to run</text>
+
+  <!-- billing-service -->
+  <rect class="panel" x="572" y="12" width="256" height="366" rx="8"/>
+  <text class="title" x="584" y="38">billing-service</text>
+  <text class="note" x="584" y="58">consumes orders.created</text>
+
+  <rect class="box" x="584" y="72" width="232" height="84" rx="6"/>
+  <text class="note" x="596" y="96">On a pull request</text>
+  <text class="command" x="596" y="119">validate-local-contracts</text>
+  <text class="note" x="596" y="142">against orders-service's contract</text>
+
+  <path class="step-line" d="M700 156 V174 H639 V191" marker-end="url(#step-arrow)"/>
+  <path class="step-line" d="M700 174 H761 V191" marker-end="url(#step-arrow)"/>
+  <rect class="pass" x="584" y="192" width="110" height="54" rx="6"/>
+  <text class="result middle" x="639" y="215">Compatible</text>
+  <text class="note middle" x="639" y="234">PR passes</text>
+  <rect class="fail" x="706" y="192" width="110" height="54" rx="6"/>
+  <text class="result middle" x="761" y="215">Breaking</text>
+  <text class="note middle" x="761" y="234">PR fails</text>
+
+  <path class="step-line" d="M639 246 V281" marker-end="url(#step-arrow)"/>
+  <rect class="box" x="584" y="282" width="232" height="84" rx="6"/>
+  <text class="note" x="596" y="306">On merge to main</text>
+  <text class="command" x="596" y="329">publish-contracts</text>
+  <text class="note" x="596" y="352">stores its own contract</text>
+
+  <!-- Arrows take the color of the contract they carry -->
+  <path class="billing-line" d="M336 114 H258" marker-end="url(#billing-arrow)"/>
+  <text class="note middle" x="302" y="105">read</text>
+  <path class="orders-line" d="M256 324 H334" marker-end="url(#orders-arrow)"/>
+  <text class="note middle" x="302" y="315">write</text>
+  <path class="orders-line" d="M504 114 H582" marker-end="url(#orders-arrow)"/>
+  <text class="note middle" x="538" y="105">read</text>
+  <path class="billing-line" d="M584 324 H506" marker-end="url(#billing-arrow)"/>
+  <text class="note middle" x="538" y="315">write</text>
+</svg>
