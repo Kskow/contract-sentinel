@@ -14,13 +14,14 @@ Contract testing for Python services **without a broker**. Contract Warden reads
 ## How it works
 
 1. Mark schemas with `@contract`.
-2. On merge to main, `publish-contracts` stores them in S3.
-3. On a PR, `validate-local-contracts` compares your schemas with the other side's and exits `1` on a breaking change.
+2. Run two commands in each repository's CI ([example workflow](https://github.com/Kskow/contract-warden/blob/main/docs/getting-started.md#5-add-ci-to-both-repositories)):
+   - **On merge to main**, `publish-contracts` stores its contracts in S3.
+   - **On a PR**, `validate-local-contracts` compares its schemas with the other side's published contracts and exits `1` on a breaking change.
 
 | | Supported | Planned |
 |---|---|---|
-| Schemas | Marshmallow 3.18+ & 4 | Pydantic, attrs, dataclasses |
-| Stores | AWS S3 | GCS, Azure Blob |
+| Schemas | Marshmallow 3.18+ & 4 | Pydantic |
+| Stores | AWS S3 | — |
 | Validation | Deterministic diff | AI semantic audit |
 
 ## Installation
