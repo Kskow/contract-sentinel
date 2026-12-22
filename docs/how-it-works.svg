@@ -16,18 +16,14 @@
     .billing { fill: #fff8c5; stroke: #9a6700; }
     .pass { fill: #dafbe1; stroke: #1a7f37; }
     .fail { fill: #ffebe9; stroke: #cf222e; }
-    .orders-line { fill: none; stroke: #0969da; stroke-width: 2; }
-    .billing-line { fill: none; stroke: #9a6700; stroke-width: 2; }
     .step-line { fill: none; stroke: #59636e; stroke-width: 1.5; }
+    .read-line { fill: none; stroke: #59636e; stroke-width: 2; stroke-dasharray: 5 4; }
+    .write-line { fill: none; stroke: #59636e; stroke-width: 2; }
+    .action { font-size: 13px; font-weight: 600; }
+    .tag { font-size: 11px; }
   </style>
 
   <defs>
-    <marker id="orders-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-      <path d="M0 0 L10 5 L0 10 z" fill="#0969da"/>
-    </marker>
-    <marker id="billing-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-      <path d="M0 0 L10 5 L0 10 z" fill="#9a6700"/>
-    </marker>
     <marker id="step-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
       <path d="M0 0 L10 5 L0 10 z" fill="#59636e"/>
     </marker>
@@ -97,13 +93,21 @@
   <text class="command" x="596" y="329">publish-contracts</text>
   <text class="note" x="596" y="352">stores its own contract</text>
 
-  <!-- Arrows take the color of the contract they carry -->
-  <path class="billing-line" d="M336 114 H258" marker-end="url(#billing-arrow)"/>
-  <text class="note middle" x="302" y="105">read</text>
-  <path class="orders-line" d="M256 324 H334" marker-end="url(#orders-arrow)"/>
-  <text class="note middle" x="302" y="315">write</text>
-  <path class="orders-line" d="M504 114 H582" marker-end="url(#orders-arrow)"/>
-  <text class="note middle" x="538" y="105">read</text>
-  <path class="billing-line" d="M584 324 H506" marker-end="url(#billing-arrow)"/>
-  <text class="note middle" x="538" y="315">write</text>
+  <!-- Reads are dashed, writes are solid; the tag below names the contract -->
+  <path class="read-line" d="M336 114 H258" marker-end="url(#step-arrow)"/>
+  <text class="action middle" x="302" y="105">read</text>
+  <path class="write-line" d="M256 324 H334" marker-end="url(#step-arrow)"/>
+  <text class="action middle" x="302" y="315">write</text>
+  <path class="read-line" d="M504 114 H582" marker-end="url(#step-arrow)"/>
+  <text class="action middle" x="538" y="105">read</text>
+  <path class="write-line" d="M584 324 H506" marker-end="url(#step-arrow)"/>
+  <text class="action middle" x="538" y="315">write</text>
+  <rect class="billing" x="272" y="123" width="60" height="20" rx="5"/>
+  <text class="tag middle" x="302" y="137">consumer</text>
+  <rect class="orders" x="272" y="333" width="60" height="20" rx="5"/>
+  <text class="tag middle" x="302" y="347">producer</text>
+  <rect class="orders" x="508" y="123" width="60" height="20" rx="5"/>
+  <text class="tag middle" x="538" y="137">producer</text>
+  <rect class="billing" x="508" y="333" width="60" height="20" rx="5"/>
+  <text class="tag middle" x="538" y="347">consumer</text>
 </svg>
