@@ -139,13 +139,23 @@ class TestTimezones:
             ),
         )
 
-    def test_warns_when_producer_may_send_datetimes_consumer_rejects(self) -> None:
+    def test_fails_when_producer_may_send_datetimes_consumer_rejects(self) -> None:
         assert check_format_mismatch("created_at", _temporal(), _NAIVE) == Violation(
             rule=RuleName.TIMEZONE_MISMATCH,
-            severity=Severity.WARNING,
+            severity=Severity.CRITICAL,
             field_path="created_at",
             message=(
                 "Field 'created_at' may be sent as naive or timezone-aware datetimes, but"
                 " Consumer rejects timezone-aware datetimes like '2026-12-16T09:05:07+00:00'."
             ),
         )
+
+    def test_fails_when_only_aware_datetimes_do_not_fit_the_format_of_consumer(self) -> None:
+        producer = _temporal("%Y-%m-%dT%H:%M:%S%z")
+        consumer = _temporal("%Y-%m-%dT%H:%M:%S")
+
+        violation = check_format_mismatch("created_at", producer, consumer)
+
+        assert violation is not None
+        assert violation.rule is RuleName.TIMEZONE_MISMATCH
+        assert "cannot parse '2026-12-16T09:05:07+0000'" in violation.message

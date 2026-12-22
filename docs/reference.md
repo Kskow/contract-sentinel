@@ -94,7 +94,9 @@ Contracts describe what crosses the wire: producers leave out `load_only` fields
   samples must parse on the consumer, so `%Y-%m-%dT%H:%M:%S+00:00` passes an ISO consumer but a
   bare date fails a `DateTime` one. Timestamp units must match.
 - Timezone awareness: `NaiveDateTime()` accepts only naive, `AwareDateTime()` only aware, unless
-  given a timezone. A plain producer `DateTime` against either is a warning.
+  given a timezone. A plain producer `DateTime` may send both, so it fails against either. Use
+  `AwareDateTime` or `NaiveDateTime` on the producer to say which one it sends. The same goes for a
+  consumer format with `%z`: Python reads a value without an offset there only since 3.15.
 
 **Not compared:** other validators (`Length`, `Range`, `Regexp`, …), `Email` / `URL` formats,
 `Integer(strict=True)`, defaults, and schema hooks.
