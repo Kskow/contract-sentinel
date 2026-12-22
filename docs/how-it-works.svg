@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 376" width="900" height="376" role="img" aria-labelledby="title desc">
+  <title id="title">How Contract Warden works</title>
+  <desc id="desc">On merge to main, orders-service and billing-service each publish their contracts to a shared S3 bucket. On a pull request, each validates its schemas against the other's published contracts: a compatible change passes, a breaking change fails the pull request.</desc>
+
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; fill: #1f2328; }
+    .title { font-size: 16px; font-weight: 600; }
+    .note { font-size: 12px; fill: #59636e; }
+    .command { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 13px; font-weight: 600; }
+    .contract { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 12px; }
+    .result { font-size: 13px; font-weight: 600; }
+    .middle { text-anchor: middle; }
+    .panel { fill: #f6f8fa; stroke: #d1d9e0; }
+    .box { fill: #ffffff; stroke: #d1d9e0; }
+    .orders { fill: #ddf4ff; stroke: #0969da; }
+    .billing { fill: #fbefff; stroke: #8250df; }
+    .pass { fill: #dafbe1; stroke: #1a7f37; }
+    .fail { fill: #ffebe9; stroke: #cf222e; }
+    .line { fill: none; stroke-width: 2; }
+    .orders-line { stroke: #0969da; }
+    .billing-line { stroke: #8250df; }
+    .result-line { fill: none; stroke: #59636e; stroke-width: 1.5; }
+  </style>
+
+  <defs>
+    <marker id="orders-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#0969da"/>
+    </marker>
+    <marker id="billing-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#8250df"/>
+    </marker>
+  </defs>
+
+  <rect x="0.5" y="0.5" width="899" height="375" rx="8" fill="#ffffff" stroke="#d1d9e0"/>
+
+  <!-- orders-service -->
+  <rect class="panel" x="16" y="16" width="264" height="344" rx="8"/>
+  <text class="title" x="30" y="44">orders-service</text>
+  <text class="note" x="30" y="63">produces orders.created</text>
+
+  <rect class="box" x="30" y="80" width="236" height="60" rx="6"/>
+  <text class="note" x="44" y="104">On merge to main</text>
+  <text class="command" x="44" y="125">publish-contracts</text>
+
+  <rect class="box" x="30" y="172" width="236" height="80" rx="6"/>
+  <text class="note" x="44" y="196">On a pull request</text>
+  <text class="command" x="44" y="217">validate-local-contracts</text>
+  <text class="note" x="44" y="238">against billing-service's contract</text>
+
+  <path class="result-line" d="M148 252 V270 M86 288 V270 H210 V288"/>
+  <rect class="pass" x="30" y="288" width="112" height="56" rx="6"/>
+  <text class="result middle" x="86" y="312">Compatible</text>
+  <text class="note middle" x="86" y="331">PR passes</text>
+  <rect class="fail" x="154" y="288" width="112" height="56" rx="6"/>
+  <text class="result middle" x="210" y="312">Breaking</text>
+  <text class="note middle" x="210" y="331">PR fails</text>
+
+  <!-- S3 bucket -->
+  <path class="panel" d="M364 72 V268 A86 14 0 0 0 536 268 V72"/>
+  <ellipse class="box" cx="450" cy="72" rx="86" ry="14"/>
+  <text class="title middle" x="450" y="112">Your S3 bucket</text>
+  <rect class="orders" x="376" y="130" width="148" height="50" rx="6"/>
+  <text class="note middle" x="450" y="150">orders-service</text>
+  <text class="contract middle" x="450" y="168">OrderCreated</text>
+  <rect class="billing" x="376" y="192" width="148" height="50" rx="6"/>
+  <text class="note middle" x="450" y="212">billing-service</text>
+  <text class="contract middle" x="450" y="230">OrderCreatedEvent</text>
+
+  <!-- billing-service -->
+  <rect class="panel" x="620" y="16" width="264" height="344" rx="8"/>
+  <text class="title" x="634" y="44">billing-service</text>
+  <text class="note" x="634" y="63">consumes orders.created</text>
+
+  <rect class="box" x="634" y="80" width="236" height="60" rx="6"/>
+  <text class="note" x="648" y="104">On merge to main</text>
+  <text class="command" x="648" y="125">publish-contracts</text>
+
+  <rect class="box" x="634" y="172" width="236" height="80" rx="6"/>
+  <text class="note" x="648" y="196">On a pull request</text>
+  <text class="command" x="648" y="217">validate-local-contracts</text>
+  <text class="note" x="648" y="238">against orders-service's contract</text>
+
+  <path class="result-line" d="M752 252 V270 M690 288 V270 H814 V288"/>
+  <rect class="pass" x="634" y="288" width="112" height="56" rx="6"/>
+  <text class="result middle" x="690" y="312">Compatible</text>
+  <text class="note middle" x="690" y="331">PR passes</text>
+  <rect class="fail" x="758" y="288" width="112" height="56" rx="6"/>
+  <text class="result middle" x="814" y="312">Breaking</text>
+  <text class="note middle" x="814" y="331">PR fails</text>
+
+  <!-- Arrows take the color of the contract they carry -->
+  <path class="line orders-line" d="M266 110 H362" marker-end="url(#orders-arrow)"/>
+  <text class="note middle" x="322" y="101">write</text>
+  <path class="line billing-line" d="M364 212 H268" marker-end="url(#billing-arrow)"/>
+  <text class="note middle" x="322" y="203">read</text>
+  <path class="line billing-line" d="M634 110 H538" marker-end="url(#billing-arrow)"/>
+  <text class="note middle" x="578" y="101">write</text>
+  <path class="line orders-line" d="M536 212 H632" marker-end="url(#orders-arrow)"/>
+  <text class="note middle" x="578" y="203">read</text>
+</svg>
