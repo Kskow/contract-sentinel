@@ -42,6 +42,7 @@ s3_bucket  = "my-contracts"
 from marshmallow import Schema, fields
 from contract_sentinel import contract, Role
 
+
 @contract(topic="orders.created", role=Role.PRODUCER)
 class OrderCreated(Schema):
     id = fields.Integer(required=True)

@@ -33,6 +33,7 @@ Use the same topic on both sides:
 from marshmallow import Schema, fields
 from contract_sentinel import contract, Role
 
+
 @contract(topic="orders.created", role=Role.PRODUCER)
 class OrderCreated(Schema):
     id = fields.Integer(required=True)
@@ -44,10 +45,12 @@ class OrderCreated(Schema):
 from marshmallow import EXCLUDE, Schema, fields
 from contract_sentinel import contract, Role
 
+
 @contract(topic="orders.created", role=Role.CONSUMER)
 class OrderCreatedEvent(Schema):
     class Meta:
-        unknown = EXCLUDE   # ignore producer fields billing doesn't read
+        unknown = EXCLUDE  # ignore producer fields billing doesn't read
+
     id = fields.Integer(required=True)
     amount = fields.Float(required=True)
 ```
