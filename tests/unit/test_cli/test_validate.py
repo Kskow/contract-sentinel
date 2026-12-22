@@ -1,9 +1,9 @@
 import pytest
 
-from contract_sentinel.cli.validate import print_fix_suggestions, print_validation_report
-from contract_sentinel.domain.report import ContractReport, PairViolations, ValidationReport
-from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.rules.violation import Severity, Violation
+from contract_warden.cli.validate import print_fix_suggestions, print_validation_report
+from contract_warden.domain.report import ContractReport, PairViolations, ValidationReport
+from contract_warden.domain.rules.rule import RuleName
+from contract_warden.domain.rules.violation import Severity, Violation
 
 _TYPE_MISMATCH = Violation(
     RuleName.TYPE_MISMATCH,

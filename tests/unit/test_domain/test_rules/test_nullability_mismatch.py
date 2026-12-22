@@ -1,7 +1,7 @@
-from contract_sentinel.domain.rules.nullability_mismatch import check_nullability_mismatch
-from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.rules.violation import Severity, Violation
-from contract_sentinel.domain.schema import ContractField, FieldType
+from contract_warden.domain.rules.nullability_mismatch import check_nullability_mismatch
+from contract_warden.domain.rules.rule import RuleName
+from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.schema import ContractField, FieldType
 
 _NULLABLE = ContractField(FieldType.STRING, is_nullable=True)
 _NOT_NULLABLE = ContractField(FieldType.STRING)

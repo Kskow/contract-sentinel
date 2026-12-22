@@ -6,8 +6,8 @@ import marshmallow
 import pytest
 from marshmallow import Schema, fields, validate
 
-from contract_sentinel.adapters.schema_parsers.marshmallow import MarshmallowParser
-from contract_sentinel.domain.participant import Role, contract
+from contract_warden.adapters.schema_parsers.marshmallow import MarshmallowParser
+from contract_warden.domain.participant import Role, contract
 
 
 class _Colour(enum.Enum):

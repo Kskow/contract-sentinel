@@ -1,8 +1,8 @@
 import pytest
 
-from contract_sentinel.domain.errors import UnsupportedContractFormatError
-from contract_sentinel.domain.participant import Role
-from contract_sentinel.domain.schema import (
+from contract_warden.domain.errors import UnsupportedContractFormatError
+from contract_warden.domain.participant import Role
+from contract_warden.domain.schema import (
     ContractField,
     ContractKey,
     ContractSchema,
@@ -89,8 +89,8 @@ class TestContractSchema:
 
         assert str(error.value) == (
             "Contract orders/producer/test-repo/OrderSchema uses format version 2,"
-            " but this version of contract-sentinel reads only version 1."
-            " Republish it with `sentinel publish-contracts`."
+            " but this version of contract-warden reads only version 1."
+            " Republish it with `contract-warden publish-contracts`."
         )
 
 

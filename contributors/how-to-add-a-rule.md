@@ -1,16 +1,16 @@
 # How to add a validation rule
 
-A rule is a pure function in `contract_sentinel/domain/rules/` that returns a `Violation` or `None`.
+A rule is a pure function in `contract_warden/domain/rules/` that returns a `Violation` or `None`.
 No I/O, no SDK imports.
 
 ## 1. Write the rule
 
-`contract_sentinel/domain/rules/<rule_name>.py`:
+`contract_warden/domain/rules/<rule_name>.py`:
 
 ```python
-from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.rules.violation import Severity, Violation
-from contract_sentinel.domain.schema import ContractField
+from contract_warden.domain.rules.rule import RuleName
+from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.schema import ContractField
 
 
 def check_my_new_rule(

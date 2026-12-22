@@ -1,11 +1,11 @@
-[![PyPI version](https://img.shields.io/pypi/v/contract-sentinel)](https://pypi.org/project/contract-sentinel/)
-[![Python versions](https://img.shields.io/pypi/pyversions/contract-sentinel)](https://pypi.org/project/contract-sentinel/)
+[![PyPI version](https://img.shields.io/pypi/v/contract-warden)](https://pypi.org/project/contract-warden/)
+[![Python versions](https://img.shields.io/pypi/pyversions/contract-warden)](https://pypi.org/project/contract-warden/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![CI](https://github.com/Kskow/contract-sentinel/actions/workflows/quality.yml/badge.svg)](https://github.com/Kskow/contract-sentinel/actions/workflows/quality.yml)
+[![CI](https://github.com/Kskow/contract-warden/actions/workflows/quality.yml/badge.svg)](https://github.com/Kskow/contract-warden/actions/workflows/quality.yml)
 
-# Contract Sentinel
+# Contract Warden
 
-Contract testing for Python services **without a broker**. Contract Sentinel reads your schema classes, stores their contracts in your own S3 bucket, and fails CI when a change would break another service.
+Contract testing for Python services **without a broker**. Contract Warden reads your schema classes, stores their contracts in your own S3 bucket, and fails CI when a change would break another service.
 
 - **You own the contracts** — they live in your bucket, not a vendor's broker.
 - **Breaking changes fail the PR**, not production.
@@ -26,21 +26,21 @@ Contract testing for Python services **without a broker**. Contract Sentinel rea
 ## Installation
 
 ```bash
-pip install "contract-sentinel[all]"   # or pick extras: [marshmallow], [s3]
+pip install "contract-warden[all]"   # or pick extras: [marshmallow], [s3]
 ```
 
 ## Quickstart
 
 ```toml
 # pyproject.toml
-[tool.sentinel]
+[tool.contract-warden]
 repository = "orders-service"
 s3_bucket  = "my-contracts"
 ```
 
 ```python
 from marshmallow import Schema, fields
-from contract_sentinel import contract, Role
+from contract_warden import contract, Role
 
 
 @contract(topic="orders.created", role=Role.PRODUCER)
@@ -51,8 +51,8 @@ class OrderCreated(Schema):
 
 ```bash
 # with AWS credentials in the environment
-sentinel publish-contracts          # on merge to main
-sentinel validate-local-contracts   # on pull requests
+contract-warden publish-contracts          # on merge to main
+contract-warden validate-local-contracts   # on pull requests
 ```
 
 ## Documentation

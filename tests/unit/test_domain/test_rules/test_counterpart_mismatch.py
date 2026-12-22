@@ -1,7 +1,7 @@
-from contract_sentinel.domain.participant import Role
-from contract_sentinel.domain.rules.counterpart_mismatch import check_counterpart_mismatch
-from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.rules.violation import Severity, Violation
+from contract_warden.domain.participant import Role
+from contract_warden.domain.rules.counterpart_mismatch import check_counterpart_mismatch
+from contract_warden.domain.rules.rule import RuleName
+from contract_warden.domain.rules.violation import Severity, Violation
 from tests.helpers import create_schema
 
 _PRODUCER = create_schema(role=Role.PRODUCER)

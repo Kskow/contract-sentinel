@@ -1,7 +1,7 @@
-from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.rules.type_mismatch import check_type_mismatch
-from contract_sentinel.domain.rules.violation import Severity, Violation
-from contract_sentinel.domain.schema import ContractField, FieldType
+from contract_warden.domain.rules.rule import RuleName
+from contract_warden.domain.rules.type_mismatch import check_type_mismatch
+from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.schema import ContractField, FieldType
 
 _INTEGER = ContractField(FieldType.INTEGER)
 _NUMBER = ContractField(FieldType.NUMBER)

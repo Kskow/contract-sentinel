@@ -1,6 +1,6 @@
 services:
   app:
-    image: contract-sentinel-app:${PYTHON_VERSION:-3.12}
+    image: contract-warden-app:${PYTHON_VERSION:-3.12}
     pull_policy: never  # built locally; not in any registry
     build:
       context: .

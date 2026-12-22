@@ -1,7 +1,7 @@
-from contract_sentinel.domain.rules.requirement_mismatch import check_requirement_mismatch
-from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.rules.violation import Severity, Violation
-from contract_sentinel.domain.schema import ContractField, FieldType
+from contract_warden.domain.rules.requirement_mismatch import check_requirement_mismatch
+from contract_warden.domain.rules.rule import RuleName
+from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.schema import ContractField, FieldType
 
 _REQUIRED = ContractField(FieldType.STRING, is_required=True)
 _OPTIONAL = ContractField(FieldType.STRING)

@@ -1,8 +1,8 @@
 import marshmallow
 import pytest
 
-from contract_sentinel.domain.errors import UnsupportedFrameworkError
-from contract_sentinel.domain.framework import Framework, detect_framework
+from contract_warden.domain.errors import UnsupportedFrameworkError
+from contract_warden.domain.framework import Framework, detect_framework
 
 
 class TestDetectFramework:

@@ -1,9 +1,9 @@
 import pytest
 
-from contract_sentinel.domain.rules.format_mismatch import check_format_mismatch
-from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.rules.violation import Severity, Violation
-from contract_sentinel.domain.schema import (
+from contract_warden.domain.rules.format_mismatch import check_format_mismatch
+from contract_warden.domain.rules.rule import RuleName
+from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.schema import (
     ContractField,
     FieldType,
     TemporalFormat,

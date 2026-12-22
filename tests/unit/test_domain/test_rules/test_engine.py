@@ -1,9 +1,9 @@
 import pytest
 
-from contract_sentinel.domain.participant import Role
-from contract_sentinel.domain.rules.engine import validate_contract
-from contract_sentinel.domain.rules.rule import RuleName
-from contract_sentinel.domain.schema import (
+from contract_warden.domain.participant import Role
+from contract_warden.domain.rules.engine import validate_contract
+from contract_warden.domain.rules.rule import RuleName
+from contract_warden.domain.schema import (
     ContractField,
     FieldType,
     TemporalFormat,

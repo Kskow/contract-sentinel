@@ -1,14 +1,14 @@
 # How to add a contract store
 
-A store reads and writes contract files. It lives in `contract_sentinel/adapters/` and is the only
+A store reads and writes contract files. It lives in `contract_warden/adapters/` and is the only
 place that imports a cloud SDK.
 
 ## 1. Write the store
 
-`contract_sentinel/adapters/<provider>_contract_store.py`:
+`contract_warden/adapters/<provider>_contract_store.py`:
 
 ```python
-from contract_sentinel.adapters.contract_store import ContractStore
+from contract_warden.adapters.contract_store import ContractStore
 
 
 class MyProviderContractStore(ContractStore):
@@ -36,7 +36,7 @@ Rules every store follows:
 ## 2. Register it
 
 - `config.py`: add a `StoreBackend` member. Its value is what users set as `store` /
-  `SENTINEL_STORE`; `Config.load()` rejects anything else.
+  `CONTRACT_WARDEN_STORE`; `Config.load()` rejects anything else.
 - `factory.py`: add a `case` to `get_store()` that creates the store and turns an
   `ImportError` into `MissingDependencyError`, like the S3 branch.
 - `pyproject.toml`: add the SDK as an optional extra and to `all`.

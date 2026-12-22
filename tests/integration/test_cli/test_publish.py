@@ -2,12 +2,12 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from contract_sentinel.adapters.contract_store import S3ContractStore
-from contract_sentinel.cli.main import app
+from contract_warden.adapters.contract_store import S3ContractStore
+from contract_warden.cli.main import app
 
 _ORDER_SCHEMA = """
 from marshmallow import Schema, fields
-from contract_sentinel import Role, contract
+from contract_warden import Role, contract
 
 @contract(topic="orders", role=Role.PRODUCER)
 class OrderSchema(Schema):
