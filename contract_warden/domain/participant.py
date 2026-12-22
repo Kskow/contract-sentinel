@@ -30,7 +30,6 @@ def contract[T](topic: str, role: Role) -> Callable[[type[T]], type[T]]:
         raise ValueError(f"@contract topic {topic!r} must be non-empty and have no empty segments.")
 
     def mark(cls: type[T]) -> type[T]:
-        # Role() turns the text "producer" into Role.PRODUCER: the rules compare roles by identity.
         cls.__contract__ = ContractMeta(topic, Role(role))  # ty: ignore[missing-attribute]
         return cls
 
