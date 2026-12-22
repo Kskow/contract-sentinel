@@ -31,9 +31,8 @@ class ContractReport:
 
     @property
     def status(self) -> ValidationStatus:
-        if any(pair.critical_violations for pair in self.pairs):
-            return ValidationStatus.FAILED
-        return ValidationStatus.PASSED
+        has_failed = any(pair.critical_violations for pair in self.pairs)
+        return ValidationStatus.FAILED if has_failed else ValidationStatus.PASSED
 
 
 @dataclass
@@ -42,6 +41,5 @@ class ValidationReport:
 
     @property
     def status(self) -> ValidationStatus:
-        if any(contract.status is ValidationStatus.FAILED for contract in self.contracts):
-            return ValidationStatus.FAILED
-        return ValidationStatus.PASSED
+        has_failed = ValidationStatus.FAILED in [contract.status for contract in self.contracts]
+        return ValidationStatus.FAILED if has_failed else ValidationStatus.PASSED

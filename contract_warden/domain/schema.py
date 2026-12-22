@@ -1,4 +1,3 @@
-# Lets ContractField refer to itself in its own annotations.
 from __future__ import annotations
 
 import dataclasses
@@ -8,8 +7,7 @@ from typing import Any
 from contract_warden.domain.errors import UnsupportedContractFormatError
 from contract_warden.domain.participant import Role
 
-# Bump whenever the stored JSON shape changes. Only this version is read: a contract in any other
-# format is skipped with a warning until its repository republishes it.
+# Bump whenever the stored JSON changes shape: contracts in any other version are not read.
 CONTRACT_FORMAT_VERSION = 1
 
 
@@ -45,7 +43,7 @@ class Timezone(StrEnum):
 
 
 def _drop_unset(items: list[tuple[str, Any]]) -> dict[str, Any]:
-    """Keep the stored JSON short: leave out flags that are False and values that are None."""
+    """Leave out None and False, to keep the stored JSON short."""
     return {key: value for key, value in items if value is not None and value is not False}
 
 
@@ -53,8 +51,8 @@ def _drop_unset(items: list[tuple[str, Any]]) -> dict[str, Any]:
 class TemporalFormat:
     """Wire format of a datetime, date or time.
 
-    format   — "iso", "rfc", "timestamp", "timestamp_ms" or a strftime pattern.
-    timezone — datetimes only: what a producer sends, or all a consumer accepts. None: either.
+    format: "iso", "rfc", "timestamp", "timestamp_ms" or a strftime pattern.
+    timezone: for datetimes, the only kind sent or accepted; None means both.
     """
 
     kind: TemporalKind
@@ -69,14 +67,10 @@ class TemporalFormat:
 
 @dataclasses.dataclass
 class ContractField:
-    """A value in a contract: a property, an array item or a map value.
+    """A property, an array item or a map value.
 
-    fields, unknown — properties of a fixed-schema object, and what happens to undeclared ones.
-    items           — item of an array.
-    values          — value of a map.
-    numeric_type    — type of the number a string holds, as in "12.50".
-
-    An object with neither ``fields`` nor ``values`` is an open map that accepts anything.
+    An object has ``fields``, a map ``values``; with neither it is an open map, which accepts
+    anything. ``numeric_type`` is the type of a number sent as a string, as in "12.50".
     """
 
     type: FieldType
@@ -95,33 +89,25 @@ class ContractField:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ContractField:
-        field = cls(
-            type=FieldType(data["type"]),
+        field_type = FieldType(data["type"])
+        fields = {name: cls.from_dict(child) for name, child in data.get("fields", {}).items()}
+        return cls(
+            type=field_type,
             is_required=data.get("is_required", False),
             is_nullable=data.get("is_nullable", False),
             allowed_values=data.get("allowed_values"),
+            fields=fields if "fields" in data else None,
+            unknown=UnknownFieldBehaviour(data["unknown"]) if "unknown" in data else None,
+            items=cls.from_dict(data["items"]) if "items" in data else None,
+            values=cls.from_dict(data["values"]) if "values" in data else None,
+            temporal=TemporalFormat.from_dict(data["temporal"]) if "temporal" in data else None,
+            numeric_type=FieldType(data["numeric_type"]) if "numeric_type" in data else None,
         )
-        if "fields" in data:
-            field.fields = {name: cls.from_dict(child) for name, child in data["fields"].items()}
-        if "unknown" in data:
-            field.unknown = UnknownFieldBehaviour(data["unknown"])
-        if "items" in data:
-            field.items = cls.from_dict(data["items"])
-        if "values" in data:
-            field.values = cls.from_dict(data["values"])
-        if "temporal" in data:
-            field.temporal = TemporalFormat.from_dict(data["temporal"])
-        if "numeric_type" in data:
-            field.numeric_type = FieldType(data["numeric_type"])
-        return field
 
 
 @dataclasses.dataclass(frozen=True)
 class ContractKey:
-    """Where a contract lives in the store: ``<topic>/<role>/<repository>/<class_name>.json``.
-
-    Only the topic may contain slashes.
-    """
+    """Where a contract lives in the store. Only the topic may contain slashes."""
 
     topic: str
     role: Role
@@ -133,7 +119,7 @@ class ContractKey:
 
     @classmethod
     def parse(cls, key: str) -> ContractKey | None:
-        """Return the key's parts, or None when *key* is not a contract key."""
+        """Return None when *key* is not a contract key."""
         parts = key.removesuffix(".json").rsplit("/", 3)
         if not key.endswith(".json") or len(parts) != 4 or "" in parts:
             return None
@@ -156,12 +142,10 @@ class ContractSchema:
 
     def is_counterpart_of(self, other: ContractSchema) -> bool:
         """Tell whether one side reads what the other sends. No message type means every type."""
+        if self.topic != other.topic or self.role is other.role:
+            return False
         message_types = [self.message_type, other.message_type]
-        return (
-            self.topic == other.topic
-            and self.role is not other.role
-            and (None in message_types or self.message_type == other.message_type)
-        )
+        return None in message_types or self.message_type == other.message_type
 
     def to_store_key(self) -> str:
         return str(ContractKey(self.topic, self.role, self.repository, self.class_name))

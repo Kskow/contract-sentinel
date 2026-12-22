@@ -1,5 +1,4 @@
-from contract_warden.domain.rules.rule import RuleName
-from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.rules.violation import RuleName, Severity, Violation
 from contract_warden.domain.schema import ContractField
 
 
@@ -7,10 +6,5 @@ def check_missing_field(field_path: str, consumer: ContractField) -> Violation |
     """Fails when the consumer requires a field the producer does not declare at all."""
     if not consumer.is_required:
         return None
-
-    return Violation(
-        rule=RuleName.MISSING_FIELD,
-        severity=Severity.CRITICAL,
-        field_path=field_path,
-        message=f"Field '{field_path}' is missing in Producer but required in Consumer.",
-    )
+    message = f"Field '{field_path}' is missing in Producer but required in Consumer."
+    return Violation(RuleName.MISSING_FIELD, Severity.CRITICAL, field_path, message)

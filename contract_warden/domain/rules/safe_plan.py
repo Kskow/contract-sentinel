@@ -1,4 +1,4 @@
-from contract_warden.domain.rules.rule import RuleName
+from contract_warden.domain.rules.violation import RuleName
 
 SEND_BOTH_FIELDS = (
     "send the new field next to the old one, and remove the old one when no consumer reads it."

@@ -71,8 +71,7 @@ def _parse_classes(
         try:
             contract = parse(cls)
         except Exception as error:
-            failure = FailedOperation(OperationKind.PUBLISH, cls.__name__, str(error))
-            report.failed.append(failure)
+            report.failed.append(FailedOperation(OperationKind.PUBLISH, cls.__name__, str(error)))
             continue
 
         key = contract.to_store_key()
@@ -99,13 +98,10 @@ def _write_contract(
             report.unchanged.append(key)
             return
         store.put_file(key, content)
+        outcome = report.published if stored_content is None else report.updated
+        outcome.append(key)
     except Exception as error:
         report.failed.append(FailedOperation(OperationKind.PUBLISH, key, str(error)))
-        return
-    if stored_content is None:
-        report.published.append(key)
-    else:
-        report.updated.append(key)
 
 
 def _prune_contracts(

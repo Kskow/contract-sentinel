@@ -28,14 +28,9 @@ def validate_contract(topic: str, schemas: list[ContractSchema]) -> ContractRepo
     producers = [schema for schema in schemas if schema.role is Role.PRODUCER]
     consumers = [schema for schema in schemas if schema.role is Role.CONSUMER]
 
-    counterpart_violation = check_counterpart_mismatch(producers, consumers)
-    if counterpart_violation is not None:
-        present_ids = ", ".join([_schema_id(schema) for schema in schemas])
-        pair = PairViolations(
-            producer_id=present_ids if producers else None,
-            consumer_id=present_ids if consumers else None,
-            violations=[counterpart_violation],
-        )
+    if (violation := check_counterpart_mismatch(producers, consumers)) is not None:
+        ids = ", ".join([_schema_id(schema) for schema in schemas])
+        pair = PairViolations(ids if producers else None, ids if consumers else None, [violation])
         return ContractReport(topic, [pair])
 
     pairs = []
@@ -79,7 +74,7 @@ def _compare_field(path: str, producer: ContractField, consumer: ContractField) 
         violations += _compare_field(f"{path}[]", producer.items, consumer.items)
     if producer.values is not None and consumer.values is not None:
         violations += _compare_field(f"{path}{{}}", producer.values, consumer.values)
-    # A consumer's map validates every value, so each producer property must fit its value schema.
+    # A consumer's map checks every property of the producer's object.
     if producer.fields is not None and consumer.values is not None:
         for name, producer_field in producer.fields.items():
             violations += _compare_field(_join(path, name), producer_field, consumer.values)

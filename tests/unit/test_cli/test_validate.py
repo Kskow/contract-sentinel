@@ -2,9 +2,8 @@ import pytest
 
 from contract_warden.cli.validate import print_validation_report
 from contract_warden.domain.report import ContractReport, PairViolations, ValidationReport
-from contract_warden.domain.rules.rule import RuleName
 from contract_warden.domain.rules.safe_plan import CONSUMER_FIRST, PRODUCER_FIRST
-from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.rules.violation import RuleName, Severity, Violation
 
 _NULL_REJECTED = Violation(
     RuleName.NULLABILITY_MISMATCH, Severity.CRITICAL, field_path="id", message="Null is rejected."

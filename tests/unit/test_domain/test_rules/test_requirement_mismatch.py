@@ -1,6 +1,5 @@
 from contract_warden.domain.rules.requirement_mismatch import check_requirement_mismatch
-from contract_warden.domain.rules.rule import RuleName
-from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.rules.violation import RuleName, Severity, Violation
 from contract_warden.domain.schema import ContractField, FieldType
 
 _REQUIRED = ContractField(FieldType.STRING, is_required=True)
@@ -9,11 +8,10 @@ _OPTIONAL = ContractField(FieldType.STRING)
 
 class TestCheckRequirementMismatch:
     def test_fails_when_only_consumer_requires_the_field(self) -> None:
+        message = "Field 'status' is optional in Producer but required in Consumer."
+
         assert check_requirement_mismatch("status", _OPTIONAL, _REQUIRED) == Violation(
-            rule=RuleName.REQUIREMENT_MISMATCH,
-            severity=Severity.CRITICAL,
-            field_path="status",
-            message="Field 'status' is optional in Producer but required in Consumer.",
+            RuleName.REQUIREMENT_MISMATCH, Severity.CRITICAL, "status", message
         )
 
     def test_passes_when_producer_always_sends_the_field(self) -> None:

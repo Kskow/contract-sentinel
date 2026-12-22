@@ -1,6 +1,5 @@
-from contract_warden.domain.rules.rule import RuleName
 from contract_warden.domain.rules.type_mismatch import check_type_mismatch
-from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.rules.violation import RuleName, Severity, Violation
 from contract_warden.domain.schema import ContractField, FieldType
 
 _INTEGER = ContractField(FieldType.INTEGER)
@@ -11,11 +10,10 @@ _UNTYPED = ContractField(FieldType.ANY)
 
 class TestCheckTypeMismatch:
     def test_fails_when_producer_sends_a_number_and_consumer_reads_an_integer(self) -> None:
+        message = "Field 'id' is a 'number' in Producer but Consumer expects a 'integer'."
+
         assert check_type_mismatch("id", _NUMBER, _INTEGER) == Violation(
-            rule=RuleName.TYPE_MISMATCH,
-            severity=Severity.CRITICAL,
-            field_path="id",
-            message="Field 'id' is a 'number' in Producer but Consumer expects a 'integer'.",
+            RuleName.TYPE_MISMATCH, Severity.CRITICAL, "id", message
         )
 
     def test_fails_when_producer_sends_a_string_and_consumer_reads_a_number(self) -> None:

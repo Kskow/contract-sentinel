@@ -2,7 +2,7 @@ import pytest
 
 from contract_warden.domain.participant import Role
 from contract_warden.domain.rules.engine import validate_contract
-from contract_warden.domain.rules.rule import RuleName
+from contract_warden.domain.rules.violation import RuleName
 from contract_warden.domain.schema import (
     ContractField,
     FieldType,
@@ -13,7 +13,13 @@ from contract_warden.domain.schema import (
 from tests.helpers import create_schema
 
 _STRING = ContractField(FieldType.STRING)
+_REQUIRED_STRING = ContractField(FieldType.STRING, is_required=True)
+_NULLABLE_STRING = ContractField(FieldType.STRING, is_nullable=True)
+_RESTRICTED_STRING = ContractField(FieldType.STRING, allowed_values=["a"])
 _INTEGER = ContractField(FieldType.INTEGER)
+_OPEN_MAP = ContractField(FieldType.OBJECT)
+_DATE = ContractField(FieldType.STRING, temporal=TemporalFormat(TemporalKind.DATE, "iso"))
+_TIME = ContractField(FieldType.STRING, temporal=TemporalFormat(TemporalKind.TIME, "iso"))
 
 
 def _object(**fields: ContractField) -> ContractField:
@@ -73,31 +79,11 @@ class TestFieldRules:
         ("producer", "consumer", "rule"),
         [
             (_STRING, _INTEGER, RuleName.TYPE_MISMATCH),
-            (
-                _STRING,
-                ContractField(FieldType.STRING, is_required=True),
-                RuleName.REQUIREMENT_MISMATCH,
-            ),
-            (
-                ContractField(FieldType.STRING, is_nullable=True),
-                _STRING,
-                RuleName.NULLABILITY_MISMATCH,
-            ),
-            (
-                ContractField(FieldType.OBJECT),
-                _object(id=ContractField(FieldType.STRING, is_required=True)),
-                RuleName.STRUCTURE_MISMATCH,
-            ),
-            (
-                _STRING,
-                ContractField(FieldType.STRING, allowed_values=["a"]),
-                RuleName.ALLOWED_VALUES_MISMATCH,
-            ),
-            (
-                ContractField(FieldType.STRING, temporal=TemporalFormat(TemporalKind.DATE, "iso")),
-                ContractField(FieldType.STRING, temporal=TemporalFormat(TemporalKind.TIME, "iso")),
-                RuleName.FORMAT_MISMATCH,
-            ),
+            (_STRING, _REQUIRED_STRING, RuleName.REQUIREMENT_MISMATCH),
+            (_NULLABLE_STRING, _STRING, RuleName.NULLABILITY_MISMATCH),
+            (_OPEN_MAP, _object(id=_REQUIRED_STRING), RuleName.STRUCTURE_MISMATCH),
+            (_STRING, _RESTRICTED_STRING, RuleName.ALLOWED_VALUES_MISMATCH),
+            (_DATE, _TIME, RuleName.FORMAT_MISMATCH),
         ],
     )
     def test_runs_every_rule_on_a_field_both_sides_declare(
@@ -106,9 +92,7 @@ class TestFieldRules:
         assert _validate({"value": producer}, {"value": consumer}) == [(rule, "value")]
 
     def test_reports_a_required_field_only_consumer_declares(self) -> None:
-        consumer_fields = {"email": ContractField(FieldType.STRING, is_required=True)}
-
-        assert _validate({}, consumer_fields) == [(RuleName.MISSING_FIELD, "email")]
+        assert _validate({}, {"email": _REQUIRED_STRING}) == [(RuleName.MISSING_FIELD, "email")]
 
     def test_reports_a_field_only_producer_declares(self) -> None:
         assert _validate({"email": _STRING}, {}) == [(RuleName.UNDECLARED_FIELD, "email")]
@@ -151,9 +135,7 @@ class TestNestedFields:
         ]
 
     def test_an_open_map_accepts_any_object(self) -> None:
-        open_map = ContractField(FieldType.OBJECT)
-
-        assert _validate({"labels": _object(en=_STRING)}, {"labels": open_map}) == []
+        assert _validate({"labels": _object(en=_STRING)}, {"labels": _OPEN_MAP}) == []
 
     @pytest.mark.parametrize(
         ("producer", "consumer"),

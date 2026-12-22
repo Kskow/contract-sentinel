@@ -1,21 +1,18 @@
 import pytest
 
-from contract_warden.domain.rules.rule import RuleName
 from contract_warden.domain.rules.undeclared_field import check_undeclared_field
-from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.rules.violation import RuleName, Severity, Violation
 from contract_warden.domain.schema import UnknownFieldBehaviour
 
 
 class TestCheckUndeclaredField:
     def test_fails_when_consumer_forbids_unknown_fields(self) -> None:
+        message = (
+            "Field 'extra' is sent by Producer but is not declared in Consumer (unknown=forbid)."
+        )
+
         assert check_undeclared_field("extra", UnknownFieldBehaviour.FORBID) == Violation(
-            rule=RuleName.UNDECLARED_FIELD,
-            severity=Severity.CRITICAL,
-            field_path="extra",
-            message=(
-                "Field 'extra' is sent by Producer but is not declared"
-                " in Consumer (unknown=forbid)."
-            ),
+            RuleName.UNDECLARED_FIELD, Severity.CRITICAL, "extra", message
         )
 
     @pytest.mark.parametrize(

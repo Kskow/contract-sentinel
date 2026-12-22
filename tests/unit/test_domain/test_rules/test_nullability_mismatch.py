@@ -1,6 +1,5 @@
 from contract_warden.domain.rules.nullability_mismatch import check_nullability_mismatch
-from contract_warden.domain.rules.rule import RuleName
-from contract_warden.domain.rules.violation import Severity, Violation
+from contract_warden.domain.rules.violation import RuleName, Severity, Violation
 from contract_warden.domain.schema import ContractField, FieldType
 
 _NULLABLE = ContractField(FieldType.STRING, is_nullable=True)
@@ -9,11 +8,10 @@ _NOT_NULLABLE = ContractField(FieldType.STRING)
 
 class TestCheckNullabilityMismatch:
     def test_fails_when_only_producer_allows_null(self) -> None:
+        message = "Field 'age' allows null in Producer but Consumer expects a value."
+
         assert check_nullability_mismatch("age", _NULLABLE, _NOT_NULLABLE) == Violation(
-            rule=RuleName.NULLABILITY_MISMATCH,
-            severity=Severity.CRITICAL,
-            field_path="age",
-            message="Field 'age' allows null in Producer but Consumer expects a value.",
+            RuleName.NULLABILITY_MISMATCH, Severity.CRITICAL, "age", message
         )
 
     def test_passes_when_consumer_allows_null(self) -> None:

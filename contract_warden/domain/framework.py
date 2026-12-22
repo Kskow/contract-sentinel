@@ -10,10 +10,9 @@ class Framework(StrEnum):
 def detect_framework(cls: type) -> Framework:
     """Return the framework whose package defines one of the base classes of *cls*."""
     for base in cls.__mro__:
-        top_level_package = base.__module__.split(".")[0]
-        if top_level_package == "marshmallow":
+        if base.__module__.split(".")[0] == "marshmallow":
             return Framework.MARSHMALLOW
     raise UnsupportedFrameworkError(
-        f"Cannot detect schema framework for '{cls.__name__}'. "
-        f"Supported frameworks: {', '.join(Framework)}."
+        f"Cannot detect schema framework for '{cls.__name__}'."
+        f" Supported frameworks: {', '.join(Framework)}."
     )

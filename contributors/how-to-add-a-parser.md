@@ -25,8 +25,7 @@ class MyFrameworkParser(SchemaParser):
         self._repository = repository
 
     def parse(self, cls: type) -> ContractSchema:
-        meta = get_contract_meta(cls)
-        if meta is None:
+        if (meta := get_contract_meta(cls)) is None:
             raise ValueError(f"{cls.__name__} is not decorated with @contract.")
 
         fields: dict[str, ContractField] = {}
