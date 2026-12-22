@@ -63,9 +63,7 @@ class TestTwoRepositories:
         exit_code, output = _run_contract_warden(billing, "publish-contracts")
         assert exit_code == 0, output
 
-        exit_code, output = _run_contract_warden(
-            orders, "validate-published-contracts", "--verbose"
-        )
+        exit_code, output = _run_contract_warden(orders, "validate-local-contracts", "--verbose")
         assert exit_code == 0, output
         assert "✓  orders.created\n       orders-service/OrderCreated vs billing-service" in output
 

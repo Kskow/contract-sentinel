@@ -58,8 +58,8 @@ class OrderCreatedEvent(Schema):
 ## 4. Publish once
 
 ```bash
-contract-warden publish-contracts             # in each repository, from main
-contract-warden validate-published-contracts  # from either: PASSED
+contract-warden publish-contracts         # in each repository, from main
+contract-warden validate-local-contracts  # from either: PASSED
 ```
 
 Until both sides are published, validation passes with a `COUNTERPART_MISMATCH` warning.
@@ -95,9 +95,7 @@ jobs:
         run: contract-warden validate-local-contracts --markdown >> "$GITHUB_STEP_SUMMARY"
 
       - if: github.event_name == 'push'
-        run: |
-          contract-warden publish-contracts
-          contract-warden validate-published-contracts
+        run: contract-warden publish-contracts
 ```
 
 ## 6. A breaking change

@@ -10,7 +10,7 @@ the command with an error.
 
 | Key | Env var | Default | Meaning |
 |---|---|---|---|
-| `repository` | `CONTRACT_WARDEN_REPOSITORY` | — | Unique name of this repository; owns its published contracts. Needed to publish or validate local schemas. |
+| `repository` | `CONTRACT_WARDEN_REPOSITORY` | — | Unique name of this repository; owns its published contracts. Required. |
 | `s3_bucket` | `CONTRACT_WARDEN_S3_BUCKET` | — | Bucket shared by all repositories. Required. |
 | `s3_prefix` | `CONTRACT_WARDEN_S3_PREFIX` | `contract_tests` | Key prefix inside the bucket. |
 | `store` | `CONTRACT_WARDEN_STORE` | `s3` | Store backend (only `s3` today). |
@@ -34,7 +34,7 @@ SSO. `AWS_DEFAULT_REGION` and `AWS_ENDPOINT_URL` work as usual. Never put creden
 
 | Commands | S3 permissions |
 |---|---|
-| `validate-*` | `s3:ListBucket` on the bucket, `s3:GetObject` on `<bucket>/<s3_prefix>/*` |
+| `validate-local-contracts` | `s3:ListBucket` on the bucket, `s3:GetObject` on `<bucket>/<s3_prefix>/*` |
 | `publish-contracts` | the above, plus `s3:PutObject` and `s3:DeleteObject` |
 
 ## CLI
@@ -43,17 +43,19 @@ SSO. `AWS_DEFAULT_REGION` and `AWS_ENDPOINT_URL` work as usual. Never put creden
 |---|---|
 | `contract-warden publish-contracts` | Writes your local contracts to the store, skipping unchanged ones, and prunes contracts whose class was renamed or removed. Writes nothing if any class fails to parse or two classes share a topic, role and class name. Fails if no `@contract` class is found, instead of pruning everything. |
 | `contract-warden validate-local-contracts` | Compares your local schemas with their published counterparts. Use on PRs. Fails if no `@contract` class is found. |
-| `contract-warden validate-published-contracts` | Compares every published contract with every other. Needs no `repository`. |
 
 | Flag | Commands | Effect |
 |---|---|---|
 | `--verbose` | all | Also list unchanged / passing contracts without warnings |
-| `--markdown` | `validate-*` | Format the report for a PR comment |
-| `--dry-run` | `validate-*` | Report, but always exit 0 |
+| `--markdown` | `validate-local-contracts` | Format the report for a PR comment |
+| `--dry-run` | `validate-local-contracts` | Report, but always exit 0 |
 | `--allow-empty` | `publish-contracts`, `validate-local-contracts` | Accept a scan with no `@contract` classes; publishing then removes all of this repository's contracts |
 
 Exit code `1` means a breaking change, a failed publish, or an error; otherwise `0`. Warnings don't fail,
 but they are always listed. `contract-warden --version` prints the installed version.
+
+A PR is compared with what the other repositories have published, not with their open PRs. Two PRs that
+break only each other both pass; once both are merged, the next PR in either repository fails.
 
 ### Safe plans
 

@@ -14,10 +14,7 @@ from contract_warden.domain.report import ValidationReport, ValidationStatus
 from contract_warden.domain.rules.rule import RuleName
 from contract_warden.domain.schema import ContractField, ContractSchema, FieldType
 from contract_warden.factory import get_class_parser
-from contract_warden.services.validate import (
-    validate_local_contracts,
-    validate_published_contracts,
-)
+from contract_warden.services.validate import validate_local_contracts
 from tests.helpers import InMemoryStore, create_schema
 
 
@@ -135,41 +132,17 @@ class TestValidateLocalContracts:
             f"Could not parse {__name__}.BrokenSchema: UnsupportedFrameworkError: "
         )
 
+    def test_raises_naming_a_corrupt_contract(self) -> None:
+        store = InMemoryStore()
+        store.files["orders/consumer/svc/OrderSchema.json"] = "{not json"
 
-class TestValidatePublishedContracts:
-    def test_compares_the_contracts_of_each_topic(self) -> None:
-        store = InMemoryStore(
-            _published(Role.PRODUCER, topic="payments"),
-            _published(Role.PRODUCER),
-            _published(Role.CONSUMER, id_type=FieldType.STRING),
-        )
-        store.files["README.txt"] = "not a contract"
-
-        report = validate_published_contracts(store)
-
-        assert _pair_ids(report) == [
-            ("orders", "other-repo/OrderSchema", "other-repo/OrderSchema"),
-            ("payments", "other-repo/OrderSchema", None),
-        ]
-        assert report.status is ValidationStatus.FAILED
-
-    def test_warns_about_a_contract_in_another_format(self) -> None:
-        store = _store_with_old_format(_published(Role.PRODUCER))
-
-        report = validate_published_contracts(store)
-
-        assert _pair_ids(report) == [("orders", "other-repo/OrderSchema", None)]
-        assert report.status is ValidationStatus.PASSED
+        with pytest.raises(InvalidContractError, match="orders/consumer/svc/OrderSchema"):
+            _validate_local(store, OrderSchema)
 
     @patch.object(InMemoryStore, "get_file", new=MagicMock(return_value=None))
     def test_skips_a_contract_deleted_after_it_was_listed(self) -> None:
-        store = InMemoryStore(_published(Role.PRODUCER))
+        store = InMemoryStore(_published(Role.CONSUMER))
 
-        assert validate_published_contracts(store) == ValidationReport([])
+        report = _validate_local(store, OrderSchema)
 
-    def test_raises_naming_a_corrupt_contract(self) -> None:
-        store = InMemoryStore()
-        store.files["orders/producer/svc/OrderSchema.json"] = "{not json"
-
-        with pytest.raises(InvalidContractError, match="orders/producer/svc/OrderSchema"):
-            validate_published_contracts(store)
+        assert _pair_ids(report) == [("orders", "test-repo/OrderSchema", None)]

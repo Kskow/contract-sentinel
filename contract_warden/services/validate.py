@@ -58,21 +58,6 @@ def validate_local_contracts(
     return ValidationReport(reports)
 
 
-def validate_published_contracts(store: ContractStore) -> ValidationReport:
-    """Compare all published contracts with each other."""
-    schemas, unreadable_pairs = _read_contracts(store, _list_contract_keys(store))
-    schemas_by_topic = defaultdict(list)
-    for schema in schemas:
-        schemas_by_topic[schema.topic].append(schema)
-
-    reports = []
-    for topic in sorted({*schemas_by_topic, *unreadable_pairs}):
-        report = validate_contract(topic, schemas_by_topic[topic])
-        report.pairs += unreadable_pairs[topic]
-        reports.append(report)
-    return ValidationReport(reports)
-
-
 def _parse_class(parse: Callable[[type], ContractSchema], cls: type) -> ContractSchema:
     try:
         return parse(cls)
