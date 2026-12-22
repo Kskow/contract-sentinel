@@ -11,6 +11,15 @@ class TestContract:
 
         assert get_contract_meta(OrderSchema) == ContractMeta("orders", Role.PRODUCER)
 
+    def test_marks_a_class_with_its_message_type(self) -> None:
+        @contract(topic="orders", message_type="OrderCreated", role=Role.PRODUCER)
+        class OrderSchema:
+            pass
+
+        assert get_contract_meta(OrderSchema) == ContractMeta(
+            "orders", Role.PRODUCER, "OrderCreated"
+        )
+
     def test_accepts_the_role_as_text(self) -> None:
         @contract(topic="orders", role="producer")  # ty: ignore[invalid-argument-type]
         class OrderSchema:

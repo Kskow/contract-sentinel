@@ -43,7 +43,8 @@ def create_schema(
     role: Role = Role.PRODUCER,
     repository: str = "test-repo",
     class_name: str = "OrderSchema",
+    message_type: str | None = None,
     unknown: UnknownFieldBehaviour = UnknownFieldBehaviour.FORBID,
 ) -> ContractSchema:
     payload = ContractField(FieldType.OBJECT, fields=fields or {}, unknown=unknown)
-    return ContractSchema(topic, role, repository, class_name, payload)
+    return ContractSchema(topic, role, repository, class_name, payload, message_type)

@@ -43,6 +43,7 @@ class MyFrameworkParser(SchemaParser):
             repository=self._repository,
             class_name=cls.__name__,
             payload=ContractField(FieldType.OBJECT, fields=fields, unknown=<UnknownFieldBehaviour>),
+            message_type=meta.message_type,
         )
 ```
 

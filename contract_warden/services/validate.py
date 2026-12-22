@@ -11,7 +11,7 @@ from contract_warden.domain.errors import (
     UnsupportedContractFormatError,
 )
 from contract_warden.domain.participant import Role
-from contract_warden.domain.report import PairViolations, ValidationReport
+from contract_warden.domain.report import ContractReport, PairViolations, ValidationReport
 from contract_warden.domain.rules.engine import validate_contract
 from contract_warden.domain.rules.unsupported_format import unsupported_format_violation
 from contract_warden.domain.schema import ContractKey, ContractSchema
@@ -45,17 +45,18 @@ def validate_contracts(
             published_keys.append(key)
     published_schemas, unreadable_pairs = _read_contracts(store, published_keys)
 
-    reports = []
+    reports: dict[str, ContractReport] = {}
     for local_schema in local_schemas:
         topic = local_schema.topic
         schemas = [local_schema]
         for schema in published_schemas + local_schemas:
-            if schema.topic == topic and schema.role is not local_schema.role:
+            if schema.is_counterpart_of(local_schema):
                 schemas.append(schema)
-        report = validate_contract(topic, schemas)
-        report.pairs += unreadable_pairs[topic]
-        reports.append(report)
-    return ValidationReport(reports)
+        report = reports.setdefault(topic, ContractReport(topic, []))
+        for pair in validate_contract(topic, schemas).pairs + unreadable_pairs[topic]:
+            if pair not in report.pairs:
+                report.pairs.append(pair)
+    return ValidationReport(list(reports.values()))
 
 
 def _parse_class(parse: Callable[[type], ContractSchema], cls: type) -> ContractSchema:

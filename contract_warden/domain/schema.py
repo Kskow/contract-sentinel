@@ -152,6 +152,16 @@ class ContractSchema:
     repository: str
     class_name: str
     payload: ContractField
+    message_type: str | None = None
+
+    def is_counterpart_of(self, other: ContractSchema) -> bool:
+        """Tell whether one side reads what the other sends. No message type means every type."""
+        message_types = [self.message_type, other.message_type]
+        return (
+            self.topic == other.topic
+            and self.role is not other.role
+            and (None in message_types or self.message_type == other.message_type)
+        )
 
     def to_store_key(self) -> str:
         return str(ContractKey(self.topic, self.role, self.repository, self.class_name))
@@ -176,4 +186,5 @@ class ContractSchema:
             repository=data["repository"],
             class_name=data["class_name"],
             payload=ContractField.from_dict(data["payload"]),
+            message_type=data.get("message_type"),
         )

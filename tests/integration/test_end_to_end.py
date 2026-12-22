@@ -9,7 +9,7 @@ _PRODUCER = """
 from marshmallow import Schema, fields
 from contract_warden import Role, contract
 
-@contract(topic="orders.created", role=Role.PRODUCER)
+@contract(topic="orders", message_type="OrderCreated", role=Role.PRODUCER)
 class OrderCreated(Schema):
     id = fields.Integer(required=True)
     amount = fields.Float(required=True)
@@ -19,7 +19,7 @@ _CONSUMER = """
 from marshmallow import Schema, fields
 from contract_warden import Role, contract
 
-@contract(topic="orders.created", role=Role.CONSUMER)
+@contract(topic="orders", message_type="OrderCreated", role=Role.CONSUMER)
 class OrderCreatedEvent(Schema):
     id = fields.Integer(required=True)
     amount = fields.Float(required=True)
@@ -65,7 +65,7 @@ class TestTwoRepositories:
 
         exit_code, output = _run_contract_warden(orders, "validate-contracts", "--verbose")
         assert exit_code == 0, output
-        assert "✓  orders.created\n\n   orders-service/OrderCreated → billing-service" in output
+        assert "✓  orders\n\n   orders-service/OrderCreated → billing-service" in output
 
         (orders / "events.py").write_text(_PRODUCER.replace("amount", "total"))
         exit_code, output = _run_contract_warden(orders, "validate-contracts")
