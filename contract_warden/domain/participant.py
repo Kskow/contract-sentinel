@@ -30,7 +30,7 @@ def contract[T](topic: str, role: Role) -> Callable[[type[T]], type[T]]:
         raise ValueError(f"@contract topic {topic!r} must be non-empty and have no empty segments.")
 
     def mark(cls: type[T]) -> type[T]:
-        cls.__contract__ = ContractMeta(topic, role)  # ty: ignore[missing-attribute]
+        cls.__contract__ = ContractMeta(topic, Role(role))  # ty: ignore[missing-attribute]
         return cls
 
     return mark
